@@ -5,23 +5,27 @@ using System.Text.Json;
 namespace FadedStreamz.App;
 
 /// <summary>
-/// Reads and writes JSON files under %AppData%\Faded Streamz, encrypted with Windows DPAPI so only the
+/// Reads and writes JSON files under %AppData%\Flooded Stream, encrypted with Windows DPAPI so only the
 /// current Windows user can read them (stream URLs often contain provider passwords).
 /// </summary>
 internal static class SecureStore
 {
     private static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Faded Streamz");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Flooded Stream");
 
-    /// <summary>The app's folder from before it was renamed to Faded Streamz.</summary>
-    private static readonly string OldFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Airwave");
+    /// <summary>The app's folders under its earlier names, newest first.</summary>
+    private static readonly string[] OldFolders =
+    [
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Faded Streamz"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Airwave"),
+    ];
 
     private static bool _migrated;
 
     /// <summary>
-    /// One-time copy of settings, favorites, resume points and the recording schedule from the
-    /// old Airwave folder. Files already in the new folder are never overwritten; the old folder is left as is.
+    /// One-time copy of settings, favorites, resume points and the recording schedule from the folder
+    /// of an earlier name (Faded Streamz, or before that Airwave). Files already in the new folder are never
+    /// overwritten, so the newest name wins; the old folders are left as they are.
     /// </summary>
     private static void MigrateOldData()
     {
@@ -29,12 +33,15 @@ internal static class SecureStore
         _migrated = true;
         try
         {
-            if (!Directory.Exists(OldFolder)) return;
-            Directory.CreateDirectory(Folder);
-            foreach (var file in Directory.EnumerateFiles(OldFolder, "*.dat"))
+            foreach (var oldFolder in OldFolders)
             {
-                var target = Path.Combine(Folder, Path.GetFileName(file));
-                if (!File.Exists(target)) File.Copy(file, target);
+                if (!Directory.Exists(oldFolder)) continue;
+                Directory.CreateDirectory(Folder);
+                foreach (var file in Directory.EnumerateFiles(oldFolder, "*.dat"))
+                {
+                    var target = Path.Combine(Folder, Path.GetFileName(file));
+                    if (!File.Exists(target)) File.Copy(file, target);
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

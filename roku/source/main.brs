@@ -1,4 +1,4 @@
-' Faded Streamz for Roku: entry point. All of the app lives in the SceneGraph components.
+' Flooded Stream for Roku: entry point. All of the app lives in the SceneGraph components.
 sub Main(args as Dynamic)
     screen = CreateObject("roSGScreen")
     port = CreateObject("roMessagePort")

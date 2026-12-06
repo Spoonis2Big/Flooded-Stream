@@ -1,8 +1,8 @@
 {
-  "name": "faded-streamz-roku",
+  "name": "flooded-stream-roku",
   "version": "0.1.0",
   "private": true,
-  "description": "Faded Streamz IPTV player for Roku",
+  "description": "Flooded Stream IPTV player for Roku",
   "scripts": {
     "lint": "bsc --create-package false && bslint",
     "test": "node scripts/test.js",

@@ -4,6 +4,7 @@
 ' settings: { mode: "xtream" | "m3u", server, username, password, playlistUrl, autoplay: "yes" | "no" }
 
 function fsRegistry() as Object
+    ' Keeps its section name from when the app was called Faded Streamz, so saved logins and favorites stay.
     return CreateObject("roRegistrySection", "FadedStreamz")
 end function
 

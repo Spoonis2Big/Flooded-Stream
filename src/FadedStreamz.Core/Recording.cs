@@ -57,7 +57,7 @@ public static class RecordingPlanner
             switch (r.State)
             {
                 case RecordingState.Scheduled when r.End <= now:
-                    missed.Add(r); // its whole window passed while Faded Streamz wasn't running
+                    missed.Add(r); // its whole window passed while Flooded Stream wasn't running
                     break;
                 case RecordingState.Scheduled when r.Start <= now:
                     start.Add(r);  // also catches up on a programme already in progress

@@ -19,11 +19,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
 
-    <!-- Branding: FadedStreamz.exe, shown as "Faded Streamz" in Task Manager and file properties -->
-    <AssemblyName>FadedStreamz</AssemblyName>
+    <!-- Branding: FloodedStream.exe, shown as "Flooded Stream" in Task Manager and file properties.
+         (Projects and namespaces keep the earlier FadedStreamz name.) -->
+    <AssemblyName>FloodedStream</AssemblyName>
     <RootNamespace>FadedStreamz.App</RootNamespace>
-    <Product>Faded Streamz</Product>
-    <AssemblyTitle>Faded Streamz</AssemblyTitle>
+    <Product>Flooded Stream</Product>
+    <AssemblyTitle>Flooded Stream</AssemblyTitle>
     <Description>IPTV player for Windows</Description>
     <ApplicationIcon>Assets\FadedStreamz.ico</ApplicationIcon>
   </PropertyGroup>

@@ -43,7 +43,7 @@ public partial class MainViewModel
     public bool CanRecordSelectedBlock => SelectedBlock is not null && SelectedBlock.Block.Programme.Stop > DateTimeOffset.Now;
 
     private static string DefaultRecordingsFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Faded Streamz");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Flooded Stream");
 
     private void InitRecordings()
     {
@@ -54,12 +54,12 @@ public partial class MainViewModel
 
         foreach (var r in SecureStore.Load<List<Recording>>(RecordingsFile) ?? [])
         {
-            // Faded Streamz was closed (or crashed) mid-recording last time. If the programme is still on,
+            // Flooded Stream was closed (or crashed) mid-recording last time. If the programme is still on,
             // it will be picked up again (into a new file); otherwise keep whatever was captured.
             if (r.State == RecordingState.Recording)
             {
                 if (r.End > DateTimeOffset.Now) r.State = RecordingState.Scheduled;
-                else FinishState(r, "Faded Streamz was closed while this was recording.");
+                else FinishState(r, "Flooded Stream was closed while this was recording.");
             }
             Recordings.Add(new RecordingItem(r));
         }
@@ -240,7 +240,7 @@ public partial class MainViewModel
         if (!CanRecordSelectedBlock) return;
         var item = new RecordingItem(RecordingPlanner.ForProgramme(block.Channel.Channel, block.Block.Programme));
         Recordings.Add(item);
-        Status = $"“{item.Title}” will be recorded {item.Model.Start.LocalDateTime:ddd} at {item.Model.Start.LocalDateTime:t}. Keep Faded Streamz open.";
+        Status = $"“{item.Title}” will be recorded {item.Model.Start.LocalDateTime:ddd} at {item.Model.Start.LocalDateTime:t}. Keep Flooded Stream open.";
         ProcessSchedule(); // starts it straight away if it's already on
         RecordingsChanged();
     }
@@ -302,7 +302,7 @@ public partial class MainViewModel
         _recordingTimer.Stop();
         _recorder.Dispose(); // stops and closes every output file
         foreach (var item in Recordings.Where(r => r.IsRecording))
-            FinishState(item.Model, "Stopped when Faded Streamz was closed.");
+            FinishState(item.Model, "Stopped when Flooded Stream was closed.");
         SecureStore.Save(RecordingsFile, Recordings.Select(r => r.Model).ToList());
     }
 

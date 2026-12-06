@@ -9,7 +9,7 @@ function fsHttpGet(url as String, timeoutMs = 30000 as Integer) as Object
     xfer.InitClientCertificates()
     xfer.EnableEncodings(true) ' accept gzip-compressed responses
     xfer.RetainBodyOnError(true)
-    xfer.AddHeader("User-Agent", "FadedStreamz-Roku/0.1")
+    xfer.AddHeader("User-Agent", "FloodedStream-Roku/0.3")
 
     if not xfer.AsyncGetToString() then return { ok: false, code: 0, body: "", error: "Could not start the download." }
 

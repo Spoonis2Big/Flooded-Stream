@@ -81,7 +81,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel()
     {
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("FadedStreamz/0.1");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("FloodedStream/0.1");
         _loader = new SourceLoader(_http);
 
         Player = new MediaPlayer(_libVlc);
@@ -105,7 +105,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Called once the window is shown: reloads the saved playlist.</summary>
     public async Task StartAsync(IReadOnlyList<string> args)
     {
-        // Optional: FadedStreamz.App.exe --playlist <url|file> --epg <url|file> --show-guide
+        // Optional: FloodedStream.exe --playlist <url|file> --epg <url|file> --show-guide
         for (var i = 0; i < args.Count; i++)
         {
             switch (args[i])

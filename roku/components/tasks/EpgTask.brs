@@ -67,7 +67,7 @@ sub work()
             xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
             xfer.InitClientCertificates()
             xfer.EnableEncodings(true)
-            xfer.AddHeader("User-Agent", "FadedStreamz-Roku/0.2")
+            xfer.AddHeader("User-Agent", "FloodedStream-Roku/0.3")
             if xfer.AsyncGetToString() then
                 info.epgState = "loading"
                 active[xfer.GetIdentity().ToStr()] = { xfer: xfer, info: info, started: clock.TotalMilliseconds() }

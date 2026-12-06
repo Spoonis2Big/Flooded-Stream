@@ -1,6 +1,6 @@
 namespace FadedStreamz.App;
 
-/// <summary>User settings, stored encrypted in %AppData%\Faded Streamz\settings.dat.</summary>
+/// <summary>User settings, stored encrypted in %AppData%\Flooded Stream\settings.dat.</summary>
 public sealed class AppSettings
 {
     private const string FileName = "settings.dat";
@@ -11,7 +11,7 @@ public sealed class AppSettings
     public string? LastChannelUrl { get; set; }
     public int Volume { get; set; } = 80;
 
-    /// <summary>Where DVR recordings are saved. Empty means Videos\FadedStreamz.</summary>
+    /// <summary>Where DVR recordings are saved. Empty means Videos\Flooded Stream.</summary>
     public string RecordingsFolder { get; set; } = "";
 
     /// <summary>Resume points for movies, episodes and recordings: stream URL → milliseconds.</summary>

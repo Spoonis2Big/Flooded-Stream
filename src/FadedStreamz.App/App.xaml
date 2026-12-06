@@ -19,7 +19,7 @@
         <SolidColorBrush x:Key="NowBlock" Color="#1F3358"/>
         <SolidColorBrush x:Key="RecordRed" Color="#FF4D5E"/>
 
-        <!-- Faded Streamz brand: the blue-to-violet fade from the app icon -->
+        <!-- Flooded Stream brand: the blue-to-violet fade from the app icon -->
         <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,0">
             <GradientStop Color="#4C8DFF" Offset="0"/>
             <GradientStop Color="#8B5CF6" Offset="1"/>

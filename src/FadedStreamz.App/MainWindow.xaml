@@ -9,7 +9,7 @@
         xmlns:core="clr-namespace:FadedStreamz.Core;assembly=FadedStreamz.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance local:MainViewModel}"
-        Title="Faded Streamz" Icon="Assets/FadedStreamz.ico" Height="760" Width="1280" MinWidth="800" MinHeight="480"
+        Title="Flooded Stream" Icon="Assets/FadedStreamz.ico" Height="760" Width="1280" MinWidth="800" MinHeight="480"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI" FontSize="13"
         WindowStartupLocation="CenterScreen">
@@ -85,13 +85,13 @@
                         <TextBlock Text="Recordings"/>
                     </StackPanel>
                 </ToggleButton>
-                <!-- Wordmark: icon + "Faded" + gradient "Streamz" -->
+                <!-- Wordmark: icon + "Flooded" + gradient "Stream" -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Source="Assets/FadedStreamz.ico" Width="24" Height="24" Margin="0,0,8,0"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.Name="Faded Streamz">
-                        <Run Text="Faded "/><Run Text="Streamz" Foreground="{StaticResource BrandGradient}"/>
+                               AutomationProperties.Name="Flooded Stream">
+                        <Run Text="Flooded "/><Run Text="Stream" Foreground="{StaticResource BrandGradient}"/>
                     </TextBlock>
                 </StackPanel>
             </DockPanel>
@@ -602,7 +602,7 @@
                         <StackPanel>
                             <TextBlock Text="Recordings" FontSize="20" FontWeight="SemiBold"/>
                             <TextBlock Foreground="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
-                                       Text="Schedule from the TV guide, or press ● while watching. Faded Streamz must be open for scheduled recordings to run. Many providers allow only one stream at a time, so recording one channel while watching another may not work."/>
+                                       Text="Schedule from the TV guide, or press ● while watching. Flooded Stream must be open for scheduled recordings to run. Many providers allow only one stream at a time, so recording one channel while watching another may not work."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

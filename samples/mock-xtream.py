@@ -1,10 +1,10 @@
 """
-A tiny fake Xtream Codes server for trying Faded Streamz's Live TV, Movies and Series without a real provider.
+A tiny fake Xtream Codes server for trying Flooded Stream's Live TV, Movies and Series without a real provider.
 
     python samples/mock-xtream.py            # serves http://127.0.0.1:8765
     python samples/mock-xtream.py --lan      # also reachable from other devices, e.g. a Roku: http://<this-pc-ip>:8765
 
-Then in Faded Streamz (⚙): server http://127.0.0.1:8765, username demo, password demo.
+Then in Flooded Stream (⚙): server http://127.0.0.1:8765, username demo, password demo.
 Live channels, movies and episodes redirect to public test streams; posters are generated on the fly, and live
 channels get made-up guide data (get_short_epg) around the current time.
 """
@@ -36,7 +36,7 @@ LIVE = [
 
 LIVE_CATEGORIES = [("10", "News"), ("11", "Sports"), ("12", "Kids")]
 LIVE_CHANNELS = [  # (stream_id, name, category)
-    (1, "Faded News 24", "10"), (2, "World Report", "10"), (3, "Business Today", "10"),
+    (1, "Flooded News 24", "10"), (2, "World Report", "10"), (3, "Business Today", "10"),
     (4, "Sports Central", "11"), (5, "Goal Line", "11"), (6, "Cartoon Corner", "12"), (7, "Tiny Tunes TV", "12"),
 ]
 SHOWS = ["Morning Brief", "Midday Update", "Deep Dive", "The Big Match", "Highlights", "Kids Club", "Evening News",

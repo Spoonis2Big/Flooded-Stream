@@ -9,7 +9,7 @@
         <field id="enter" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
-        <Label translation="[80,38]" text="Faded Streamz" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <Label translation="[80,38]" text="Flooded Stream" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
         <Group id="items" translation="[460,24]" />
     </children>
     <script type="text/brightscript" uri="TabBar.brs" />

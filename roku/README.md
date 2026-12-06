@@ -1,6 +1,6 @@
-# Faded Streamz for Roku
+# Flooded Stream for Roku
 
-A Roku version of Faded Streamz, written in BrightScript and SceneGraph (Roku apps can't run .NET or libVLC,
+A Roku version of Flooded Stream, written in BrightScript and SceneGraph (Roku apps can't run .NET or libVLC,
 so this is a separate app; the parsing logic is ported from `src/FadedStreamz.Core`).
 
 **Status: works on a Roku TV with an Xtream Codes login** (loading channels and playing them was confirmed on a
@@ -54,7 +54,7 @@ Not possible on Roku: DVR recording (apps can't write video to storage) and loca
 2. Install the tooling (Node.js 18 or later): `cd roku` then `npm install`.
 3. Either
    - `npm run package`, open `http://<roku-ip>` in a browser, sign in as `rokudev` with your password, and upload
-     `out/faded-streamz.zip`; or
+     `out/flooded-stream.zip`; or
    - `npx bsc --deploy --host <roku-ip> --password <password>` to build and install in one step.
 4. To see logs and errors while it runs: `telnet <roku-ip> 8085` (or use the BrightScript Language extension for
    VS Code, which also gives breakpoints).
@@ -69,7 +69,7 @@ with made-up guide data, movies and series, all playing public test streams.
 |---|---|
 | `npm run lint` | Compile-checks every file (BrighterScript) and lints it (bslint) |
 | `npm test` | Runs `tests/ParserTests.brs` off-device in the brs interpreter (M3U, Xtream, guide data, movies and series) |
-| `npm run package` | Builds `out/faded-streamz.zip` for sideloading |
+| `npm run package` | Builds `out/flooded-stream.zip` for sideloading |
 
 ## Layout
 

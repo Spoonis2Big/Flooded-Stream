@@ -155,8 +155,8 @@ public partial class MainWindow : Window
         if (_vm.IsAnyRecording)
         {
             var answer = MessageBox.Show(this,
-                "A recording is in progress. Closing Faded Streamz will stop it (what's been recorded so far is kept).\n\nClose anyway?",
-                "Faded Streamz", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                "A recording is in progress. Closing Flooded Stream will stop it (what's been recorded so far is kept).\n\nClose anyway?",
+                "Flooded Stream", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) e.Cancel = true;
         }
         base.OnClosing(e);

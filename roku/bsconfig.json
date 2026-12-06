@@ -2,7 +2,7 @@
   "rootDir": ".",
   "files": ["manifest", "source/**/*", "components/**/*", "images/**/*"],
   "stagingDir": "out/staging",
-  "outFile": "out/faded-streamz.zip",
+  "outFile": "out/flooded-stream.zip",
   "createPackage": true,
   "retainStagingDir": false,
   "diagnosticFilters": []

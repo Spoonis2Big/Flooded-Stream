@@ -15,7 +15,7 @@ $rand = [Random]::new(42)
 
 $sb = [Text.StringBuilder]::new()
 [void]$sb.AppendLine('<?xml version="1.0" encoding="UTF-8"?>')
-[void]$sb.AppendLine('<tv generator-info-name="Faded Streamz sample">')
+[void]$sb.AppendLine('<tv generator-info-name="Flooded Stream sample">')
 foreach ($id in $channels) {
     [void]$sb.AppendLine("  <channel id=`"$id`"><display-name>$id</display-name></channel>")
 }

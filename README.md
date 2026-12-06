@@ -1,4 +1,6 @@
-# Faded Streamz
+# Flooded Stream
+
+*(formerly Faded Streamz; the projects and code namespaces still use that name)*
 
 An IPTV player for Windows: load an M3U playlist (or an Xtream Codes login), browse channels with
 logos and what's on now, and watch them in the built-in player.
@@ -35,10 +37,10 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
   - **Schedule**: select a programme in the TV guide and choose **Record**; scheduled programmes get a red dot.
   - **Recordings** page (button or **R** from the guide): recording, scheduled and finished items, with
     Stop / Cancel / Play / Show file. ✕ removes an entry but keeps the file.
-  - Files are saved as `.ts` in `Videos\Faded Streamz` (change it in ⚙ settings). The schedule is saved encrypted in
-    `%AppData%\Faded Streamz\recordings.dat`.
-  - Faded Streamz must be running for scheduled recordings to happen. If it was closed during a programme, the rest of
-    the programme is recorded when it's reopened. Closing Faded Streamz while recording asks first.
+  - Files are saved as `.ts` in `Videos\Flooded Stream` (change it in ⚙ settings). The schedule is saved encrypted in
+    `%AppData%\Flooded Stream\recordings.dat`.
+  - Flooded Stream must be running for scheduled recordings to happen. If it was closed during a programme, the rest of
+    the programme is recorded when it's reopened. Closing Flooded Stream while recording asks first.
   - Many providers allow one stream at a time, so recording one channel while watching another may fail.
 - **Movies and Series** (tabs at the top of the sidebar):
   - With an Xtream Codes login (or a playlist URL like `…/get.php?username=…&password=…`), the full library
@@ -54,7 +56,8 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 - Playback via libVLC (HLS, MPEG-TS and most other formats)
 - Keyboard: **PgUp/PgDn** change channel, **G** guide, **R** record / recordings, **F11** full screen, **Esc** exit full screen/guide, **M** mute, **Ctrl+F** search
 - Command line: `--playlist <url|file>`, `--epg <url|file>`, `--show-guide`
-- Settings are saved to `%AppData%\Faded Streamz\settings.dat`, encrypted with Windows DPAPI because playlist URLs often contain passwords
+- Settings are saved to `%AppData%\Flooded Stream\settings.dat`, encrypted with Windows DPAPI because playlist URLs often contain passwords
+  (settings from an earlier version under `Faded Streamz` are copied over the first time it runs)
 
 ## Layout
 
