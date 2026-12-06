@@ -45,13 +45,13 @@ function fsXtreamVodItems(json as Dynamic, kind as String, account as Object) as
     return items
 end function
 
-' "7.5" -> "★ 7.5"; "" when there is no rating.
+' "7.5" -> "7.5 / 10"; "" when there is no rating.
 function fsRating(s as String) as String
     if s = "" then return ""
     v = Val(s)
     if v <= 0 then return ""
     tenths = Int(v * 10 + 0.5)
-    return "★ " + (tenths \ 10).ToStr() + "." + (tenths mod 10).ToStr()
+    return (tenths \ 10).ToStr() + "." + (tenths mod 10).ToStr() + " / 10"
 end function
 
 ' Year from a release date ("2019-05-01") or, failing that, from the title ("Movie (2019)"). "" if none.
@@ -80,12 +80,12 @@ function fsIsYear(s as String) as Boolean
     return n > 1900 and n < 2100
 end function
 
-' "2019  ·  ★ 7.5"
+' "2019  |  ★ 7.5"
 function fsVodSubtitle(item as Object) as String
     parts = []
     if item.year <> "" then parts.Push(item.year)
     if item.rating <> "" then parts.Push(item.rating)
-    return parts.Join("  ·  ")
+    return parts.Join("  |  ")
 end function
 
 ' The newest items first (by "added"), at most max of them.

@@ -48,7 +48,7 @@ sub onInfoChange()
     m.barFill.visible = false
     if info = invalid then return
     if info.epgState = "loading" or info.epgState = "queued" then
-        m.nowLabel.text = "…"
+        m.nowLabel.text = "..."
         return
     end if
     if info.epgState <> "done" then return

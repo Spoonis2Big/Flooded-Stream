@@ -20,7 +20,7 @@
 
         <Label id="error" translation="[160,850]" width="1600" wrap="true" font="font:MediumSystemFont" color="0xFF4D5EFF" />
         <Label translation="[160,1000]" width="1600" font="font:SmallestSystemFont" color="0x8B91A1FF"
-            text="Tip: a playlist URL like http://server/get.php?username=…&amp;password=… signs in to the account automatically." />
+            text="Tip: a playlist URL like http://server/get.php?username=...&amp;password=... signs in to the account automatically." />
     </children>
     <script type="text/brightscript" uri="SetupScreen.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />

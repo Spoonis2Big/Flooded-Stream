@@ -34,7 +34,7 @@ end sub
 sub onVisibleChange()
     if m.top.visible and not m.loaded then
         m.loaded = true
-        showStatus("Loading…")
+        showStatus("Loading...")
         runTask("categories", "", "onCategoriesLoaded")
     end if
 end sub
@@ -118,7 +118,7 @@ end sub
 ' ---------- showing ----------
 
 function searchTitle() as String
-    if m.searchQuery = "" then return "Search…"
+    if m.searchQuery = "" then return "Search..."
     return "Search: " + Chr(34) + m.searchQuery + Chr(34)
 end function
 
@@ -158,7 +158,7 @@ sub onCategoryFocused()
         showItems(m.cache[id], categoryTitle(row))
     else
         ' Wait a moment so scrolling through categories doesn't download each one.
-        showStatus("Loading…")
+        showStatus("Loading...")
         m.loadSoon.control = "start"
     end if
 end sub
@@ -203,7 +203,7 @@ sub onSearchButton()
     if dialog.buttonSelected <> 0 or query = "" then return
     m.searchQuery = query
     m.categories.content.GetChild(0).title = searchTitle()
-    showStatus("Searching…")
+    showStatus("Searching...")
     runTask("search", query, "onItemsLoaded")
 end sub
 

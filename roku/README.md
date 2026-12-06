@@ -42,6 +42,8 @@ Not possible on Roku: DVR recording (apps can't write video to storage) and loca
   search download the whole list, so they're slower with big libraries.
 - **Big playlists.** Roku devices have little memory. A very large plain M3U (tens of thousands of entries) may be
   slow or fail; an Xtream login is much lighter.
+- **Plain-text labels.** Roku's built-in fonts lack symbols like ★ ▶ ◀ … and draw them as empty boxes, so the
+  app uses words in its hints and small images for the favorite star and the playing mark.
 - **Settings aren't encrypted.** The registry is private to the app, but Roku has nothing like Windows DPAPI.
   It also holds only about 16 KB, so resume points are kept for the 50 most recent movies and episodes.
 

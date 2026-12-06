@@ -1,4 +1,4 @@
-' Item nodes: title, HDPosterUrl, url (movies), streamFormat, ShortDescriptionLine1 (year · rating),
+' Item nodes: title, HDPosterUrl, url (movies), streamFormat, ShortDescriptionLine1 (year | rating),
 ' plus itemId and kind.
 
 sub init()

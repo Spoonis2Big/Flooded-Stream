@@ -3,7 +3,7 @@
 <component name="InfoBanner" extends="Group">
     <interface>
         <field id="channel" type="node" onChange="onChannelChange" />
-        <!-- A line such as "Reconnecting…" shown instead of the hint. -->
+        <!-- A line such as "Reconnecting..." shown instead of the hint. -->
         <field id="status" type="string" onChange="update" />
     </interface>
     <children>

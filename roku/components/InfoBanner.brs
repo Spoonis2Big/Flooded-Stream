@@ -29,7 +29,7 @@ sub update()
     m.name.text = title
     m.logo.uri = channel.HDPosterUrl
 
-    m.hint.text = "▲ ▼  change channel       *  this banner       Replay  previous channel       Back  channel list"
+    m.hint.text = "Up / Down  change channel       *  this banner       Replay  previous channel       Back  channel list"
     if m.top.status <> "" then m.hint.text = m.top.status
 
     m.nowLabel.text = ""
@@ -40,7 +40,7 @@ sub update()
     info = m.info
     if info = invalid or info.streamId = "" then return
     if info.epgState <> "done" then
-        m.nowLabel.text = "Loading guide…"
+        m.nowLabel.text = "Loading guide..."
         return
     end if
 

@@ -50,7 +50,7 @@ function fsXtreamEpisodeUrl(account as Object, episodeId as String, extension = 
     return account.base + "/series/" + fsXtreamPathAuth(account) + "/" + episodeId + "." + extension
 end function
 
-' Recognises an Xtream playlist, guide or API URL (…/get.php?username=…&password=…), so that a pasted
+' Recognises an Xtream playlist, guide or API URL (.../get.php?username=...&password=...), so that a pasted
 ' playlist URL can use the account's API. Returns an account, or invalid.
 function fsXtreamTryParse(url as String) as Dynamic
     url = url.Trim()

@@ -141,7 +141,7 @@ sub render()
 
         if blocks.Count() = 0 then
             text = "No guide information"
-            if info <> invalid and (info.epgState = "loading" or info.epgState = "queued" or info.epgState = "") and info.streamId <> "" then text = "Loading…"
+            if info <> invalid and (info.epgState = "loading" or info.epgState = "queued" or info.epgState = "") and info.streamId <> "" then text = "Loading..."
             filler = m.rows.CreateChild("Rectangle")
             fillerColor = "0x171A21FF"
             if isFocusedRow then fillerColor = "0x4C8DFFFF"
@@ -196,9 +196,9 @@ sub showDetails(channel as Dynamic, p as Dynamic)
         return
     end if
     m.titleLabel.text = p.title
-    when = fsTimeRange(p) + "   ·   " + channel.title
+    when = fsTimeRange(p) + "   |   " + channel.title
     now = fsNow()
-    if p.start <= now and now < p.endAt then when = when + "   ·   " + fsTimeLeftText(p.endAt, now)
+    if p.start <= now and now < p.endAt then when = when + "   |   " + fsTimeLeftText(p.endAt, now)
     m.whenLabel.text = when
     m.descriptionLabel.text = p.description
 end sub

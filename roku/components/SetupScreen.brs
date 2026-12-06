@@ -55,13 +55,13 @@ sub render()
 end sub
 
 function orDash(s as String) as String
-    if s = "" then return "—"
+    if s = "" then return "(not set)"
     return s
 end function
 
 function mask(s as String) as String
-    if s = "" then return "—"
-    return String(Len(s), "•")
+    if s = "" then return "(not set)"
+    return String(Len(s), "*")
 end function
 
 sub onRowSelected()

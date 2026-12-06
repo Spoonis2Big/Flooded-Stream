@@ -51,7 +51,7 @@ function categoryTitle(category as Object) as String
 end function
 
 function searchTitle() as String
-    if m.searchQuery = "" then return "Search…"
+    if m.searchQuery = "" then return "Search..."
     return "Search: " + Chr(34) + m.searchQuery + Chr(34) + "  (" + m.searchNode.GetChildCount().ToStr() + ")"
 end function
 

@@ -34,7 +34,7 @@ sub onItemChange()
     m.seasons.visible = false
     m.episodes.visible = false
     m.seasonNodes = []
-    m.status.text = "Loading…"
+    m.status.text = "Loading..."
     m.status.visible = true
     m.hint.text = "Back  return to the list"
 
@@ -68,7 +68,7 @@ sub onDetailsLoaded(event as Object)
     if m.facts.text <> "" then facts.Push(m.facts.text)
     if d.duration <> "" then facts.Push(d.duration)
     if d.genre <> "" then facts.Push(d.genre)
-    m.facts.text = facts.Join("   ·   ")
+    m.facts.text = facts.Join("   |   ")
 
     people = []
     if d.director <> "" then people.Push("Director: " + d.director)
@@ -94,10 +94,10 @@ sub showMovieActions()
     resume = fsResumePosition(url)
     rows = CreateObject("roSGNode", "ContentNode")
     if resume > 0 then
-        rows.CreateChild("ContentNode").title = "▶  Resume from " + fsDurationText(resume)
+        rows.CreateChild("ContentNode").title = "Resume from " + fsDurationText(resume)
         rows.CreateChild("ContentNode").title = "Play from the start"
     else
-        rows.CreateChild("ContentNode").title = "▶  Play"
+        rows.CreateChild("ContentNode").title = "Play"
     end if
     m.actions.content = rows
     m.actions.visible = true
@@ -139,7 +139,7 @@ sub showSeasons(seasons as Object)
     m.episodes.visible = true
     applyResume(resume)
     showSeason(0)
-    m.hint.text = "OK  play (resumes where you left off)       ◀  seasons       Back  return to the list"
+    m.hint.text = "OK  play (resumes where you left off)       Left  seasons       Back  return to the list"
     if m.top.IsInFocusChain() then m.episodes.SetFocus(true)
 end sub
 

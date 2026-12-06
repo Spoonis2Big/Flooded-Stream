@@ -21,7 +21,7 @@
         <Label id="empty" translation="[430,420]" width="1400" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
 
         <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
-            text="OK  watch       ◀ ▶  programmes       ▲ ▼  channels       ◀◀ ▶▶  page       Replay  back to now" />
+            text="OK  watch       Left / Right  programmes       Up / Down  channels       Rewind / Fast Fwd  page       Replay  back to now" />
         <Timer id="redrawSoon" duration="0.25" />
     </children>
     <script type="text/brightscript" uri="GuideScreen.brs" />

@@ -3,7 +3,7 @@
 
 function fsLoadChannels(settings as Object) as Object
     if settings.mode = "m3u" then
-        ' An Xtream playlist URL (…/get.php?username=…&password=…) is loaded through the account's API instead:
+        ' An Xtream playlist URL (.../get.php?username=...&password=...) is loaded through the account's API instead:
         ' it is much smaller than the M3U, and gives HLS URLs Roku can play.
         account = fsXtreamTryParse(settings.playlistUrl)
         if account <> invalid then return fsLoadXtreamLive(account)

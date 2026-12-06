@@ -16,10 +16,8 @@
         <Label id="left" translation="[870,54]" width="180" height="34" vertAlign="center" horizAlign="right" font="font:SmallestSystemFont" color="0x8B91A1FF" />
         <Rectangle id="barBack" translation="[256,92]" width="794" height="4" color="0x2E3340FF" visible="false" />
         <Rectangle id="barFill" translation="[256,92]" width="0" height="4" color="0x4C8DFFFF" visible="false" />
-        <Label id="playing" translation="[1060,0]" width="50" height="104" vertAlign="center" horizAlign="center" text="▶"
-            font="font:MediumSystemFont" color="0x4C8DFFFF" visible="false" />
-        <Label id="star" translation="[1110,0]" width="50" height="104" vertAlign="center" horizAlign="center" text="★"
-            font="font:MediumSystemFont" color="0xFFC24CFF" visible="false" />
+        <Poster id="playing" translation="[1066,34]" width="36" height="36" uri="pkg:/images/playing.png" visible="false" />
+        <Poster id="star" translation="[1116,34]" width="36" height="36" uri="pkg:/images/star.png" visible="false" />
     </children>
     <script type="text/brightscript" uri="ChannelListItem.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />

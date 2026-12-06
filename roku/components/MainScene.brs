@@ -89,7 +89,7 @@ end sub
 ' ---------- loading ----------
 
 sub loadSource()
-    showBusy("Loading channels…")
+    showBusy("Loading channels...")
     m.loader = CreateObject("roSGNode", "LoadSourceTask")
     m.loader.settings = m.settings
     m.loader.favorites = fsLoadFavorites().Keys()
@@ -285,7 +285,7 @@ sub onPlayerState()
         ' Live streams drop now and then: try again a few times before giving up.
         if m.retries < 3 then
             m.retries = m.retries + 1
-            m.banner.status = "Connection lost. Reconnecting… (" + m.retries.ToStr() + " of 3)"
+            m.banner.status = "Connection lost. Reconnecting... (" + m.retries.ToStr() + " of 3)"
             showBanner()
             m.top.FindNode("retryTimer").control = "start"
         else

@@ -131,7 +131,7 @@ function fsClockText(hours as Integer, minutes as Integer) as String
 end function
 
 function fsTimeRange(p as Object) as String
-    return fsClock(p.start) + " – " + fsClock(p.endAt)
+    return fsClock(p.start) + " - " + fsClock(p.endAt)
 end function
 
 ' "1:02:03" or "12:34".

@@ -133,7 +133,7 @@ function fsStreamFormat(url as String) as String
     return "hls"
 end function
 
-' Roku can't play the continuous MPEG-TS streams Xtream panels send by default (…/live/user/pass/123.ts),
+' Roku can't play the continuous MPEG-TS streams Xtream panels send by default (.../live/user/pass/123.ts),
 ' but the same panels serve every live channel as HLS at the same path ending in .m3u8.
 function fsPreferHls(url as String) as String
     path = fsUrlPath(url)

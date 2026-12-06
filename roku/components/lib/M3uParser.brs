@@ -121,7 +121,7 @@ function fsM3uKeyChar(c as String) as Boolean
     return (a >= 48 and a <= 57) or (a >= 65 and a <= 90) or (a >= 97 and a <= 122) or a = 95 or a = 45
 end function
 
-' "movie", "series" or "live", from where an Xtream-style playlist puts each entry (…/movie/…, …/series/…).
+' "movie", "series" or "live", from where an Xtream-style playlist puts each entry (.../movie/..., .../series/...).
 function fsClassifyUrl(url as String) as String
     path = LCase(fsUrlPath(url))
     if Instr(1, path, "/movie/") > 0 then return "movie"
