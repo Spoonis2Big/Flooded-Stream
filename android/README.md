@@ -5,22 +5,33 @@ with a single Play Store listing: at start-up it checks whether it is running on
 (D-pad focus, 10-foot layout) or the phone interface (touch). The manifest makes it installable on both: neither a
 touchscreen nor the TV feature is required, and it has a `LEANBACK_LAUNCHER` entry and banner for the TV home screen.
 
-**Status: builds, not yet tried on a device.** The shared core (playlist, guide and Xtream parsing) is ported from
+**Status: builds, not yet tried on a device.** The screens have been checked as rendered screenshots. The shared core (playlist, guide and Xtream parsing) is ported from
 `src/FadedStreamz.Core` and passes its unit tests; the app builds in debug and release and passes Android lint.
 It has not been run on a phone, TV or emulator yet.
 
 ## What it does so far
 
+| Phone | Tablet | TV |
+|---|---|---|
+| <img src="docs/screenshots/phone_home.png" width="220"> | <img src="docs/screenshots/tablet_home.png" width="360"> | <img src="docs/screenshots/tv_live.png" width="360"> |
+
+The design follows the native iOS look: true black, layered grey cards, large bold titles, inset rounded groups,
+one blue accent. Screenshots of every screen are in `docs/screenshots`.
+
+- **Phone**: a tab bar with **Home** (continue watching, favorites row, categories), **Live TV** (large title,
+  category pills that stay at the top, channels as a rounded group with logo, what's on, time and progress),
+  **Search** (channels and programmes) and **Settings** (a grouped form). The player is full-screen landscape;
+  tap for controls (close, favorite, previous / play-pause / next channel, programme progress), which fade after 4 s.
+- **Tablet** (720 dp and wider): a sidebar with Home, the categories and Settings beside the content, like a split view.
+- **TV**: categories in a sidebar, a large panel describing the focused channel (programme, time, description,
+  up next), and rows that turn white and grow slightly when focused. In the player **▲ ▼** or the channel keys change
+  channel, **OK** shows the info banner, play / pause works, **Back** returns to the list. **Long-press OK** on a
+  channel adds a favorite.
+- Channels without a logo (or while it loads) get a tile with their initials in a colour derived from the name.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL.
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps.
-- **Live TV**: All channels, Favorites and each playlist group (with counts, in the provider's order), channels with
-  logo, what's on now and a progress bar, search by channel or programme, favorites.
-  - Phone: categories open into a channel list; the star button adds a favorite.
-  - TV: categories and channels side by side; **long-press OK** adds a favorite.
 - **Player** (Media3 / ExoPlayer): HLS and the plain MPEG-TS streams Xtream panels send, so unlike Roku no `.m3u8`
   rewriting is needed. Reconnects up to 3 times if a stream drops.
-  - Phone: full-screen landscape, playback controls, previous / next channel buttons.
-  - TV: **▲ ▼** or the remote's channel keys change channel, **OK** shows the now / next banner, **Back** returns to the list.
 - The guide is kept for the next 24 hours only (phones and TV sticks have far less memory than a PC).
 
 ## Layout
@@ -31,9 +42,10 @@ It has not been run on a phone, TV or emulator yet.
 | `app/src/main/java/app/floodedstream/MainActivity.kt` | Picks the TV or phone interface |
 | `…/AppViewModel.kt` | State shared by both interfaces: loading, categories, search, favorites, what's playing |
 | `…/data/Settings.kt` | Settings and favorites (DataStore) |
-| `…/ui/` | Shared: theme (the Windows app's colours), setup screen, video player |
-| `…/phone/PhoneApp.kt` | Phone and tablet interface (Material 3) |
-| `…/tv/TvApp.kt` | TV interface (Compose for TV) |
+| `…/ui/` | Shared: theme (colours, type scale), components (logo tiles, pills, grouped rows, search field), settings form, player |
+| `…/phone/` | Phone and tablet: tab bar shell, Home, Live TV, Search, tablet split view, player |
+| `…/tv/` | TV: sidebar, focused-channel panel, channel rows, player with info banner |
+| `app/src/test/…/ScreenshotTests.kt` | Renders every screen with sample data (Robolectric + Roborazzi) |
 | `app/src/main/res/` | Launcher icons and TV banner, made from `branding/logo.png` |
 
 ## Build and run
@@ -49,6 +61,9 @@ To try it without a provider, run `python samples/mock-xtream.py --lan` on your 
 `http://<pc-ip>:8765`, username `demo`, password `demo` (on the Android emulator, `http://10.0.2.2:8765`).
 
 Core tests, which need no Android SDK: `./gradlew :core:test`.
+
+Screenshots of every screen, without a device: `./gradlew :app:testDebugUnitTest`, then look in
+`app/build/outputs/roborazzi`. Copy them to `docs/screenshots` when the design changes.
 
 ## Before publishing
 

@@ -1,149 +1,96 @@
 package app.floodedstream.phone
 
-import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.floodedstream.AppViewModel
+import app.floodedstream.LiveActions
 import app.floodedstream.LiveState
-import app.floodedstream.core.Channel
-import app.floodedstream.core.ChannelCategory
+import app.floodedstream.data.SourceSettings
 import app.floodedstream.ui.Brand
-import app.floodedstream.ui.ChannelLogo
 import app.floodedstream.ui.SetupScreen
-import app.floodedstream.ui.VideoPlayer
+import app.floodedstream.ui.Type
 import app.floodedstream.ui.rememberNow
 import java.time.Instant
 
-/** Phones and tablets: touch, a category list that opens into channels, full-screen landscape player. */
+enum class Tab(val label: String, val icon: ImageVector) {
+    Home("Home", Icons.Rounded.Home),
+    Live("Live TV", Icons.Rounded.LiveTv),
+    Search("Search", Icons.Rounded.Search),
+    Settings("Settings", Icons.Rounded.Settings),
+}
+
+/** Phones and tablets. */
 @Composable
 fun PhoneApp(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    val s = settings
+    val now by rememberNow()
+    PhoneShell(state, settings, now, vm)
+}
 
-    when {
-        s == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        state.showSetup -> {
-            BackHandler(enabled = s.isConfigured) { vm.openSetup(false) }
-            SetupScreen(
-                initial = s,
-                onSave = vm::saveSettings,
-                onCancel = if (s.isConfigured) ({ vm.openSetup(false) }) else null,
+/** Stateless entry point, so screenshot tests can render any state. */
+@Composable
+fun PhoneShell(state: LiveState, settings: SourceSettings?, now: Instant, actions: LiveActions, initialTab: Tab = Tab.Home) {
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+
+    // "Settings" buttons elsewhere (e.g. on a load error) ask the view model; here that means the Settings tab.
+    LaunchedEffect(state.showSetup, settings?.isConfigured) {
+        if (state.showSetup && settings?.isConfigured == true) {
+            tab = Tab.Settings
+            actions.openSetup(false)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Brand.Bg)) {
+        when {
+            settings == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Brand.Secondary)
+            !settings.isConfigured -> SetupScreen(
+                initial = settings,
+                onSave = actions::saveSettings,
+                onCancel = null,
                 modifier = Modifier.fillMaxSize().statusBarsPadding(),
             )
-        }
-        state.playing != null -> PhonePlayer(vm, state)
-        else -> LiveScreen(vm, state)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LiveScreen(vm: AppViewModel, state: LiveState) {
-    val now by rememberNow()
-    var searching by rememberSaveable { mutableStateOf(false) }
-    val inList = state.category != null || state.query.isNotBlank()
-
-    BackHandler(enabled = inList || searching) {
-        if (searching) {
-            searching = false
-            vm.setQuery("")
-        } else {
-            vm.openCategory(null)
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    if (searching) {
-                        TextField(
-                            value = state.query,
-                            onValueChange = vm::setQuery,
-                            placeholder = { Text("Channel or programme") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        Text(state.categoryName() ?: "Flooded Stream", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                navigationIcon = {
-                    if (inList || searching) {
-                        IconButton(onClick = {
-                            searching = false
-                            vm.setQuery("")
-                            vm.openCategory(null)
-                        }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                    }
-                },
-                actions = {
-                    if (searching) {
-                        IconButton(onClick = { searching = false; vm.setQuery("") }) { Icon(Icons.Filled.Close, "Close search") }
-                    } else {
-                        IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, "Search") }
-                    }
-                    IconButton(onClick = { vm.openSetup() }) { Icon(Icons.Filled.Settings, "Settings") }
-                },
-            )
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when {
-                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                state.error != null -> ErrorMessage(state.error, onRetry = vm::reload, onSettings = { vm.openSetup() })
-                !inList -> CategoryList(state, onOpen = vm::openCategory)
-                else -> {
-                    val channels = state.visibleChannels(now)
-                    ChannelList(state, channels, now, onPlay = { vm.play(channels, it) }, onFavorite = vm::toggleFavorite)
+            state.playing != null -> PlayerScreen(state, now, actions)
+            else -> BoxWithConstraints {
+                if (maxWidth >= 720.dp) {
+                    TabletLayout(state, settings, now, actions)
+                } else {
+                    PhoneTabs(tab, onTab = { tab = it }, state, settings, now, actions)
                 }
             }
         }
@@ -151,107 +98,46 @@ private fun LiveScreen(vm: AppViewModel, state: LiveState) {
 }
 
 @Composable
-private fun CategoryList(state: LiveState, onOpen: (String) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        state.guideError?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
-        items(state.categories(), key = { it.id }) { c ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onOpen(c.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (c.id == ChannelCategory.FAVORITES) {
-                    Icon(Icons.Filled.Star, null, tint = Brand.Star, modifier = Modifier.padding(end = 12.dp))
-                }
-                Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text(c.count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider(color = Brand.Line)
-        }
-    }
-}
-
-@Composable
-private fun ChannelList(
-    state: LiveState,
-    channels: List<Channel>,
-    now: Instant,
-    onPlay: (Int) -> Unit,
-    onFavorite: (Channel) -> Unit,
-) {
-    if (channels.isEmpty()) {
-        Text("No channels here.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize()) {
-        itemsIndexed(channels, key = { i, c -> "$i|${c.streamUrl}" }) { i, c ->
-            val programme = state.epg.now(c, now)
-            Row(
-                Modifier.fillMaxWidth().clickable { onPlay(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChannelLogo(c.logoUrl, 44.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(c.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (programme != null) {
-                        Text(programme.title, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        LinearProgressIndicator(
-                            progress = { programme.progressAt(now) },
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp),
-                            trackColor = Brand.Raised,
-                        )
-                    }
-                }
-                IconButton(onClick = { onFavorite(c) }) {
-                    val fav = c.streamUrl in state.favorites
-                    Icon(Icons.Filled.Star, if (fav) "Remove favorite" else "Add favorite", tint = if (fav) Brand.Star else Brand.Line)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ErrorMessage(message: String, onRetry: () -> Unit, onSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Couldn't load the channels", style = MaterialTheme.typography.titleLarge)
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onRetry) { Text("Try again") }
-            Button(onClick = onSettings) { Text("Settings") }
-        }
-    }
-}
-
-@Composable
-private fun PhonePlayer(vm: AppViewModel, state: LiveState) {
-    val playing = state.playing ?: return
-    val now by rememberNow()
-    val activity = LocalActivity.current
-
-    // Landscape while watching, back to whatever the user had afterwards.
-    DisposableEffect(Unit) {
-        val previous = activity?.requestedOrientation
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose { activity?.requestedOrientation = previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-    }
-    BackHandler { vm.stopPlaying() }
+private fun PhoneTabs(tab: Tab, onTab: (Tab) -> Unit, state: LiveState, settings: SourceSettings, now: Instant, actions: LiveActions) {
+    BackHandler(enabled = tab != Tab.Home) { onTab(Tab.Home) }
 
     Box(Modifier.fillMaxSize()) {
-        VideoPlayer(playing.channel.streamUrl, showControls = true, modifier = Modifier.fillMaxSize())
-        Row(
-            Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = vm::stopPlaying) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-            Column(Modifier.weight(1f)) {
-                Text(playing.channel.name, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                state.epg.now(playing.channel, now)?.let {
-                    Text(it.title, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val contentPadding = Modifier.fillMaxSize()
+        when (tab) {
+            Tab.Home -> HomeScreen(state, now, actions, onSeeAll = { id -> actions.openCategory(id); onTab(Tab.Live) }, modifier = contentPadding)
+            Tab.Live -> LiveTvScreen(state, now, actions, modifier = contentPadding)
+            Tab.Search -> SearchScreen(state, now, actions, modifier = contentPadding)
+            Tab.Settings -> SetupScreen(
+                initial = settings,
+                onSave = { actions.saveSettings(it); onTab(Tab.Live) },
+                onCancel = null,
+                modifier = contentPadding.statusBarsPadding().padding(bottom = TabBarHeight),
+            )
+        }
+        TabBar(tab, onTab, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+val TabBarHeight = 56.dp
+
+/** Frosted bottom tab bar: icon over label, accent for the current tab. */
+@Composable
+private fun TabBar(current: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().background(Brand.BarGlass).navigationBarsPadding()) {
+        HorizontalDivider(thickness = 0.5.dp, color = Brand.Separator)
+        Row(Modifier.fillMaxWidth().height(TabBarHeight), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Tab.entries.forEach { t ->
+                val color = if (t == current) Brand.Accent else Brand.Secondary
+                Column(
+                    Modifier.weight(1f).height(TabBarHeight)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTab(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(t.icon, null, tint = color, modifier = Modifier.size(26.dp))
+                    Text(t.label, style = Type.Caption2.copy(letterSpacing = Type.Caption.letterSpacing), color = color)
                 }
             }
-            IconButton(onClick = { vm.step(-1) }) { Icon(Icons.Filled.KeyboardArrowUp, "Previous channel", tint = Color.White) }
-            IconButton(onClick = { vm.step(1) }) { Icon(Icons.Filled.KeyboardArrowDown, "Next channel", tint = Color.White) }
         }
     }
 }

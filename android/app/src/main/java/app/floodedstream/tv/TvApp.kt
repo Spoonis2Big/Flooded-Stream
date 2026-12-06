@@ -2,7 +2,6 @@ package app.floodedstream.tv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,151 +21,168 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ListItem
-import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import app.floodedstream.AppViewModel
+import app.floodedstream.LiveActions
 import app.floodedstream.LiveState
+import app.floodedstream.core.Channel
 import app.floodedstream.core.ChannelCategory
+import app.floodedstream.data.SourceSettings
 import app.floodedstream.ui.Brand
 import app.floodedstream.ui.ChannelLogo
+import app.floodedstream.ui.LiveBadge
+import app.floodedstream.ui.ProgressLine
+import app.floodedstream.ui.SearchField
 import app.floodedstream.ui.SetupScreen
-import app.floodedstream.ui.VideoPlayer
+import app.floodedstream.ui.Type
 import app.floodedstream.ui.rememberNow
-import kotlinx.coroutines.delay
+import app.floodedstream.ui.remaining
+import app.floodedstream.ui.timeRange
+import java.time.Instant
 
 /**
- * Android TV, Google TV and Fire TV: D-pad focus, categories and channels side by side (like the Roku app),
- * and a full-screen player where Up / Down and the remote's channel keys change channel.
+ * Android TV, Google TV and Fire TV: categories in a sidebar, a hero panel describing the focused channel,
+ * and channel rows that turn white and grow slightly when focused.
  */
 @Composable
 fun TvApp(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    val s = settings
+    val now by rememberNow()
+    TvShell(state, settings, now, vm)
+}
 
+@Composable
+fun TvShell(state: LiveState, settings: SourceSettings?, now: Instant, actions: LiveActions, focusedForPreview: Channel? = null) {
     Box(Modifier.fillMaxSize().background(Brand.Bg)) {
         when {
-            s == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-            state.showSetup -> {
-                BackHandler(enabled = s.isConfigured) { vm.openSetup(false) }
-                SetupScreen(
-                    initial = s,
-                    onSave = vm::saveSettings,
-                    onCancel = if (s.isConfigured) ({ vm.openSetup(false) }) else null,
-                    modifier = Modifier.align(Alignment.Center).widthIn(max = 720.dp),
-                )
+            settings == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Brand.Secondary)
+            state.showSetup || !settings.isConfigured -> {
+                BackHandler(enabled = settings.isConfigured) { actions.openSetup(false) }
+                Box(
+                    Modifier.align(Alignment.Center).padding(vertical = 27.dp).widthIn(max = 680.dp)
+                        .clip(RoundedCornerShape(24.dp)).background(Color(0xFF0E0E10)).padding(vertical = 12.dp),
+                ) {
+                    SetupScreen(
+                        initial = settings,
+                        onSave = actions::saveSettings,
+                        onCancel = if (settings.isConfigured) ({ actions.openSetup(false) }) else null,
+                    )
+                }
             }
-            state.playing != null -> TvPlayer(vm, state)
-            else -> TvLiveScreen(vm, state)
+            state.playing != null -> TvPlayer(state, now, actions)
+            else -> TvLiveScreen(state, now, actions, focusedForPreview)
         }
     }
 }
 
+/** Focused rows: white with black text, slightly larger, the standard 10-foot focus treatment. */
 @Composable
-private fun TvLiveScreen(vm: AppViewModel, state: LiveState) {
-    val now by rememberNow()
-    val selected = state.category ?: ChannelCategory.ALL
+private fun rowColors() = ListItemDefaults.colors(
+    containerColor = Color.Transparent,
+    contentColor = Brand.Text,
+    focusedContainerColor = Color.White,
+    focusedContentColor = Color.Black,
+    selectedContainerColor = Brand.Cell,
+    selectedContentColor = Brand.Text,
+    focusedSelectedContainerColor = Color.White,
+    focusedSelectedContentColor = Color.Black,
+    pressedContainerColor = Color(0xFFDDDDDD),
+    pressedContentColor = Color.Black,
+)
 
-    // Overscan-safe margins: TVs may crop the outer 5% of the picture.
-    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 27.dp)) {
-        Column(Modifier.width(300.dp).fillMaxHeight()) {
-            Text("Flooded Stream", style = MaterialTheme.typography.headlineSmall, color = Brand.Text)
+private val rowShape @Composable get() = ListItemDefaults.shape(shape = RoundedCornerShape(12.dp))
+
+@Composable
+private fun TvLiveScreen(state: LiveState, now: Instant, actions: LiveActions, focusedForPreview: Channel?) {
+    val selected = state.category ?: ChannelCategory.ALL
+    val channels = state.visibleChannels(now)
+    var focused by remember { mutableStateOf(focusedForPreview) }
+    val hero = focused ?: channels.firstOrNull()
+
+    Row(Modifier.fillMaxSize()) {
+        // Sidebar, with the overscan-safe margin on its outer edge.
+        Column(Modifier.width(320.dp).fillMaxHeight().background(Color(0xFF0B0B0D)).padding(start = 40.dp, end = 16.dp, top = 32.dp)) {
+            Text("Flooded Stream", style = Type.Title2, color = Brand.Text)
+            Spacer(Modifier.height(16.dp))
+            SearchField(state.query, actions::setQuery, placeholder = "Search")
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = vm::setQuery,
-                label = { androidx.compose.material3.Text("Search") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(state.categories(), key = { it.id }) { c ->
+                    val icon = when (c.id) {
+                        ChannelCategory.ALL -> Icons.Rounded.Tv
+                        ChannelCategory.FAVORITES -> Icons.Rounded.Star
+                        else -> Icons.Rounded.Folder
+                    }
                     ListItem(
                         selected = c.id == selected && state.query.isBlank(),
-                        onClick = { vm.setQuery(""); vm.openCategory(c.id) },
-                        headlineContent = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = { Text(c.count.toString()) },
+                        onClick = { actions.setQuery(""); actions.openCategory(c.id) },
+                        headlineContent = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Type.Callout) },
+                        leadingContent = { Icon(icon, null, tint = androidx.tv.material3.LocalContentColor.current, modifier = Modifier.size(20.dp)) },
+                        trailingContent = { Text(c.count.toString(), style = Type.Footnote) },
+                        colors = rowColors(),
+                        shape = rowShape,
+                        scale = ListItemDefaults.scale(focusedScale = 1.02f),
                     )
                 }
                 item {
                     ListItem(
                         selected = false,
-                        onClick = { vm.openSetup() },
-                        headlineContent = { Text("Settings") },
-                        leadingContent = { Icon(Icons.Filled.Settings, null) },
+                        onClick = { actions.openSetup(true) },
+                        headlineContent = { Text("Settings", style = Type.Callout) },
+                        leadingContent = { Icon(Icons.Rounded.Settings, null, tint = androidx.tv.material3.LocalContentColor.current, modifier = Modifier.size(20.dp)) },
+                        colors = rowColors(),
+                        shape = rowShape,
+                        modifier = Modifier.padding(top = 16.dp),
                     )
                 }
             }
         }
 
-        Spacer(Modifier.width(24.dp))
-
-        Box(Modifier.weight(1f).fillMaxHeight()) {
+        // Content: hero for the focused channel, then the channel list.
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             when {
-                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                state.error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Couldn't load the channels", style = MaterialTheme.typography.titleLarge, color = Brand.Text)
-                    Text(state.error, color = Brand.Muted)
-                    Spacer(Modifier.height(16.dp))
-                    ListItem(selected = false, onClick = vm::reload, headlineContent = { Text("Try again") }, modifier = Modifier.width(240.dp))
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Secondary) }
+                state.error != null -> Column(Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center) {
+                    Text("Couldn't load your channels", style = Type.Title1, color = Brand.Text)
+                    Text(state.error, style = Type.Body, color = Brand.Secondary, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+                    ListItem(selected = false, onClick = actions::reload, headlineContent = { Text("Try Again") }, colors = rowColors(), shape = rowShape, modifier = Modifier.width(260.dp))
                 }
                 else -> {
-                    val channels = state.visibleChannels(now)
-                    LazyColumn(contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.guideError?.let { item { Text(it, color = Brand.Muted) } }
-                        if (channels.isEmpty()) item { Text("No channels here.", color = Brand.Muted) }
+                    if (hero != null) Hero(hero, state, now)
+                    LazyColumn(
+                        Modifier.weight(1f),
+                        contentPadding = PaddingValues(start = 32.dp, end = 48.dp, top = 8.dp, bottom = 27.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (channels.isEmpty()) item { Text("No channels here.", style = Type.Body, color = Brand.Secondary, modifier = Modifier.padding(16.dp)) }
                         itemsIndexed(channels, key = { i, c -> "$i|${c.streamUrl}" }) { i, c ->
-                            val programme = state.epg.now(c, now)
-                            ListItem(
-                                selected = false,
-                                onClick = { vm.play(channels, i) },
-                                onLongClick = { vm.toggleFavorite(c) }, // long-press OK, like * on Roku
-                                leadingContent = { ChannelLogo(c.logoUrl, 48.dp) },
-                                headlineContent = { Text("${i + 1}  ${c.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                supportingContent = if (programme != null) {
-                                    {
-                                        Column {
-                                            Text(programme.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            LinearProgressIndicator(
-                                                progress = { programme.progressAt(now) },
-                                                modifier = Modifier.fillMaxWidth(0.6f).padding(top = 4.dp).height(3.dp),
-                                                trackColor = Brand.Raised,
-                                            )
-                                        }
-                                    }
-                                } else null,
-                                trailingContent = if (c.streamUrl in state.favorites) {
-                                    { Icon(Icons.Filled.Star, "Favorite", tint = Brand.Star) }
-                                } else null,
-                            )
+                            TvChannelRow(c, i + 1, state, now, isPreviewFocused = c == focusedForPreview,
+                                onFocus = { focused = c }, onClick = { actions.play(channels, i) }, onLongClick = { actions.toggleFavorite(c) })
                         }
                     }
                 }
@@ -175,67 +191,89 @@ private fun TvLiveScreen(vm: AppViewModel, state: LiveState) {
     }
 }
 
+/** What's on the focused channel, large. */
 @Composable
-private fun TvPlayer(vm: AppViewModel, state: LiveState) {
-    val playing = state.playing ?: return
-    val now by rememberNow()
-    val focus = remember { FocusRequester() }
-    var showBanner by remember { mutableStateOf(true) }
-
-    BackHandler { vm.stopPlaying() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    // The banner shows on every channel change and hides after 5 s.
-    LaunchedEffect(playing.index, showBanner) {
-        if (showBanner) {
-            delay(5_000)
-            showBanner = false
-        }
-    }
-
+private fun Hero(channel: Channel, state: LiveState, now: Instant) {
+    val programme = state.epg.now(channel, now)
+    val next = state.epg.next(channel, now)
     Box(
-        Modifier.fillMaxSize()
-            .focusRequester(focus)
-            .onKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (e.key) {
-                    Key.DirectionUp, Key.ChannelUp -> { vm.step(-1); showBanner = true; true }
-                    Key.DirectionDown, Key.ChannelDown -> { vm.step(1); showBanner = true; true }
-                    Key.DirectionCenter, Key.Enter, Key.Info -> { showBanner = !showBanner; true }
-                    else -> false
-                }
-            }
-            .focusable(),
+        Modifier.fillMaxWidth().height(260.dp)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF14284A), Color(0xFF0A1220), Brand.Bg))),
     ) {
-        VideoPlayer(playing.channel.streamUrl, showControls = false, modifier = Modifier.fillMaxSize())
-
-        if (showBanner) {
-            val current = state.epg.now(playing.channel, now)
-            val next = state.epg.next(playing.channel, now)
-            Row(
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(horizontal = 48.dp, vertical = 27.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xE6171A21))
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChannelLogo(playing.channel.logoUrl, 72.dp)
-                Spacer(Modifier.size(20.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${playing.index + 1}  ${playing.channel.name}", style = MaterialTheme.typography.titleLarge, color = Brand.Text)
-                    if (current != null) {
-                        Text("Now: ${current.title}", color = Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        LinearProgressIndicator(
-                            progress = { current.progressAt(now) },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(4.dp),
-                            trackColor = Brand.Raised,
-                        )
+        Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 48.dp, top = 32.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(channel, 132.dp, corner = 24.dp)
+            Spacer(Modifier.width(28.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiveBadge()
+                    Spacer(Modifier.width(10.dp))
+                    Text(channel.name, style = Type.Callout.copy(fontWeight = FontWeight.SemiBold), color = Brand.Secondary, maxLines = 1)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(programme?.title ?: channel.name, style = Type.Title1.copy(fontSize = Type.LargeTitle.fontSize), color = Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (programme != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(programme.timeRange(), style = Type.Callout, color = Brand.Secondary)
+                        Spacer(Modifier.width(14.dp))
+                        ProgressLine(programme.progressAt(now), Modifier.width(110.dp), height = 4.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(programme.remaining(now), style = Type.Callout, color = Brand.Secondary, maxLines = 1, softWrap = false)
                     }
-                    if (next != null) Text("Next: ${next.title}", color = Brand.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("▲ ▼ change channel   OK info   Back list", color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
+                    programme.description?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, style = Type.Callout, color = Brand.Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (next != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Up next: ${next.title}", style = Type.Callout, color = Brand.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TvChannelRow(
+    channel: Channel,
+    number: Int,
+    state: LiveState,
+    now: Instant,
+    isPreviewFocused: Boolean,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val programme = state.epg.now(channel, now)
+    val favorite = channel.streamUrl in state.favorites
+    // In screenshots nothing has focus; draw the preview's "focused" row as selected instead.
+    ListItem(
+        selected = isPreviewFocused,
+        onClick = onClick,
+        onLongClick = onLongClick, // long-press OK toggles the favorite, like * on Roku
+        modifier = Modifier.onFocusChanged { if (it.isFocused) onFocus() },
+        colors = if (isPreviewFocused) ListItemDefaults.colors(selectedContainerColor = Color.White, selectedContentColor = Color.Black) else rowColors(),
+        shape = rowShape,
+        scale = ListItemDefaults.scale(focusedScale = 1.02f),
+        leadingContent = { ChannelLogo(channel, 52.dp) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$number", style = Type.Callout, modifier = Modifier.padding(end = 10.dp).alpha(0.5f))
+                Text(channel.name, style = Type.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        supportingContent = if (programme != null) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    Text(programme.title, style = Type.Subhead, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(12.dp))
+                    ProgressLine(programme.progressAt(now), Modifier.width(64.dp))
+                }
+            }
+        } else null,
+        trailingContent = if (favorite) {
+            { Icon(Icons.Rounded.Star, "Favorite", tint = Brand.Star, modifier = Modifier.size(22.dp)) }
+        } else null,
+    )
 }
