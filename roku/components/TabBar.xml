@@ -9,8 +9,9 @@
         <field id="enter" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
-        <Label translation="[80,38]" text="Flooded Stream" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
-        <Group id="items" translation="[460,24]" />
+        <Poster translation="[80,28]" width="56" height="56" uri="pkg:/images/logo.png" />
+        <Label translation="[150,38]" text="Flooded Stream" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <Group id="items" translation="[500,24]" />
     </children>
     <script type="text/brightscript" uri="TabBar.brs" />
 </component>
