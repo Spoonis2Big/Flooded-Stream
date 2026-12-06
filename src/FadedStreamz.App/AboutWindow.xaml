@@ -1,0 +1,34 @@
+<Window x:Class="FadedStreamz.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About Flooded Stream" Icon="Assets/FadedStreamz.ico"
+        Width="420" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Panel}"
+        Foreground="{StaticResource Text}" FontFamily="Segoe UI">
+    <StackPanel Margin="32,28,32,24">
+        <Image Source="Assets/Logo.png" Width="144" Height="144" HorizontalAlignment="Center"
+               RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Flooded Stream logo"/>
+
+        <TextBlock FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,0"
+                   AutomationProperties.Name="Flooded Stream">
+            <Run Text="Flooded "/><Run Text="Stream" Foreground="{StaticResource BrandGradient}"/>
+        </TextBlock>
+        <TextBlock x:Name="VersionText" HorizontalAlignment="Center" Margin="0,4,0,0"
+                   Foreground="{StaticResource Muted}" FontSize="12"/>
+
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" LineHeight="20">
+            An IPTV player for live TV, movies and series from M3U playlists and Xtream Codes accounts,
+            with a TV guide and recording.
+        </TextBlock>
+
+        <Border Height="1" Background="{StaticResource Line}" Margin="0,20,0,14"/>
+
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}" LineHeight="18">
+            Video playback by VLC (libVLC), from VideoLAN.<LineBreak/>
+            Flooded Stream doesn't provide any channels or content.
+        </TextBlock>
+
+        <Button Content="Close" Style="{StaticResource PrimaryButton}" IsDefault="True" IsCancel="True"
+                HorizontalAlignment="Center" MinWidth="96" Margin="0,22,0,0" Click="Close_Click"/>
+    </StackPanel>
+</Window>

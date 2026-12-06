@@ -25,12 +25,14 @@
     <RootNamespace>FadedStreamz.App</RootNamespace>
     <Product>Flooded Stream</Product>
     <AssemblyTitle>Flooded Stream</AssemblyTitle>
+    <Version>0.1.0</Version>
     <Description>IPTV player for Windows</Description>
     <ApplicationIcon>Assets\FadedStreamz.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <Resource Include="Assets\FadedStreamz.ico" />
+    <Resource Include="Assets\Logo.png" />
   </ItemGroup>
 
 </Project>

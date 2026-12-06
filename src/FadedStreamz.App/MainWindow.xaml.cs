@@ -28,6 +28,10 @@ public partial class MainWindow : Window
         GuideViewport.SizeChanged += (_, e) => _vm.SetGuideViewportWidth(e.NewSize.Width);
     }
 
+    private void About_Click(object sender, RoutedEventArgs e) => ShowAbout();
+
+    private void ShowAbout() => new AboutWindow { Owner = this }.ShowDialog();
+
     /// <summary>Shift + wheel scrolls the guide through time; the plain wheel scrolls channels.</summary>
     private void GuideList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -49,6 +53,8 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
+            case Key.F1:
+                ShowAbout(); e.Handled = true; break;
             case Key.F11:
                 ToggleFullscreen(); e.Handled = true; break;
             case Key.Escape when _isFullscreen:

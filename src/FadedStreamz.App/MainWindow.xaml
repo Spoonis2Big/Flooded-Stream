@@ -85,7 +85,9 @@
                         <TextBlock Text="Recordings"/>
                     </StackPanel>
                 </ToggleButton>
-                <!-- Wordmark: icon + "Flooded" + gradient "Stream" -->
+                <!-- Wordmark: icon + "Flooded" + gradient "Stream"; click it (or press F1) for About -->
+                <Button HorizontalAlignment="Left" VerticalAlignment="Center" Click="About_Click"
+                        ToolTip="About Flooded Stream (F1)" Background="Transparent" Padding="4,2" Margin="-4,0,0,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Source="Assets/FadedStreamz.ico" Width="24" Height="24" Margin="0,0,8,0"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -94,6 +96,7 @@
                         <Run Text="Flooded "/><Run Text="Stream" Foreground="{StaticResource BrandGradient}"/>
                     </TextBlock>
                 </StackPanel>
+                </Button>
             </DockPanel>
 
             <!-- Setup panel -->
