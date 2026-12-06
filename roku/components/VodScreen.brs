@@ -19,9 +19,11 @@ sub init()
     m.searchQuery = ""
     m.searchResults = invalid
     m.requestNumber = 0
+    m.row = -1 ' the category row shown (itemFocused is -1 until the list has drawn)
 end sub
 
 sub onSettingsChange()
+    m.row = -1
     m.loaded = false
     m.cache = {}
     m.categoryNodes = invalid
@@ -93,8 +95,11 @@ sub onCategoriesLoaded(event as Object)
         rows.CreateChild("ContentNode").title = category.title
     end for
     m.categories.content = rows
-    m.categories.jumpToItem = 1
-    onCategoryFocused()
+    ' Open on the provider's first category: Recently added downloads the whole library, so it waits until chosen.
+    row = 1
+    if m.categoryNodes.GetChildCount() > 1 then row = 2
+    m.categories.jumpToItem = row
+    showRow(row)
 end sub
 
 sub onItemsLoaded(event as Object)
@@ -111,7 +116,8 @@ sub onItemsLoaded(event as Object)
         if task.content.GetChildCount() > 0 then m.grid.SetFocus(true)
     else
         m.cache[task.param] = task.content
-        showItems(task.content, categoryTitle(m.categories.itemFocused))
+        ' Only show it if that category is still the one selected.
+        if m.row >= 1 and m.categoryNodes.GetChild(m.row - 1).id = task.param then showItems(task.content, categoryTitle(m.row))
     end if
 end sub
 
@@ -142,7 +148,12 @@ sub showItems(content as Object, heading as String)
 end sub
 
 sub onCategoryFocused()
-    row = m.categories.itemFocused
+    showRow(m.categories.itemFocused)
+end sub
+
+sub showRow(row as Integer)
+    if row < 0 or m.categoryNodes = invalid or row > m.categoryNodes.GetChildCount() then return
+    m.row = row
     if row = 0 then
         m.loadSoon.control = "stop"
         if m.searchResults <> invalid then
@@ -164,8 +175,8 @@ sub onCategoryFocused()
 end sub
 
 sub loadFocusedCategory()
-    row = m.categories.itemFocused
-    if row < 1 or m.categoryNodes = invalid then return
+    row = m.row
+    if row < 1 or m.categoryNodes = invalid or row > m.categoryNodes.GetChildCount() then return
     runTask("items", m.categoryNodes.GetChild(row - 1).id, "onItemsLoaded")
 end sub
 

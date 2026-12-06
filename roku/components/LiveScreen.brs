@@ -72,6 +72,7 @@ function rowOf(list as Object) as Integer
 end function
 
 sub showCategory(row as Integer)
+    if row < 0 then return ' the list hasn't drawn yet
     category = categoryAt(row)
     if category = invalid then return
     m.channels.content = category
@@ -187,8 +188,9 @@ end sub
 
 sub toggleFavorite()
     list = m.channels.content
-    if list = invalid or list.GetChildCount() = 0 then return
-    channel = list.GetChild(m.channels.itemFocused)
+    index = m.channels.itemFocused
+    if list = invalid or index < 0 or index >= list.GetChildCount() then return
+    channel = list.GetChild(index)
     url = channel.url
     info = channel.info
 
