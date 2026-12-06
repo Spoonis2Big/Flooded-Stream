@@ -1,8 +1,8 @@
 package app.floodedstream.phone
 
-import android.app.Activity
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -228,7 +227,7 @@ private fun ErrorMessage(message: String, onRetry: () -> Unit, onSettings: () ->
 private fun PhonePlayer(vm: AppViewModel, state: LiveState) {
     val playing = state.playing ?: return
     val now by rememberNow()
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
 
     // Landscape while watching, back to whatever the user had afterwards.
     DisposableEffect(Unit) {

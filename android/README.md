@@ -5,9 +5,9 @@ with a single Play Store listing: at start-up it checks whether it is running on
 (D-pad focus, 10-foot layout) or the phone interface (touch). The manifest makes it installable on both: neither a
 touchscreen nor the TV feature is required, and it has a `LEANBACK_LAUNCHER` entry and banner for the TV home screen.
 
-**Status: scaffold.** The shared core (playlist, guide and Xtream parsing) is ported from `src/FadedStreamz.Core`
-and passes its unit tests. The app module has not been compiled yet (it was written without an Android SDK) or run
-on a device, so expect a round of small compile fixes the first time it is opened in Android Studio.
+**Status: builds, not yet tried on a device.** The shared core (playlist, guide and Xtream parsing) is ported from
+`src/FadedStreamz.Core` and passes its unit tests; the app builds in debug and release and passes Android lint.
+It has not been run on a phone, TV or emulator yet.
 
 ## What it does so far
 
@@ -62,7 +62,7 @@ Core tests, which need no Android SDK: `./gradlew :core:test`.
 
 ## Next steps
 
-1. Compile, fix what turns up, and try it on a phone and a TV (focus order and restoring focus on the TV are the
+1. Try it on a phone and a TV (focus order and restoring focus on the TV are the
    likely rough edges).
 2. TV guide grid (`GuideLayout` in the Windows app has the layout maths to port).
 3. Movies and Series screens: the core already loads them (`AppViewModel.vodLibrary`); resume points.

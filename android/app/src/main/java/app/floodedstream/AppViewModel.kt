@@ -1,7 +1,7 @@
 package app.floodedstream
 
 import android.app.Application
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.floodedstream.core.Channel
@@ -61,7 +61,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore(app)
     private val http = Http()
     private val loader = SourceLoader(http) { uri ->
-        app.contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Can't open the chosen file")
+        app.contentResolver.openInputStream(uri.toUri()) ?: throw IOException("Can't open the chosen file")
     }
 
     /** null until read from disk. */
