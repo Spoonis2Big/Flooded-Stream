@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The row of sections along the top. ◀ ▶ switch sections, ▼ or OK enter the section. -->
+<component name="TabBar" extends="Group">
+    <interface>
+        <field id="tabs" type="array" onChange="build" />
+        <!-- In/out: the selected section. Changes as soon as the highlight moves. -->
+        <field id="selected" type="integer" value="0" onChange="highlight" />
+        <!-- Out: set when the user goes down into the section. -->
+        <field id="enter" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Label translation="[80,38]" text="Faded Streamz" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <Group id="items" translation="[460,24]" />
+    </children>
+    <script type="text/brightscript" uri="TabBar.brs" />
+</component>

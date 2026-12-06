@@ -1,6 +1,7 @@
 ' Parses extended M3U / M3U8 IPTV playlists. A BrightScript port of src/FadedStreamz.Core/M3uParser.cs.
 '
-' Returns an array of channels: { name, url, group, logo, tvgId, tvgName } (missing values are "").
+' Returns an array of channels: { name, url, group, logo, tvgId, tvgName, streamId } (missing values are "";
+' streamId is only known for channels from the Xtream API).
 
 function fsParseM3u(text as String) as Object
     channels = []
@@ -32,7 +33,7 @@ function fsParseM3u(text as String) as Object
 end function
 
 function fsM3uChannel(info as String, extGroup as String, url as String) as Object
-    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "" }
+    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "", streamId: "" }
 
     comma = fsM3uTitleComma(info)
     header = info
@@ -57,7 +58,8 @@ function fsM3uChannel(info as String, extGroup as String, url as String) as Obje
         group: group,
         logo: fsStr(attrs["tvg-logo"]),
         tvgId: fsStr(attrs["tvg-id"]),
-        tvgName: tvgName
+        tvgName: tvgName,
+        streamId: ""
     }
 end function
 

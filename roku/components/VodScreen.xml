@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Movies or Series: categories on the left (Search, Recently added, the provider's categories), posters on the right. -->
+<component name="VodScreen" extends="Group">
+    <interface>
+        <!-- "movie" or "series" -->
+        <field id="kind" type="string" value="movie" />
+        <!-- In: settings to load with; setting them (again) reloads the library when the screen is next shown. -->
+        <field id="settings" type="assocarray" onChange="onSettingsChange" />
+        <!-- Out: the item node chosen. -->
+        <field id="openItem" type="node" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle translation="[60,140]" width="560" height="880" color="0x171A21FF" />
+        <LabelList id="categories" translation="[80,160]" itemSize="[520,70]" numRows="12" vertFocusAnimationStyle="floatingFocus"
+            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+
+        <Label id="heading" translation="[670,146]" width="1170" height="44" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <MarkupGrid id="grid" translation="[660,200]" itemComponentName="PosterItem" itemSize="[216,400]" itemSpacing="[25,20]"
+            numColumns="5" numRows="2" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+        <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
+
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
+            text="OK  open       ◀ ▶  categories / posters       ▲ at the top  sections" />
+        <Timer id="loadSoon" duration="0.4" />
+    </children>
+    <script type="text/brightscript" uri="VodScreen.brs" />
+</component>

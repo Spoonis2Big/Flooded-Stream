@@ -1,30 +1,89 @@
+' Sections, in tab order.
+function sectionNames() as Object
+    return ["Live TV", "TV Guide", "Movies", "Series", "Settings"]
+end function
+
 sub init()
-    m.browse = m.top.FindNode("browse")
+    m.live = m.top.FindNode("live")
+    m.guide = m.top.FindNode("guide")
+    m.movies = m.top.FindNode("movies")
+    m.series = m.top.FindNode("series")
     m.setup = m.top.FindNode("setup")
+    m.tabs = m.top.FindNode("tabs")
+    m.details = m.top.FindNode("details")
     m.player = m.top.FindNode("player")
     m.banner = m.top.FindNode("banner")
     m.busy = m.top.FindNode("busy")
     m.toast = m.top.FindNode("toast")
+    m.screens = [m.live, m.guide, m.movies, m.series, m.setup]
 
     m.top.FindNode("spinner").poster.uri = "pkg:/images/spinner.png"
     m.top.FindNode("bannerTimer").ObserveField("fire", "hideBanner")
     m.top.FindNode("toastTimer").ObserveField("fire", "hideToast")
+    m.top.FindNode("retryTimer").ObserveField("fire", "retryLive")
+    clockTimer = m.top.FindNode("clockTimer")
+    clockTimer.ObserveField("fire", "onClock")
+    clockTimer.control = "start"
 
-    m.browse.ObserveField("playRequest", "onPlayRequest")
-    m.browse.ObserveField("settingsRequested", "onSettingsRequested")
-    m.browse.ObserveField("message", "onBrowseMessage")
+    m.tabs.ObserveField("selected", "onTabChange")
+    m.tabs.ObserveField("enter", "focusSection")
+    m.live.ObserveField("playRequest", "onLivePlayRequest")
+    m.live.ObserveField("message", "onScreenMessage")
+    m.guide.ObserveField("playRequest", "onGuidePlayRequest")
+    m.movies.ObserveField("openItem", "onOpenItem")
+    m.series.ObserveField("openItem", "onOpenItem")
+    m.details.ObserveField("playRequest", "onVodPlayRequest")
     m.setup.ObserveField("done", "onSetupDone")
     m.player.ObserveField("state", "onPlayerState")
+    m.player.ObserveField("position", "onPlayerPosition")
+
+    m.play = invalid      ' { mode: "live" | "vod", list, index, origin }
+    m.previous = invalid  ' the live channel before this one: { list, index }
+    m.retries = 0
+    m.lastSaved = 0
 
     m.settings = fsLoadSettings()
-    m.playList = invalid ' the category being played, for channel up/down
-    m.playIndex = 0
+    m.tabs.tabs = sectionNames()
+    m.setup.settings = m.settings
+    m.details.settings = m.settings
 
     if fsSettingsProblem(m.settings) = "" then
+        showSection(0)
         loadSource()
     else
-        showSetup("")
+        showSection(4)
+        focusSection()
     end if
+end sub
+
+sub onClock()
+    m.global.clock = fsNow()
+end sub
+
+' ---------- sections ----------
+
+sub showSection(index as Integer)
+    if m.tabs.selected <> index then m.tabs.selected = index ' calls back into onTabChange
+    for i = 0 to m.screens.Count() - 1
+        m.screens[i].visible = i = index
+    end for
+    if index = 1 then
+        category = m.live.currentCategory
+        if category = invalid or category.GetChildCount() = 0 then category = m.live.callFunc("categoryNamed", { title: "" })
+        if category <> invalid and (m.guide.content = invalid or not m.guide.content.IsSameNode(category)) then m.guide.content = category
+    end if
+end sub
+
+sub onTabChange()
+    showSection(m.tabs.selected)
+end sub
+
+sub focusSection()
+    m.screens[m.tabs.selected].SetFocus(true)
+end sub
+
+sub focusTabs()
+    m.tabs.SetFocus(true)
 end sub
 
 ' ---------- loading ----------
@@ -43,91 +102,232 @@ sub onLoaded()
     m.loader = invalid
     hideBusy()
     if loader.error <> "" then
-        showSetup(loader.error)
+        m.setup.message = loader.error
+        showSection(4)
+        focusSection()
         return
     end if
-    m.browse.content = loader.content
-    m.setup.visible = false
-    m.browse.visible = true
-    m.browse.SetFocus(true)
+
+    m.setup.message = ""
+    m.live.content = loader.content
+    m.movies.settings = m.settings
+    m.series.settings = m.settings
+    m.details.settings = m.settings
+    startEpg()
+    showSection(0)
+    focusSection()
     showToast(loader.summary)
+
+    if m.settings.autoplay <> "no" then playLastChannel()
 end sub
 
-' ---------- setup ----------
-
-sub showSetup(message as String)
-    m.browse.visible = false
-    m.setup.settings = m.settings
-    m.setup.message = message
-    m.setup.canCancel = m.browse.content <> invalid
-    m.setup.visible = true
-    m.setup.SetFocus(true)
+sub startEpg()
+    old = m.global.epgTask
+    if old <> invalid then old.control = "stop"
+    m.global.epgTask = invalid
+    if fsSettingsAccount(m.settings) = invalid then return ' guide data needs an Xtream account
+    task = CreateObject("roSGNode", "EpgTask")
+    task.settings = m.settings
+    task.control = "RUN"
+    m.global.epgTask = task
 end sub
 
-sub onSettingsRequested()
-    showSetup("")
+sub playLastChannel()
+    last = fsLoadLastChannel()
+    if last = invalid then return
+    list = m.live.callFunc("categoryNamed", { title: last.category })
+    if list = invalid then return
+    for i = 0 to list.GetChildCount() - 1
+        if list.GetChild(i).url = last.url then
+            m.live.callFunc("reveal", { list: list, index: i })
+            playLive(list, i, "live")
+            return
+        end if
+    end for
 end sub
 
 sub onSetupDone()
     done = m.setup.done
-    if done.cancelled = true then
-        ' Back from settings: return to the channels if there are any.
-        if m.browse.content <> invalid then
-            m.setup.visible = false
-            m.browse.visible = true
-            m.browse.SetFocus(true)
-        end if
-        return
-    end if
     m.settings = done.settings
     fsSaveSettings(m.settings)
-    m.setup.visible = false
-    loadSource()
+    if done.reload then loadSource()
+end sub
+
+' ---------- movies and series ----------
+
+sub onOpenItem(event as Object)
+    m.details.item = event.GetData()
+    m.details.visible = true
+    m.tabs.visible = false
+    m.screens[m.tabs.selected].visible = false
+    m.details.SetFocus(true)
+end sub
+
+sub closeDetails()
+    m.details.visible = false
+    m.tabs.visible = true
+    showSection(m.tabs.selected)
+    focusSection()
 end sub
 
 ' ---------- playback ----------
 
-sub onPlayRequest()
-    request = m.browse.playRequest
-    m.playList = request.list
-    playAt(request.index)
+sub onLivePlayRequest()
+    request = m.live.playRequest
+    playLive(request.list, request.index, "live")
 end sub
 
-sub playAt(index as Integer)
-    count = m.playList.GetChildCount()
-    if count = 0 then return
-    m.playIndex = (index + count) mod count ' wraps around both ways
-    channel = m.playList.GetChild(m.playIndex)
+sub onGuidePlayRequest()
+    request = m.guide.playRequest
+    playLive(request.list, request.index, "guide")
+end sub
 
+sub onVodPlayRequest()
+    request = m.details.playRequest
+    playVod(request.list, request.index, request.fromStart = true)
+end sub
+
+sub playLive(list as Object, index as Integer, origin as String)
+    count = list.GetChildCount()
+    if count = 0 then return
+    index = (index + count) mod count ' channel up/down wraps around
+    if m.play <> invalid and m.play.mode = "live" and not (m.play.list.IsSameNode(list) and m.play.index = index) then
+        m.previous = { list: m.play.list, index: m.play.index }
+    end if
+    if m.play <> invalid and m.play.mode = "live" then origin = m.play.origin
+    m.play = { mode: "live", list: list, index: index, origin: origin }
+    m.retries = 0
+
+    channel = list.GetChild(index)
+    m.global.playingUrl = channel.url
+    fsSaveLastChannel(channel.url, list.title)
+    startVideo(channel)
+
+    m.banner.status = ""
+    m.banner.channel = channel
+    showBanner()
+    if channel.info <> invalid then
+        task = m.global.epgTask
+        if task <> invalid and channel.info.epgState = "" then task.request = [channel.info]
+    end if
+end sub
+
+sub playVod(list as Object, index as Integer, fromStart as Boolean)
+    if index < 0 or index >= list.GetChildCount() then return
+    m.play = { mode: "vod", list: list, index: index, origin: "details" }
+    item = list.GetChild(index)
+    start = 0
+    if not fromStart then start = fsResumePosition(item.url)
+    item.PlayStart = start
+    m.lastSaved = start
+    m.banner.visible = false
+    startVideo(item)
+    if start > 0 then showToast("Resuming from " + fsDurationText(start))
+end sub
+
+sub startVideo(content as Object)
     m.player.control = "stop"
-    m.player.content = channel
+    m.player.content = content
     m.player.visible = true
     m.player.SetFocus(true)
     m.player.control = "play"
-
-    m.top.FindNode("bannerTitle").text = channel.title
-    m.banner.visible = true
-    m.top.FindNode("bannerTimer").control = "start"
 end sub
 
-sub stopPlayback()
+sub closePlayer()
+    if m.play = invalid then return
+    play = m.play
+    if play.mode = "vod" then saveVodPosition()
     m.player.control = "stop"
     m.player.visible = false
     m.banner.visible = false
-    m.browse.visible = true
-    m.browse.SetFocus(true)
+    m.top.FindNode("retryTimer").control = "stop"
+    m.play = invalid
+
+    if play.origin = "details" then
+        m.details.callFunc("refresh", { list: play.list, index: play.index })
+        m.details.SetFocus(true)
+    else if play.origin = "guide" then
+        showSection(1)
+        focusSection()
+    else
+        showSection(0)
+        m.live.callFunc("reveal", { list: play.list, index: play.index })
+    end if
+end sub
+
+sub saveVodPosition()
+    position = Int(m.player.position)
+    duration = Int(m.player.duration)
+    item = m.play.list.GetChild(m.play.index)
+    if item <> invalid and position > 0 then fsSaveResumePosition(item.url, position, duration)
+end sub
+
+sub onPlayerPosition()
+    if m.play = invalid or m.play.mode <> "vod" then return
+    position = Int(m.player.position)
+    if Abs(position - m.lastSaved) >= 30 then
+        m.lastSaved = position
+        saveVodPosition()
+    end if
 end sub
 
 sub onPlayerState()
-    if m.player.state = "error" then
-        message = "Couldn't play this channel."
+    if m.play = invalid then return
+    state = m.player.state
+
+    if state = "playing" then
+        m.retries = 0
+        if m.play.mode = "live" and m.banner.status <> "" then m.banner.status = ""
+        return
+    end if
+
+    if m.play.mode = "live" and (state = "error" or state = "finished") then
+        ' Live streams drop now and then: try again a few times before giving up.
+        if m.retries < 3 then
+            m.retries = m.retries + 1
+            m.banner.status = "Connection lost. Reconnecting… (" + m.retries.ToStr() + " of 3)"
+            showBanner()
+            m.top.FindNode("retryTimer").control = "start"
+        else
+            message = "Couldn't play " + m.play.list.GetChild(m.play.index).title + "."
+            if m.player.errorMsg <> "" then message = message + " (" + m.player.errorMsg + ")"
+            closePlayer()
+            showToast(message)
+        end if
+    else if m.play.mode = "vod" and state = "finished" then
+        item = m.play.list.GetChild(m.play.index)
+        fsSaveResumePosition(item.url, 0, 0) ' watched: start from the beginning next time
+        if m.play.index + 1 < m.play.list.GetChildCount() then
+            showToast("Next: " + m.play.list.GetChild(m.play.index + 1).title)
+            playVod(m.play.list, m.play.index + 1, true)
+        else
+            m.play.mode = "done" ' nothing left to save
+            closePlayer()
+        end if
+    else if m.play.mode = "vod" and state = "error" then
+        message = "Couldn't play this."
         if m.player.errorMsg <> "" then message = message + " (" + m.player.errorMsg + ")"
-        stopPlayback()
+        m.play.mode = "done"
+        closePlayer()
         showToast(message)
     end if
 end sub
 
+sub retryLive()
+    if m.play = invalid or m.play.mode <> "live" then return
+    startVideo(m.play.list.GetChild(m.play.index))
+end sub
+
 ' ---------- overlays ----------
+
+sub showBanner()
+    m.banner.visible = true
+    m.top.FindNode("bannerTimer").control = "start"
+end sub
+
+sub hideBanner()
+    m.banner.visible = false
+end sub
 
 sub showBusy(text as String)
     m.top.FindNode("busyText").text = text
@@ -147,29 +347,56 @@ sub showToast(text as String)
     m.top.FindNode("toastTimer").control = "start"
 end sub
 
-sub onBrowseMessage()
-    showToast(m.browse.message)
-end sub
-
-sub hideBanner()
-    m.banner.visible = false
-end sub
-
 sub hideToast()
     m.toast.visible = false
 end sub
 
-' Keys the player doesn't use itself bubble up to here.
+sub onScreenMessage(event as Object)
+    showToast(event.GetData())
+end sub
+
+' Keys the focused screen didn't use bubble up to here.
 function onKeyEvent(key as String, press as Boolean) as Boolean
-    if not press or not m.player.visible then return false
-    if key = "back" then
-        stopPlayback()
-        return true
-    else if key = "up" or key = "channelup" then
-        playAt(m.playIndex - 1)
-        return true
-    else if key = "down" or key = "channeldown" then
-        playAt(m.playIndex + 1)
+    if not press then return false
+
+    if m.player.visible then
+        if key = "back" then
+            closePlayer()
+            return true
+        end if
+        if m.play <> invalid and m.play.mode = "live" then
+            if key = "up" or key = "channelup" then
+                playLive(m.play.list, m.play.index - 1, m.play.origin)
+                return true
+            else if key = "down" or key = "channeldown" then
+                playLive(m.play.list, m.play.index + 1, m.play.origin)
+                return true
+            else if key = "options" or key = "info" then
+                if m.banner.visible then
+                    hideBanner()
+                else
+                    showBanner()
+                end if
+                return true
+            else if key = "replay" and m.previous <> invalid then
+                playLive(m.previous.list, m.previous.index, m.play.origin)
+                return true
+            end if
+        end if
+        return false
+    end if
+
+    if m.details.visible then
+        if key = "back" then
+            closeDetails()
+            return true
+        end if
+        return false
+    end if
+
+    ' In a section: Back or ▲ (from the top of a list) goes up to the tabs; Back from the tabs leaves the app.
+    if not m.tabs.IsInFocusChain() and (key = "back" or key = "up") then
+        focusTabs()
         return true
     end if
     return false

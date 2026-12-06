@@ -4,7 +4,7 @@ const { spawnSync } = require("child_process");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const lib = ["Util.brs", "M3uParser.brs", "Xtream.brs"].map((f) => path.join(root, "components", "lib", f));
+const lib = ["Util.brs", "M3uParser.brs", "Xtream.brs", "Epg.brs", "Vod.brs"].map((f) => path.join(root, "components", "lib", f));
 const brs = path.join(root, "node_modules", "@rokucommunity", "brs", "bin", "cli.js");
 
 const result = spawnSync(process.execPath, [brs, path.join(root, "tests", "ParserTests.brs"), ...lib], { encoding: "utf8" });

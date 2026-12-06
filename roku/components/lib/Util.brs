@@ -22,6 +22,16 @@ function fsFirst(aa as Dynamic, keys as Object) as String
     return ""
 end function
 
+function fsToInt(s as String) as Integer
+    if s = "" then return 0
+    return s.ToInt()
+end function
+
+' Current time, Unix seconds (UTC).
+function fsNow() as Integer
+    return CreateObject("roDateTime").AsSeconds()
+end function
+
 function fsStartsWith(s as String, prefix as String) as Boolean
     return LCase(Left(s, Len(prefix))) = LCase(prefix)
 end function

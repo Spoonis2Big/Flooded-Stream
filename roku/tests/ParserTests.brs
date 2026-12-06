@@ -13,6 +13,13 @@ sub Main()
     testXtreamTryParse()
     testXtreamLogin()
     testXtreamLiveChannels()
+    testEpgParsing()
+    testEpgLookups()
+    testGuideBlocks()
+    testTimeText()
+    testVodItems()
+    testVodRecentAndSearch()
+    testVodDetails()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -22,7 +29,7 @@ sub Main()
 end sub
 
 sub check(name as String, actual as Dynamic, expected as Dynamic)
-    if type(actual) = type(expected) or (GetInterface(actual, "ifString") <> invalid and GetInterface(expected, "ifString") <> invalid) then
+    if type(actual) = type(expected) or (GetInterface(actual, "ifString") <> invalid and GetInterface(expected, "ifString") <> invalid) or (fsIsNumber(actual) and fsIsNumber(expected)) then
         if actual = expected then
             m.passes = m.passes + 1
             return
@@ -31,6 +38,11 @@ sub check(name as String, actual as Dynamic, expected as Dynamic)
     m.failures = m.failures + 1
     print "FAIL " + name + ": expected [" + FormatJson(expected) + "] got [" + FormatJson(actual) + "]"
 end sub
+
+function fsIsNumber(v as Dynamic) as Boolean
+    t = type(v)
+    return t = "Integer" or t = "roInteger" or t = "LongInteger" or t = "roLongInteger" or t = "Float" or t = "roFloat" or t = "Double" or t = "roDouble"
+end function
 
 sub testM3uBasics()
     text = Chr(65279) + "#EXTM3U" + Chr(13) + Chr(10)
@@ -141,4 +153,118 @@ sub testXtreamLiveChannels()
     check("epg id", channels[1].tvgId, "n1")
     check("unknown category last", channels[2].name, "Loose")
     check("unknown category group", channels[2].group, "")
+end sub
+
+sub testEpgParsing()
+    ' "Morning News" / "Headlines" in base64; one plain-text title; one bad entry.
+    json = ParseJson("{""epg_listings"":[" + "{""title"":""TGF0ZSBTaG93"",""description"":"""",""start_timestamp"":""1700003600"",""stop_timestamp"":""1700007200""}," + "{""title"":""TW9ybmluZyBOZXdz"",""description"":""SGVhZGxpbmVz"",""start_timestamp"":1700000000,""stop_timestamp"":1700003600}," + "{""title"":""Plain Title!"",""start_timestamp"":""1700007200"",""stop_timestamp"":""1700010800""}," + "{""title"":""eA=="",""start_timestamp"":""0"",""stop_timestamp"":""0""}" + "]}")
+    programmes = fsParseShortEpg(json)
+    check("epg count", programmes.Count(), 3)
+    check("epg sorted + base64 title", programmes[0].title, "Morning News")
+    check("epg base64 description", programmes[0].description, "Headlines")
+    check("epg start", programmes[0].start, 1700000000)
+    check("epg second", programmes[1].title, "Late Show")
+    check("epg plain text kept", programmes[2].title, "Plain Title!")
+    check("epg not xtream", fsParseShortEpg(ParseJson("[]")).Count(), 0)
+    check("epg empty listings", fsParseShortEpg(ParseJson("{""epg_listings"":[]}")).Count(), 0)
+    check("base64 utf8", fsBase64Text("Q2Fmw6k="), "Café")
+end sub
+
+sub testEpgLookups()
+    p = [{ title: "A", start: 1000, endAt: 2000 }, { title: "B", start: 2000, endAt: 3000 }, { title: "C", start: 4000, endAt: 5000 }]
+    check("at start", fsProgrammeAt(p, 1000), 0)
+    check("at boundary", fsProgrammeAt(p, 2000), 1)
+    check("at gap", fsProgrammeAt(p, 3500), -1)
+    check("after gap", fsProgrammeAfter(p, 3500), 2)
+    check("after last", fsProgrammeAfter(p, 4500), -1)
+    check("before", fsProgrammeBefore(p, 3500), 1)
+    check("before first", fsProgrammeBefore(p, 1500), -1)
+    check("stale no", fsEpgStale(p, 4999), false)
+    check("stale yes", fsEpgStale(p, 5000), true)
+    check("progress", fsProgress(p[0], 1500), 0.5)
+end sub
+
+sub testGuideBlocks()
+    p = [{ title: "A", start: 0, endAt: 1800 }, { title: "B", start: 1800, endAt: 9000 }, { title: "C", start: 9000, endAt: 12000 }, { title: "D", start: 20000, endAt: 21000 }]
+    ' Window 900..9900 at 2 px/minute: A clipped to 15 min, B whole, C clipped, D outside.
+    blocks = fsGuideBlocks(p, 900, 9900, 2.0, 2000)
+    check("blocks count", blocks.Count(), 3)
+    check("block A x", blocks[0].x, 0)
+    check("block A width", blocks[0].width, 30)
+    check("block B x", blocks[1].x, 30)
+    check("block B width", blocks[1].width, 240)
+    check("block B is now", blocks[1].isNow, true)
+    check("block C width", blocks[2].width, 30)
+    check("block A not now", blocks[0].isNow, false)
+
+    check("half hour utc", fsHalfHourBefore(1700001234, 0), 1700001000)
+    check("half hour +5:45", fsHalfHourBefore(1700001234, 20700) + 20700 - ((fsHalfHourBefore(1700001234, 20700) + 20700) mod 1800), fsHalfHourBefore(1700001234, 20700) + 20700)
+end sub
+
+sub testTimeText()
+    check("clock pm", fsClockText(20, 5), "8:05 PM")
+    check("clock midnight", fsClockText(0, 30), "12:30 AM")
+    check("clock noon", fsClockText(12, 0), "12:00 PM")
+    check("duration short", fsDurationText(754), "12:34")
+    check("duration long", fsDurationText(3723), "1:02:03")
+    check("left min", fsTimeLeftText(1000 + 12 * 60, 1000), "12 min left")
+    check("left hours", fsTimeLeftText(1000 + 65 * 60, 1000), "1 h 5 min left")
+end sub
+
+sub testVodItems()
+    account = fsXtreamAccount("http://h", "u", "p")
+    movies = fsXtreamVodItems(ParseJson("[{""stream_id"":7,""name"":""Paper Moons (2011)"",""stream_icon"":""http://i/7.png"",""rating"":""6.86"",""added"":""1700000000"",""category_id"":""2"",""container_extension"":""mkv""},{""name"":""no id""}]"), "movie", account)
+    check("movies count", movies.Count(), 1)
+    check("movie url", movies[0].url, "http://h/movie/u/p/7.mkv")
+    check("movie year from title", movies[0].year, "2011")
+    check("movie rating", movies[0].rating, "★ 6.9")
+    check("movie added", movies[0].added, 1700000000)
+    check("movie subtitle", fsVodSubtitle(movies[0]), "2011  ·  ★ 6.9")
+
+    series = fsXtreamVodItems(ParseJson("[{""series_id"":""500"",""name"":""Night Shift"",""cover"":""http://i/s.png"",""releaseDate"":""2019-05-01"",""rating"":0,""last_modified"":""1700000500""}]"), "series", account)
+    check("series id", series[0].id, "500")
+    check("series poster", series[0].poster, "http://i/s.png")
+    check("series year from date", series[0].year, "2019")
+    check("series no rating", series[0].rating, "")
+    check("series no url", series[0].url, "")
+    check("year none", fsVodYear("Movie 2000", ""), "")
+    check("year brackets", fsVodYear("Movie [1999] HD", ""), "1999")
+end sub
+
+sub testVodRecentAndSearch()
+    items = [{ title: "Old Movie", added: 100 }, { title: "New Movie", added: 300 }, { title: "Undated", added: 0 }, { title: "Middle Show", added: 200 }]
+    recent = fsVodRecent(items, 2)
+    check("recent count", recent.Count(), 2)
+    check("recent first", recent[0].title, "New Movie")
+    check("recent second", recent[1].title, "Middle Show")
+
+    check("search words", fsVodSearch(items, "movie NEW", 10).Count(), 1)
+    check("search any order", fsVodSearch(items, "movie", 10).Count(), 2)
+    check("search max", fsVodSearch(items, "e", 1).Count(), 1)
+    check("search empty", fsVodSearch(items, "  ", 10).Count(), 0)
+end sub
+
+sub testVodDetails()
+    movie = fsXtreamMovieDetails(ParseJson("{""info"":{""plot"":""A plot."",""genre"":""Drama"",""backdrop_path"":["""",""http://i/b.jpg""],""duration"":""01:42:00""}}"))
+    check("movie plot", movie.plot, "A plot.")
+    check("movie backdrop from array", movie.backdrop, "http://i/b.jpg")
+    check("movie info as array", fsXtreamMovieDetails(ParseJson("{""info"":[]}")).plot, "")
+
+    account = fsXtreamAccount("http://h", "u", "p")
+    json = ParseJson("{""info"":{""plot"":""Show plot"",""backdrop_path"":""http://i/sb.jpg""},""seasons"":[{""season_number"":2,""name"":""Second""}]," + """episodes"":{""2"":[{""id"":""22"",""season"":2,""episode_num"":""2"",""title"":""B"",""container_extension"":""mp4""},{""id"":""21"",""season"":""2"",""episode_num"":1,""title"":"""",""info"":{""duration"":""00:45:00"",""movie_image"":""http://i/e.jpg""}}]," + """1"":[{""id"":""11"",""season"":1,""episode_num"":1,""title"":""Pilot"",""container_extension"":""mkv""}]}}")
+    details = fsXtreamSeriesDetails(json, account)
+    check("series plot", details.plot, "Show plot")
+    check("series backdrop string", details.backdrop, "http://i/sb.jpg")
+    check("season count", details.seasons.Count(), 2)
+    check("seasons sorted", details.seasons[0].number, 1)
+    check("default season name", details.seasons[0].name, "Season 1")
+    check("named season", details.seasons[1].name, "Second")
+    check("episodes sorted", details.seasons[1].episodes[0].id, "21")
+    check("untitled episode", details.seasons[1].episodes[0].title, "Episode 1")
+    check("episode info", details.seasons[1].episodes[0].duration, "00:45:00")
+    check("episode url", details.seasons[0].episodes[0].url, "http://h/series/u/p/11.mkv")
+    check("episode label", fsEpisodeLabel(2, 13), "S02E13")
+
+    arrays = fsXtreamSeriesDetails(ParseJson("{""episodes"":[[{""id"":""1"",""season"":1,""episode_num"":1}]]}"), account)
+    check("episodes as arrays", arrays.seasons.Count(), 1)
 end sub

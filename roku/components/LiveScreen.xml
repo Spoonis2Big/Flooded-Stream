@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live TV: categories on the left (Search, All channels, Favorites, each group), channels on the right with
+     what's on now. -->
+<component name="LiveScreen" extends="Group">
+    <interface>
+        <!-- In: the tree from fsBuildCatalog. -->
+        <field id="content" type="node" onChange="onContentChange" />
+        <!-- Out: the category shown (the guide shows the same one). -->
+        <field id="currentCategory" type="node" />
+        <!-- Out: { list: category node, index: channel index } when a channel is chosen. -->
+        <field id="playRequest" type="assocarray" alwaysNotify="true" />
+        <field id="message" type="string" alwaysNotify="true" />
+        <!-- Shows a channel: reveal({ list, index }), e.g. the one that was playing. -->
+        <function name="reveal" />
+        <!-- The category row titled title, or All channels: categoryNamed({ title }) -->
+        <function name="categoryNamed" />
+    </interface>
+    <children>
+        <Rectangle translation="[60,140]" width="560" height="880" color="0x171A21FF" />
+        <LabelList id="categories" translation="[80,160]" itemSize="[520,70]" numRows="12" vertFocusAnimationStyle="floatingFocus"
+            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+
+        <Label id="heading" translation="[670,146]" width="1170" height="44" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <MarkupList id="channels" translation="[660,200]" itemComponentName="ChannelListItem" itemSize="[1180,104]" itemSpacing="[0,6]"
+            numRows="7" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+        <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
+
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
+            text="OK  watch       *  add to / remove from Favorites       ◀ ▶  categories / channels       ▲ at the top  sections" />
+        <Timer id="refresh" duration="30" repeat="true" />
+    </children>
+    <script type="text/brightscript" uri="LiveScreen.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Catalog.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/EpgClient.brs" />
+</component>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keeps running while the app is open and downloads "now and next" guide data (Xtream get_short_epg) for the
+     channels the screens ask about. Results are written into each channel's shared info node. -->
+<component name="EpgTask" extends="Task">
+    <interface>
+        <field id="settings" type="assocarray" />
+        <!-- In: info nodes (see Catalog.brs) to load guide data for. The newest requests are served first. -->
+        <field id="request" type="array" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="EpgTask.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+</component>

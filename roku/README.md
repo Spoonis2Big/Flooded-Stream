@@ -3,19 +3,31 @@
 A Roku version of Faded Streamz, written in BrightScript and SceneGraph (Roku apps can't run .NET or libVLC,
 so this is a separate app; the parsing logic is ported from `src/FadedStreamz.Core`).
 
-**Status: first scaffold, not yet run on a Roku.** It compiles and lints clean, and the playlist / Xtream code
-passes its tests off-device, but the screens and playback still need trying on a real device.
+**Status: works on a Roku TV with an Xtream Codes login** (loading channels and playing them was confirmed on a
+device). The TV guide, Movies and Series, search and the player improvements are newer and not yet tried on a
+device: the code compiles and lints clean, and the parsing passes its off-device tests and runs against the mock
+server's real answers.
 
-## What it does so far
+## What it does
 
-- **Setup**: an Xtream Codes login (server, username, password) or an M3U playlist URL. A playlist URL like
-  `…/get.php?username=…&password=…` is recognised and loaded through the account's API instead.
-- **Browse**: categories on the left (All channels, Favorites, each playlist group, with counts; ⚙ Settings at
-  the end), channels with logos on the right. **◀ ▶** switch lists, **OK** plays, **✱** adds or removes a favorite.
-- **Play**: full-screen Roku video player. **▲ ▼** change channel within the category, **Back** returns to the list.
-- Settings and favorites are kept in the Roku registry.
+Sections along the top (**▲** from the top of a list, or **Back**, gets there; **◀ ▶** switch, **▼** enters):
 
-Not yet: TV guide, Movies and Series (VOD entries in an M3U are skipped for now), search.
+- **Live TV**: categories on the left (Search, All channels, Favorites, each group, with counts), channels on the
+  right with number, logo, what's on now and a progress bar. **OK** plays, **\*** adds or removes a favorite.
+  Search finds channels by name or by the programme on now.
+- **TV Guide**: a grid of the category chosen in Live TV, 2 hours across, with the now-line and the focused
+  programme's details. **◀ ▶** programmes, **▲ ▼** channels, **◀◀ ▶▶** page, **Replay** back to now, **OK** watches.
+- **Movies** and **Series**: Search, Recently added and the provider's categories, as poster grids. A movie opens
+  its details with **Play** or **Resume from 12:34**; a series opens its seasons and episodes (with how far each was
+  watched). The next episode starts by itself when one ends.
+- **Settings**: Xtream Codes login or M3U playlist URL, and whether the app opens by playing the last channel.
+
+While watching live TV: **▲ ▼** change channel, **\*** shows the channel banner (now / next with progress),
+**Replay** goes back to the previous channel, **Back** returns to the list on the channel you were watching.
+If a stream drops it reconnects up to 3 times before giving up.
+
+Guide data and Movies / Series need an Xtream Codes login (or a `get.php` playlist URL, which is turned into one).
+With a plain M3U playlist you get Live TV only.
 Not possible on Roku: DVR recording (apps can't write video to storage) and local playlist files (URLs only).
 
 ## Things that work differently from the desktop app
@@ -23,9 +35,15 @@ Not possible on Roku: DVR recording (apps can't write video to storage) and loca
 - **Live streams are played as HLS.** Roku can't play the continuous MPEG-TS streams Xtream panels send by
   default, so Xtream channels use `…/live/user/pass/<id>.m3u8`, and M3U entries at `…/live/….ts` are rewritten to
   `.m3u8` (Xtream panels serve both). Other `.ts` streams may not play.
-- **Big playlists.** Roku devices have little memory. An Xtream login uses the API (`get_live_streams`), which is
-  much smaller than the full M3U. A very large plain M3U (tens of thousands of entries) may be slow or fail.
+- **Guide data comes per channel** from Xtream's `get_short_epg` (the next 12 programmes), loaded for the channels
+  on screen, 4 at a time. The full XMLTV file is too big for a Roku's memory. The guide grid can scroll as far
+  ahead as that data goes.
+- **Movies and Series are loaded one category at a time** (`get_vod_streams&category_id=…`). Recently added and
+  search download the whole list, so they're slower with big libraries.
+- **Big playlists.** Roku devices have little memory. A very large plain M3U (tens of thousands of entries) may be
+  slow or fail; an Xtream login is much lighter.
 - **Settings aren't encrypted.** The registry is private to the app, but Roku has nothing like Windows DPAPI.
+  It also holds only about 16 KB, so resume points are kept for the 50 most recent movies and episodes.
 
 ## Run it on your Roku
 
@@ -39,17 +57,16 @@ Not possible on Roku: DVR recording (apps can't write video to storage) and loca
 4. To see logs and errors while it runs: `telnet <roku-ip> 8085` (or use the BrightScript Language extension for
    VS Code, which also gives breakpoints).
 
-To try it without a provider, serve the sample playlist from your PC (it lists public HLS test streams):
-`python -m http.server 8000 --directory samples`, then choose **M3U playlist URL** and enter
-`http://<pc-ip>:8000/test-streams.m3u`. (The desktop app's `mock-xtream.py` only has movies and series, which the
-Roku version doesn't show yet.)
+To try everything without a provider, run the mock server on your PC with `python samples/mock-xtream.py --lan`
+and sign in on the Roku with server `http://<pc-ip>:8765`, username `demo`, password `demo`. It has live channels
+with made-up guide data, movies and series, all playing public test streams.
 
 ## Develop
 
 | Command | Does |
 |---|---|
 | `npm run lint` | Compile-checks every file (BrighterScript) and lints it (bslint) |
-| `npm test` | Runs `tests/ParserTests.brs` off-device in the brs interpreter (M3U, Xtream URLs and responses) |
+| `npm test` | Runs `tests/ParserTests.brs` off-device in the brs interpreter (M3U, Xtream, guide data, movies and series) |
 | `npm run package` | Builds `out/faded-streamz.zip` for sideloading |
 
 ## Layout
@@ -58,17 +75,22 @@ Roku version doesn't show yet.)
 |---|---|
 | `manifest` | App title, version, icons, splash screen |
 | `source/main.brs` | Entry point: creates the screen and `MainScene` |
-| `components/MainScene` | Switches between setup, browsing and the player; loading overlay, channel banner, messages |
-| `components/SetupScreen` | Xtream login / M3U URL form with the on-screen keyboard |
-| `components/BrowseScreen`, `ChannelListItem` | Categories and channel list |
-| `components/tasks/LoadSourceTask` | Downloads and parses on a background thread, builds the category tree |
-| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `SourceLoader`, `Catalog`, `Http`, `Settings`, `Util` |
+| `components/MainScene` | Sections, details page and player; channel up/down, reconnecting, resume points; overlays |
+| `components/TabBar` | The section tabs |
+| `components/LiveScreen`, `ChannelListItem` | Live TV: categories, search, channel rows with now playing |
+| `components/GuideScreen` | TV guide grid |
+| `components/VodScreen`, `PosterItem` | Movies / Series poster grids |
+| `components/VodDetailsScreen`, `EpisodeItem` | Movie or series details, seasons and episodes |
+| `components/InfoBanner` | Channel banner over live TV |
+| `components/SetupScreen` | Settings: Xtream login / M3U URL, start-up option |
+| `components/tasks/` | Background work: `LoadSourceTask` (channels), `EpgTask` (guide data), `VodTask` (movies, series) |
+| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `Epg`, `Vod`, `Catalog`, `SourceLoader`, `EpgClient`, `Http`, `Settings`, `Util` |
 | `tests/` | Off-device tests for `components/lib` |
 | `images/` | Icons and splash screens, made from the desktop app's icon |
 
 ## Next steps
 
-1. Try it on a device and fix what turns up: the screens, remote keys during playback, very large playlists.
-2. TV guide: Xtream's per-channel `get_short_epg` for "now / next", then a grid with Roku's `TimeGrid` component.
-3. Movies and Series: Xtream VOD API (`get_vod_streams`, `get_series_info`) in poster rows, with resume.
-4. Search with the on-screen keyboard.
+1. Try the new sections on a device and fix what turns up (most likely: which remote keys the video player keeps
+   for itself, how the guide grid feels, and speed with large libraries).
+2. Guide data for plain M3U playlists from a (small) XMLTV file.
+3. Continue watching row, favorites for movies and series, subtitle and audio track choice.

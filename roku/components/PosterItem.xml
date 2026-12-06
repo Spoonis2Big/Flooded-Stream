@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A poster in the Movies / Series grid. -->
+<component name="PosterItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContentChange" />
+        <field id="focusPercent" type="float" onChange="onFocusChange" />
+        <field id="gridHasFocus" type="boolean" onChange="onFocusChange" />
+    </interface>
+    <children>
+        <Rectangle id="frame" translation="[-6,-6]" width="228" height="336" color="0x4C8DFFFF" opacity="0" />
+        <Rectangle width="216" height="324" color="0x222631FF" />
+        <Label id="placeholder" width="216" height="324" horizAlign="center" vertAlign="center" wrap="true"
+            font="font:SmallSystemFont" color="0x8B91A1FF" />
+        <Poster id="poster" width="216" height="324" loadDisplayMode="scaleToZoom" />
+        <Label id="title" translation="[0,334]" width="216" height="34" font="font:SmallSystemFont" color="0xE8EAF0FF" />
+        <Label id="subtitle" translation="[0,366]" width="216" height="30" font="font:SmallestSystemFont" color="0x8B91A1FF" />
+    </children>
+    <script type="text/brightscript" uri="PosterItem.brs" />
+</component>

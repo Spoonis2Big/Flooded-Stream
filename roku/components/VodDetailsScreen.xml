@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A movie (Play / Resume) or a series (seasons and episodes), with poster, backdrop and details. -->
+<component name="VodDetailsScreen" extends="Group">
+    <interface>
+        <field id="settings" type="assocarray" />
+        <!-- In: an item node from VodScreen. -->
+        <field id="item" type="node" onChange="onItemChange" />
+        <!-- Out: { list: ContentNode of playable nodes, index, fromStart } -->
+        <field id="playRequest" type="assocarray" alwaysNotify="true" />
+        <!-- Updates resume points after playback: refresh({}) -->
+        <function name="refresh" />
+    </interface>
+    <children>
+        <Rectangle width="1920" height="1080" color="0x0F1115FF" />
+        <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.35" />
+        <Rectangle width="1920" height="1080" color="0x0F1115FF" opacity="0.55" />
+
+        <Rectangle translation="[80,80]" width="300" height="450" color="0x222631FF" />
+        <Poster id="poster" translation="[80,80]" width="300" height="450" loadDisplayMode="scaleToZoom" />
+
+        <Label id="title" translation="[430,80]" width="1410" height="70" wrap="false" font="font:LargeBoldSystemFont" color="0xE8EAF0FF" />
+        <Label id="facts" translation="[430,156]" width="1410" height="40" font="font:SmallSystemFont" color="0x4C8DFFFF" />
+        <Label id="plot" translation="[430,206]" width="1410" height="200" wrap="true" maxLines="5" font="font:SmallSystemFont" color="0xE8EAF0FF" />
+        <Label id="people" translation="[430,416]" width="1410" height="80" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0x8B91A1FF" />
+        <Label id="status" translation="[430,560]" width="1410" wrap="true" font="font:MediumSystemFont" color="0x8B91A1FF" />
+
+        <!-- Movies -->
+        <LabelList id="actions" translation="[430,560]" itemSize="[600,72]" numRows="2" visible="false"
+            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+
+        <!-- Series -->
+        <LabelList id="seasons" translation="[80,580]" itemSize="[300,64]" numRows="6" visible="false" vertFocusAnimationStyle="floatingFocus"
+            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+        <MarkupList id="episodes" translation="[430,560]" itemComponentName="EpisodeItem" itemSize="[1410,100]" itemSpacing="[0,8]"
+            numRows="4" visible="false" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+
+        <Label id="hint" translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF" />
+    </children>
+    <script type="text/brightscript" uri="VodDetailsScreen.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Vod.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+</component>

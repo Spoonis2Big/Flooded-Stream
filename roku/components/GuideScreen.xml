@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TV guide grid: channels down, time across (2 hours on screen), drawn here rather than with Roku's TimeGrid
+     so it works the same as the desktop guide. Shows the category chosen in Live TV. -->
+<component name="GuideScreen" extends="Group">
+    <interface>
+        <!-- In: a category node from the Live TV catalog. -->
+        <field id="content" type="node" onChange="onContentChange" />
+        <!-- Out: { list, index } to watch a channel. -->
+        <field id="playRequest" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <children>
+        <!-- Details of the focused programme -->
+        <Label id="title" translation="[80,140]" width="1760" height="56" font="font:LargeBoldSystemFont" color="0xE8EAF0FF" />
+        <Label id="when" translation="[80,198]" width="1760" height="36" font="font:SmallSystemFont" color="0x4C8DFFFF" />
+        <Label id="description" translation="[80,236]" width="1760" height="80" wrap="true" maxLines="2" font="font:SmallSystemFont" color="0x8B91A1FF" />
+
+        <Label id="category" translation="[60,326]" width="360" height="36" font="font:SmallBoldSystemFont" color="0xE8EAF0FF" />
+        <Group id="ticks" />
+        <Group id="rows" />
+        <Rectangle id="nowLine" width="3" height="660" color="0xFF4D5EFF" visible="false" />
+        <Label id="empty" translation="[430,420]" width="1400" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
+
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
+            text="OK  watch       ◀ ▶  programmes       ▲ ▼  channels       ◀◀ ▶▶  page       Replay  back to now" />
+        <Timer id="redrawSoon" duration="0.25" />
+    </children>
+    <script type="text/brightscript" uri="GuideScreen.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/EpgClient.brs" />
+</component>

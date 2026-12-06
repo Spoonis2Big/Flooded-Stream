@@ -3,6 +3,14 @@ sub Main(args as Dynamic)
     screen = CreateObject("roSGScreen")
     port = CreateObject("roMessagePort")
     screen.SetMessagePort(port)
+
+    ' Shared by the scene, screens and list items; added before any of them is created so they can observe them.
+    globals = screen.GetGlobalNode()
+    globals.AddField("epgTask", "node", false)     ' the running EpgTask, if the account has guide data
+    globals.AddField("playingUrl", "string", false) ' the channel playing (or last played)
+    globals.AddField("clock", "integer", false)    ' bumped every 30 seconds so "now" displays refresh
+    globals.clock = CreateObject("roDateTime").AsSeconds()
+
     screen.CreateScene("MainScene")
     screen.Show()
 

@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's only scene: switches between setup, browsing and the full-screen player. -->
+<!-- The app's only scene: section tabs (Live TV, TV Guide, Movies, Series, Settings), the movie/series details
+     page and the full-screen player, plus the overlays. -->
 <component name="MainScene" extends="Scene">
     <children>
         <Rectangle id="background" width="1920" height="1080" color="0x0F1115FF" />
 
-        <BrowseScreen id="browse" visible="false" />
+        <LiveScreen id="live" visible="false" />
+        <GuideScreen id="guide" visible="false" />
+        <VodScreen id="movies" kind="movie" visible="false" />
+        <VodScreen id="series" kind="series" visible="false" />
         <SetupScreen id="setup" visible="false" />
+        <TabBar id="tabs" />
+
+        <VodDetailsScreen id="details" visible="false" />
 
         <Video id="player" width="1920" height="1080" visible="false" enableUI="true" />
-
-        <!-- Channel name shown for a few seconds when playback starts or the channel changes. -->
-        <Group id="banner" visible="false" translation="[80,880]">
-            <Rectangle width="1760" height="120" color="0x171A21E6" />
-            <Rectangle width="8" height="120" color="0x4C8DFFFF" />
-            <Label id="bannerTitle" translation="[40,20]" width="1680" height="50" font="font:LargeBoldSystemFont" color="0xE8EAF0FF" />
-            <Label id="bannerHint" translation="[40,72]" width="1680" height="34" font="font:SmallSystemFont" color="0x8B91A1FF"
-                text="▲ ▼  change channel     Back  return to the list" />
-        </Group>
+        <InfoBanner id="banner" translation="[80,810]" visible="false" />
 
         <!-- "Loading…" overlay. -->
         <Group id="busy" visible="false">
@@ -25,17 +24,21 @@
             <Label id="busyText" translation="[0,580]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="0xE8EAF0FF" />
         </Group>
 
-        <!-- Short messages ("Added to Favorites", playback errors). -->
-        <Group id="toast" visible="false" translation="[460,60]">
-            <Rectangle width="1000" height="80" color="0x222631F2" />
-            <Label id="toastText" width="1000" height="80" horizAlign="center" vertAlign="center" wrap="false"
+        <!-- Short messages ("Added to Favorites", playback problems). -->
+        <Group id="toast" visible="false" translation="[360,60]">
+            <Rectangle width="1200" height="80" color="0x222631F2" />
+            <Label id="toastText" width="1200" height="80" horizAlign="center" vertAlign="center" wrap="false"
                 font="font:MediumSystemFont" color="0xE8EAF0FF" />
         </Group>
 
-        <Timer id="bannerTimer" duration="4" />
-        <Timer id="toastTimer" duration="3" />
+        <Timer id="bannerTimer" duration="5" />
+        <Timer id="toastTimer" duration="3.5" />
+        <Timer id="retryTimer" duration="3" />
+        <Timer id="clockTimer" duration="30" repeat="true" />
     </children>
     <script type="text/brightscript" uri="MainScene.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
 </component>

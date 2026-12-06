@@ -4,6 +4,7 @@ sub init()
     m.form.ObserveField("itemSelected", "onRowSelected")
     m.top.ObserveField("focusedChild", "onFocusChanged")
     m.values = fsNewSettings()
+    m.saved = fsNewSettings()
     m.rows = []
     render()
 end sub
@@ -11,6 +12,8 @@ end sub
 sub onSettingsChange()
     m.values = fsNewSettings()
     m.values.Append(m.top.settings)
+    m.saved = fsNewSettings()
+    m.saved.Append(m.top.settings)
     render()
 end sub
 
@@ -27,18 +30,20 @@ sub render()
     if m.values.mode = "m3u" then
         m.rows = [
             { key: "mode", label: "Source:  M3U playlist URL   (OK to change)" },
-            { key: "playlistUrl", label: "Playlist URL:  " + orDash(m.values.playlistUrl) },
-            { key: "connect", label: "Connect" }
+            { key: "playlistUrl", label: "Playlist URL:  " + orDash(m.values.playlistUrl) }
         ]
     else
         m.rows = [
             { key: "mode", label: "Source:  Xtream Codes login   (OK to change)" },
             { key: "server", label: "Server:  " + orDash(m.values.server) },
             { key: "username", label: "Username:  " + orDash(m.values.username) },
-            { key: "password", label: "Password:  " + mask(m.values.password) },
-            { key: "connect", label: "Connect" }
+            { key: "password", label: "Password:  " + mask(m.values.password) }
         ]
     end if
+    m.rows.Push({ key: "connect", label: "Connect" })
+    startLabel = "When the app opens:  play the last channel"
+    if m.values.autoplay = "no" then startLabel = "When the app opens:  show the channel list"
+    m.rows.Push({ key: "autoplay", label: startLabel })
 
     focused = m.form.itemFocused
     content = CreateObject("roSGNode", "ContentNode")
@@ -71,6 +76,16 @@ sub onRowSelected()
         render()
     else if key = "connect" then
         connect()
+    else if key = "autoplay" then
+        if m.values.autoplay = "no" then
+            m.values.autoplay = "yes"
+        else
+            m.values.autoplay = "no"
+        end if
+        render()
+        ' Saved straight away; it doesn't need the channels loaded again.
+        m.saved.autoplay = m.values.autoplay
+        m.top.done = { settings: m.saved, reload: false }
     else
         titles = { server: "Server address (e.g. http://example.com:8080)", username: "Username", password: "Password", playlistUrl: "M3U playlist URL" }
         editField(key, titles[key])
@@ -83,6 +98,7 @@ sub editField(key as String, title as String)
     dialog.title = title
     dialog.text = m.values[key]
     dialog.buttons = ["OK", "Cancel"]
+    if key = "password" then dialog.keyboardDomain = "password"
     dialog.ObserveField("buttonSelected", "onDialogButton")
     dialog.ObserveField("wasClosed", "onDialogClosed")
     m.top.GetScene().dialog = dialog
@@ -108,13 +124,7 @@ sub connect()
     problem = fsSettingsProblem(m.values)
     m.error.text = problem
     if problem <> "" then return
-    m.top.done = { cancelled: false, settings: m.values }
+    m.saved = fsNewSettings()
+    m.saved.Append(m.values)
+    m.top.done = { settings: m.values, reload: true }
 end sub
-
-function onKeyEvent(key as String, press as Boolean) as Boolean
-    if press and key = "back" and m.top.canCancel then
-        m.top.done = { cancelled: true }
-        return true
-    end if
-    return false
-end function

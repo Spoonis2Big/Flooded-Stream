@@ -16,5 +16,6 @@
     <script type="text/brightscript" uri="pkg:/components/lib/M3uParser.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/SourceLoader.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Catalog.brs" />
 </component>

@@ -30,6 +30,11 @@ function fsXtreamGuideUrl(account as Object) as String
     return account.base + "/xmltv.php?" + fsXtreamAuth(account)
 end function
 
+' Now-and-next guide data for one live channel.
+function fsXtreamEpgUrl(account as Object, streamId as String, limit = 12 as Integer) as String
+    return fsXtreamApiUrl(account, "get_short_epg", "&stream_id=" + fsUrlEncode(streamId) + "&limit=" + limit.ToStr())
+end function
+
 ' Live channels are played as HLS: Roku can't play the default continuous .ts streams.
 function fsXtreamLiveUrl(account as Object, streamId as String) as String
     return account.base + "/live/" + fsXtreamPathAuth(account) + "/" + streamId + ".m3u8"
@@ -141,7 +146,8 @@ function fsXtreamLiveChannels(streams as Dynamic, categoriesJson as Dynamic, acc
                     group: group,
                     logo: fsUrlOrEmpty(fsFirst(s, ["stream_icon"])),
                     tvgId: fsFirst(s, ["epg_channel_id"]),
-                    tvgName: ""
+                    tvgName: "",
+                    streamId: id
                 }
                 if names.DoesExist(categoryId) then
                     if not byCategory.DoesExist(categoryId) then byCategory[categoryId] = []
