@@ -2,7 +2,7 @@
 
 *(formerly Faded Streamz; the projects and code namespaces still use that name)*
 
-An IPTV player for Windows: load an M3U playlist (or an Xtream Codes login), browse channels with
+An IPTV player for Windows (with a [Roku app](roku/README.md) and an [Android app for phones and TVs](android/README.md)): load an M3U playlist (or an Xtream Codes login), browse channels with
 logos and what's on now, and watch them in the built-in player.
 
 ## Run it
