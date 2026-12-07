@@ -25,7 +25,12 @@ object Brand {
     val Accent = Color(0xFF4C8DFF)
     val Star = Color(0xFFFFD60A)
     val Live = Color(0xFFFF453A)
-    val BarGlass = Color(0xF7121214)    // tab bar / overlays over content
+    val BarGlass = Color(0xF7121214)    // overlays over content
+    val SectionGrey = Color(0xFF8E8E93) // section titles ("Continue watching")
+    val Glass = Color(0xD92C2C2E)       // pills, round buttons, floating tab bar
+    val GlassStroke = Color(0x29FFFFFF)
+    val TabSelected = Color(0xFF151517)
+    val LogoTile = Color(0xFFB8B8BD)    // light tile behind channel logos (most are dark on transparent)
 }
 
 /** Type scale modelled on the large-title style: big bold titles, 17 sp body, tight letter spacing. */

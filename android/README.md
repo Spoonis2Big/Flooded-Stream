@@ -11,22 +11,39 @@ It has not been run on a phone, TV or emulator yet.
 
 ## What it does so far
 
-| Phone | Tablet | TV |
-|---|---|---|
-| <img src="docs/screenshots/phone_home.png" width="220"> | <img src="docs/screenshots/tablet_home.png" width="360"> | <img src="docs/screenshots/tv_live.png" width="360"> |
+| Home | Movies | Details | Guide |
+|---|---|---|---|
+| <img src="docs/screenshots/phone_home.png" width="190"> | <img src="docs/screenshots/phone_movies.png" width="190"> | <img src="docs/screenshots/phone_series_details.png" width="190"> | <img src="docs/screenshots/phone_guide.png" width="190"> |
 
-The design follows the native iOS look: true black, layered grey cards, large bold titles, inset rounded groups,
-one blue accent. Screenshots of every screen are in `docs/screenshots`.
+| Tablet | TV |
+|---|---|
+| <img src="docs/screenshots/tablet_home.png" width="400"> | <img src="docs/screenshots/tv_live.png" width="400"> |
 
-- **Phone**: a tab bar with **Home** (continue watching, favorites row, categories), **Live TV** (large title,
-  category pills that stay at the top, channels as a rounded group with logo, what's on, time and progress),
-  **Search** (channels and programmes) and **Settings** (a grouped form). The player is full-screen landscape;
-  tap for controls (close, favorite, previous / play-pause / next channel, programme progress), which fade after 4 s.
-- **Tablet** (720 dp and wider): a sidebar with Home, the categories and Settings beside the content, like a split view.
+The phone and tablet design takes its layout cues from UHF on iPhone and iPad: full-bleed artwork, a floating
+capsule tab bar, frosted title pills and round buttons, grey section titles with "view all", and guide rows tinted
+per channel. It keeps Flooded Stream's own name, icon and blue accent (`Brand.Accent` in `ui/Theme.kt`).
+Screenshots of every screen are in `docs/screenshots`.
+
+- **Phone and tablet**: a floating tab bar with **Home**, **Live TV**, **Series** and **Movies** (only Home and
+  Live TV when the source has no on-demand library); settings and search are the round buttons top right.
+  - **Home**: a swipeable hero of the newest movies and series (or channels on now, when there are none) with
+    **More info**, then Continue watching (movies, episodes and recent channels), a TV Guide preview, colourful
+    category cards and favorite channels.
+  - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a two-column grid.
+  - **TV Guide**: a category menu, program search, and a timeline from the half hour before now, 12 hours ahead,
+    that scrolls sideways for all channels together; the part of each programme already aired is shaded.
+  - **Movies / Series**: Continue watching, My list, Recently added and a row per category, each with "view all"
+    to a poster grid with its own filter.
+  - **Details**: full-bleed poster, rating, year, length, genre, **Play** / **Resume from 41:12** / **Play Season 1:
+    Episode 4**, play from the beginning, add to My list, plot, director, seasons and episodes with progress, cast.
+  - **Search** across channels, what's on now, movies and series.
+  - **Players** are full-screen landscape. Live: previous / next channel and programme progress. Movies and episodes:
+    seek bar, 10-second skips, the position saved every 10 s and on exit, and the next episode starting by itself.
+  - Tablets get the same screens with larger cards and more grid columns.
 - **TV**: categories in a sidebar, a large panel describing the focused channel (programme, time, description,
   up next), and rows that turn white and grow slightly when focused. In the player **▲ ▼** or the channel keys change
   channel, **OK** shows the info banner, play / pause works, **Back** returns to the list. **Long-press OK** on a
-  channel adds a favorite.
+  channel adds a favorite. (Movies and Series are not on the TV interface yet.)
 - Channels without a logo (or while it loads) get a tile with their initials in a colour derived from the name.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL.
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps.
@@ -40,10 +57,10 @@ one blue accent. Screenshots of every screen are in `docs/screenshots`.
 |---|---|
 | `core/` | Plain Kotlin/JVM library shared by both interfaces: `M3uParser`, `XmltvParser`, `EpgIndex`, `XtreamAccount`, `XtreamLibrary` / `XtreamParser`, `PlaylistLibrary`, `Vod` models, `ChannelCatalog`, `SourceLoader`, `Http`. Unit-tested on the JVM. |
 | `app/src/main/java/app/floodedstream/MainActivity.kt` | Picks the TV or phone interface |
-| `…/AppViewModel.kt` | State shared by both interfaces: loading, categories, search, favorites, what's playing |
-| `…/data/Settings.kt` | Settings and favorites (DataStore) |
-| `…/ui/` | Shared: theme (colours, type scale), components (logo tiles, pills, grouped rows, search field), settings form, player |
-| `…/phone/` | Phone and tablet: tab bar shell, Home, Live TV, Search, tablet split view, player |
+| `…/AppViewModel.kt` | State shared by both interfaces: channels, guide, favorites, recent channels, movies and series, details, resume points, what's playing |
+| `…/data/` | Settings, favorites, recent channels and resume points (DataStore) |
+| `…/ui/` | Shared: theme, glass pills / buttons / tab bar (`Glass.kt`), cards and guide rows (`Cards.kt`), components, settings form, player |
+| `…/phone/` | Phone and tablet: shell and navigation, Home, Live TV, Guide, Movies / Series, Details, Search, live and VOD players |
 | `…/tv/` | TV: sidebar, focused-channel panel, channel rows, player with info banner |
 | `app/src/test/…/ScreenshotTests.kt` | Renders every screen with sample data (Robolectric + Roborazzi) |
 | `app/src/main/res/` | Launcher icons and TV banner, made from `branding/logo.png` |
@@ -79,10 +96,9 @@ Screenshots of every screen, without a device: `./gradlew :app:testDebugUnitTest
 
 1. Try it on a phone and a TV (focus order and restoring focus on the TV are the
    likely rough edges).
-2. TV guide grid (`GuideLayout` in the Windows app has the layout maths to port).
-3. Movies and Series screens: the core already loads them (`AppViewModel.vodLibrary`); resume points.
-4. Encrypt credentials with an Android Keystore key.
-5. Local playlist files through the system file picker (`SourceLoader` already accepts `content://` URIs).
-6. Picture-in-picture on phones; "Watch next" channel row on the Google TV home screen.
-7. DVR: possible with a foreground service and exact alarms, but less dependable than on Windows because Android
+2. Movies, Series and the guide grid on the TV interface (the phone screens and view model already have them).
+3. Encrypt credentials with an Android Keystore key.
+4. Local playlist files through the system file picker (`SourceLoader` already accepts `content://` URIs).
+5. Picture-in-picture on phones; "Watch next" channel row on the Google TV home screen.
+6. DVR: possible with a foreground service and exact alarms, but less dependable than on Windows because Android
    limits background work, so it comes last.

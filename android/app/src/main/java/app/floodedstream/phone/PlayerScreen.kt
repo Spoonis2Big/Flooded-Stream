@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,7 +70,7 @@ fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsI
     val channel = playing.channel
     val player = rememberLivePlayer(channel.streamUrl)
     var controls by remember { mutableStateOf(controlsInitiallyVisible) }
-    var interactions by remember { mutableStateOf(0) }
+    var interactions by remember { mutableIntStateOf(0) }
     val activity = LocalActivity.current
 
     DisposableEffect(Unit) {

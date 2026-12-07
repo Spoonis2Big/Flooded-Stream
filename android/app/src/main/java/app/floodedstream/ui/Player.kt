@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,10 +37,27 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
     var failure by mutableStateOf<String?>(null)
         internal set
 
+    /** Movies and episodes only: position and length, refreshed twice a second while on screen. */
+    var positionMs by mutableLongStateOf(0L)
+        internal set
+    var durationMs by mutableLongStateOf(0L)
+        internal set
+    var ended by mutableStateOf(false)
+        internal set
+
     fun togglePause() {
         val p = player ?: return
         if (p.isPlaying) p.pause() else p.play()
     }
+
+    fun seekTo(ms: Long) {
+        val p = player ?: return
+        val target = if (durationMs > 0) ms.coerceIn(0, durationMs) else ms.coerceAtLeast(0)
+        p.seekTo(target)
+        positionMs = target
+    }
+
+    fun seekBy(deltaMs: Long) = seekTo(positionMs + deltaMs)
 }
 
 /**
@@ -48,7 +66,7 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberLivePlayer(url: String): LivePlayerState {
+fun rememberLivePlayer(url: String, startMs: Long = 0): LivePlayerState {
     if (LocalInspectionMode.current) return remember { LivePlayerState(null).apply { isBuffering = false } }
 
     val context = LocalContext.current
@@ -78,6 +96,7 @@ fun rememberLivePlayer(url: String): LivePlayerState {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 state.isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) state.failure = null
+                state.ended = playbackState == Player.STATE_ENDED
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -93,9 +112,15 @@ fun rememberLivePlayer(url: String): LivePlayerState {
 
     LaunchedEffect(url) {
         state.failure = null
-        player.setMediaItem(MediaItem.fromUri(url))
+        state.ended = false
+        player.setMediaItem(MediaItem.fromUri(url), startMs)
         player.prepare()
         player.play()
+        while (true) {
+            state.positionMs = player.currentPosition
+            state.durationMs = player.duration.takeIf { it > 0 } ?: 0
+            delay(500)
+        }
     }
 
     LaunchedEffect(errorCount) {

@@ -59,11 +59,21 @@ class SettingsStore(private val context: Context) {
         val guideUrl = stringPreferencesKey("guide_url")
         val favorites = stringSetPreferencesKey("favorites")
         val lastChannel = stringPreferencesKey("last_channel")
+        val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
+        val vodProgress = stringPreferencesKey("vod_progress")       // WatchProgress records, newest first
+        val vodFavorites = stringSetPreferencesKey("vod_favorites")  // "Movie:<id>" / "Series:<id>"
     }
 
     val source: Flow<SourceSettings> = context.dataStore.data.map { it.toSource() }
     val favorites: Flow<Set<String>> = context.dataStore.data.map { it[Keys.favorites].orEmpty() }
-    val lastChannel: Flow<String?> = context.dataStore.data.map { it[Keys.lastChannel] }
+    /** Channels watched recently, newest first (the older single "last channel" counts as one). */
+    val recentChannels: Flow<List<String>> = context.dataStore.data.map { p ->
+        p[Keys.recentChannels]?.split('\n')?.filter { it.isNotBlank() } ?: listOfNotNull(p[Keys.lastChannel])
+    }
+    val vodProgress: Flow<List<WatchProgress>> = context.dataStore.data.map { p ->
+        p[Keys.vodProgress]?.split('\n')?.mapNotNull(WatchProgress::decode).orEmpty()
+    }
+    val vodFavorites: Flow<Set<String>> = context.dataStore.data.map { it[Keys.vodFavorites].orEmpty() }
 
     suspend fun saveSource(s: SourceSettings) {
         context.dataStore.edit {
@@ -84,8 +94,28 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    suspend fun setLastChannel(streamUrl: String) {
-        context.dataStore.edit { it[Keys.lastChannel] = streamUrl }
+    suspend fun addRecentChannel(streamUrl: String) {
+        context.dataStore.edit {
+            val current = it[Keys.recentChannels]?.split('\n') ?: listOfNotNull(it[Keys.lastChannel])
+            it[Keys.recentChannels] = (listOf(streamUrl) + current.filter { u -> u.isNotBlank() && u != streamUrl }).take(12).joinToString("\n")
+            it[Keys.lastChannel] = streamUrl
+        }
+    }
+
+    /** Keeps the 60 most recent records (Roku keeps 50; there is no 16 KB limit here, but no need for more). */
+    suspend fun saveProgress(record: WatchProgress) {
+        context.dataStore.edit {
+            val others = it[Keys.vodProgress]?.split('\n')?.mapNotNull(WatchProgress::decode).orEmpty()
+                .filter { p -> p.streamUrl != record.streamUrl }
+            it[Keys.vodProgress] = (listOf(record) + others).take(60).joinToString("\n") { p -> p.encode() }
+        }
+    }
+
+    suspend fun toggleVodFavorite(key: String) {
+        context.dataStore.edit {
+            val current = it[Keys.vodFavorites].orEmpty()
+            it[Keys.vodFavorites] = if (key in current) current - key else current + key
+        }
     }
 
     private fun Preferences.toSource() = SourceSettings(

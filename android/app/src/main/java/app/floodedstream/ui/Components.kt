@@ -25,7 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,30 +73,33 @@ fun Programme.remaining(now: Instant): String {
 }
 
 /**
- * A channel logo on a rounded tile. Until the logo loads (or when there is none, or it fails)
- * the tile shows the channel's initials on a colour derived from its name, so lists never look empty.
+ * A channel logo on a rounded tile. Loaded logos sit on a light tile (most are dark artwork on transparent);
+ * until then, or without a logo, the tile shows the channel's initials on a colour derived from its name.
  */
 @Composable
 fun ChannelLogo(channel: Channel, size: Dp, modifier: Modifier = Modifier, corner: Dp = size * 0.22f) {
+    LogoArea(channel, modifier.size(size).clip(RoundedCornerShape(corner)), initialsSize = (size.value * 0.34f).sp, padding = size * 0.12f)
+}
+
+/** Logo filling [modifier]'s bounds (any shape): used by tiles, guide rows and the big cards. */
+@Composable
+fun LogoArea(channel: Channel, modifier: Modifier, initialsSize: TextUnit = 20.sp, padding: Dp = 10.dp) {
     val (top, bottom) = remember(channel.name) { tileColors(channel.name) }
+    var loaded by remember(channel.logoUrl) { mutableStateOf(false) }
     Box(
-        modifier.size(size).clip(RoundedCornerShape(corner)).background(Brush.linearGradient(listOf(top, bottom))),
+        modifier.background(if (loaded) SolidColor(Brand.LogoTile) else Brush.linearGradient(listOf(top, bottom))),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            initials(channel.name),
-            color = Color.White.copy(alpha = 0.9f),
-            style = Type.Headline.copy(fontSize = (size.value * 0.34f).sp),
-            maxLines = 1,
-        )
+        if (!loaded) {
+            Text(initials(channel.name), color = Color.White.copy(alpha = 0.92f), style = Type.Headline.copy(fontSize = initialsSize), maxLines = 1)
+        }
         if (channel.logoUrl != null) {
-            // Logos are usually transparent PNGs drawn for light or dark backgrounds: a neutral tile behind them
-            // (only where the logo has loaded) keeps both readable.
             AsyncImage(
                 model = channel.logoUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(size).padding(size * 0.12f),
+                onSuccess = { loaded = true },
+                modifier = Modifier.matchParentSize().padding(padding),
             )
         }
     }
@@ -108,7 +114,7 @@ private fun initials(name: String): String {
     }
 }
 
-private fun tileColors(name: String): Pair<Color, Color> {
+fun tileColors(name: String): Pair<Color, Color> {
     val hue = (abs(name.hashCode()) % 360).toFloat()
     return Color.hsv(hue, 0.45f, 0.42f) to Color.hsv((hue + 25) % 360, 0.55f, 0.26f)
 }

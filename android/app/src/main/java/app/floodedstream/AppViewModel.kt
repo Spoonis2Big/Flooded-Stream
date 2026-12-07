@@ -8,13 +8,19 @@ import app.floodedstream.core.Channel
 import app.floodedstream.core.ChannelCatalog
 import app.floodedstream.core.ChannelCategory
 import app.floodedstream.core.EpgIndex
+import app.floodedstream.core.Episode
 import app.floodedstream.core.Http
 import app.floodedstream.core.PlaylistLibrary
 import app.floodedstream.core.SourceLoader
+import app.floodedstream.core.VodCatalog
+import app.floodedstream.core.VodDetails
+import app.floodedstream.core.VodItem
+import app.floodedstream.core.VodKind
 import app.floodedstream.core.VodLibrary
 import app.floodedstream.core.XtreamLibrary
 import app.floodedstream.data.SettingsStore
 import app.floodedstream.data.SourceSettings
+import app.floodedstream.data.WatchProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,28 +47,72 @@ data class LiveState(
     val catalog: ChannelCatalog = ChannelCatalog(emptyList()),
     val epg: EpgIndex = EpgIndex.Empty,
     val favorites: Set<String> = emptySet(),
-    /** null: the category list is showing (phone). TV always shows a category, All channels by default. */
+    /** TV: the category shown. */
     val category: String? = null,
     val query: String = "",
     val playing: Playing? = null,
     val showSetup: Boolean = false,
-    val lastChannelUrl: String? = null,
+    val recentChannelUrls: List<String> = emptyList(),
 ) {
-    /** The channel watched last, for the Continue Watching card. */
-    fun lastChannel(): Channel? = lastChannelUrl?.let { url -> catalog.channels.firstOrNull { it.streamUrl == url } }
+    /** Channels watched recently, newest first, for Continue Watching. */
+    fun recentChannels(): List<Channel> {
+        val byUrl = catalog.channels.associateBy { it.streamUrl }
+        return recentChannelUrls.mapNotNull { byUrl[it] }
+    }
+
+    fun lastChannel(): Channel? = recentChannels().firstOrNull()
 
     fun favoriteChannels(): List<Channel> = catalog.channelsIn(ChannelCategory.FAVORITES, favorites)
 
     fun categories() = catalog.categories(favorites)
 
-    fun categoryName(): String? = category?.let { id -> categories().firstOrNull { it.id == id }?.name }
+    fun categoryName(id: String? = category): String? = id?.let { i -> categories().firstOrNull { it.id == i }?.name }
 
     fun visibleChannels(now: Instant): List<Channel> =
         if (query.isNotBlank()) catalog.search(query, epg, now)
         else catalog.channelsIn(category ?: ChannelCategory.ALL, favorites)
 }
 
-/** What the screens can ask for. The view model implements it; screenshot tests pass a no-op. */
+/** One of Movies / Series, loaded when first shown. */
+data class VodSection(val loading: Boolean = false, val catalog: VodCatalog? = null, val error: String? = null) {
+    fun categoryName(id: String?): String? = id?.let { i -> catalog?.categories?.firstOrNull { it.id == i }?.name }
+
+    /** Newest first; items without a date keep the provider's order after them. */
+    fun recentlyAdded(limit: Int = 20): List<VodItem> =
+        catalog?.items.orEmpty().filter { it.added != null }.sortedByDescending { it.added }.take(limit)
+}
+
+data class DetailsState(val item: VodItem, val loading: Boolean = true, val details: VodDetails = VodDetails.None, val error: String? = null)
+
+/** A movie or episode being played. [record] is saved as the position moves. */
+data class VodPlayback(val record: WatchProgress, val startMs: Long, val next: (() -> Unit)? = null)
+
+data class VodState(
+    /** Movies / Series exist for this source (an Xtream login, or VOD entries in the playlist). */
+    val available: Boolean = false,
+    val movies: VodSection = VodSection(),
+    val series: VodSection = VodSection(),
+    val details: DetailsState? = null,
+    val progress: List<WatchProgress> = emptyList(),
+    val favorites: Set<String> = emptySet(),
+    val playback: VodPlayback? = null,
+) {
+    fun section(kind: VodKind) = if (kind == VodKind.Movie) movies else series
+
+    fun progressFor(streamUrl: String?): WatchProgress? = streamUrl?.let { u -> progress.firstOrNull { it.streamUrl == u } }
+
+    /** In-progress movies and series (one entry per series: its latest episode), newest first. */
+    fun continueWatching(kind: VodKind? = null): List<WatchProgress> =
+        progress.filter { it.resumable && (kind == null || it.kind == kind) }.distinctBy { it.kind to it.itemId }
+
+    fun isFavorite(item: VodItem) = favoriteKey(item) in favorites
+
+    companion object {
+        fun favoriteKey(item: VodItem) = "${item.kind.name}:${item.id}"
+    }
+}
+
+/** What the live TV screens can ask for. The view model implements it; screenshot tests pass a no-op. */
 interface LiveActions {
     fun openCategory(id: String?)
     fun setQuery(q: String)
@@ -87,8 +137,33 @@ interface LiveActions {
     }
 }
 
+/** What the Movies / Series screens can ask for. */
+interface VodActions {
+    fun loadVod(kind: VodKind)
+    fun openDetails(item: VodItem)
+    fun closeDetails()
+    fun playMovie(item: VodItem, fromStart: Boolean = false)
+    fun playEpisode(series: VodItem, episode: Episode, fromStart: Boolean = false)
+    fun resume(progress: WatchProgress)
+    fun saveProgress(positionMs: Long, durationMs: Long)
+    fun stopVod()
+    fun toggleVodFavorite(item: VodItem)
+
+    object None : VodActions {
+        override fun loadVod(kind: VodKind) = Unit
+        override fun openDetails(item: VodItem) = Unit
+        override fun closeDetails() = Unit
+        override fun playMovie(item: VodItem, fromStart: Boolean) = Unit
+        override fun playEpisode(series: VodItem, episode: Episode, fromStart: Boolean) = Unit
+        override fun resume(progress: WatchProgress) = Unit
+        override fun saveProgress(positionMs: Long, durationMs: Long) = Unit
+        override fun stopVod() = Unit
+        override fun toggleVodFavorite(item: VodItem) = Unit
+    }
+}
+
 /** Shared by the phone and TV interfaces: they differ in layout and input, not in what they show. */
-class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
+class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodActions {
     private val store = SettingsStore(app)
     private val http = Http()
     private val loader = SourceLoader(http) { uri ->
@@ -101,20 +176,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
     private val _state = MutableStateFlow(LiveState())
     val state: StateFlow<LiveState> = _state.asStateFlow()
 
-    /** Movies and Series: from the Xtream API, or from on-demand entries in the playlist. Not shown yet. */
-    var vodLibrary: VodLibrary? = null
-        private set
+    private val _vod = MutableStateFlow(VodState())
+    val vod: StateFlow<VodState> = _vod.asStateFlow()
 
+    private var vodLibrary: VodLibrary? = null
     private var loadJob: Job? = null
+    private val vodJobs = mutableMapOf<VodKind, Job>()
+    private var detailsJob: Job? = null
 
     init {
         viewModelScope.launch { store.favorites.collect { f -> _state.update { it.copy(favorites = f) } } }
-        viewModelScope.launch { store.lastChannel.collect { url -> _state.update { it.copy(lastChannelUrl = url) } } }
+        viewModelScope.launch { store.recentChannels.collect { r -> _state.update { it.copy(recentChannelUrls = r) } } }
+        viewModelScope.launch { store.vodProgress.collect { p -> _vod.update { it.copy(progress = p) } } }
+        viewModelScope.launch { store.vodFavorites.collect { f -> _vod.update { it.copy(favorites = f) } } }
         viewModelScope.launch {
             val s = store.source.first()
             if (s.isConfigured) load(s) else _state.update { it.copy(showSetup = true) }
         }
     }
+
+    // ---------- source ----------
 
     override fun reload() {
         settings.value?.takeIf { it.isConfigured }?.let(::load)
@@ -132,11 +213,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
 
     private fun load(s: SourceSettings) {
         loadJob?.cancel()
+        vodJobs.values.forEach { it.cancel() }
+        vodJobs.clear()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, guideError = null) }
             try {
                 val (live, playlistLibrary) = PlaylistLibrary.split(loader.loadPlaylist(s.playlistSource))
                 vodLibrary = s.account?.let { XtreamLibrary(http, it) } ?: playlistLibrary.takeUnless { it.isEmpty }
+                _vod.update { it.copy(available = vodLibrary != null, movies = VodSection(), series = VodSection()) }
                 _state.update { it.copy(loading = false, catalog = ChannelCatalog(live), epg = EpgIndex.Empty) }
             } catch (e: CancellationException) {
                 throw e
@@ -159,6 +243,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
         }
     }
 
+    // ---------- live TV ----------
+
     override fun openCategory(id: String?) = _state.update { it.copy(category = id) }
 
     override fun setQuery(q: String) = _state.update { it.copy(query = q) }
@@ -170,7 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
     override fun play(channels: List<Channel>, index: Int) {
         if (index !in channels.indices) return
         _state.update { it.copy(playing = Playing(channels, index)) }
-        viewModelScope.launch { store.setLastChannel(channels[index].streamUrl) }
+        viewModelScope.launch { store.addRecentChannel(channels[index].streamUrl) }
     }
 
     /** Channel up / down within the list it was picked from, wrapping around. */
@@ -181,4 +267,92 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions {
     }
 
     override fun stopPlaying() = _state.update { it.copy(playing = null) }
+
+    // ---------- movies and series ----------
+
+    override fun loadVod(kind: VodKind) {
+        val library = vodLibrary ?: return
+        val section = _vod.value.section(kind)
+        if (section.catalog != null || section.loading) return
+        vodJobs[kind] = viewModelScope.launch {
+            setSection(kind) { VodSection(loading = true) }
+            try {
+                val catalog = library.load(kind)
+                setSection(kind) { VodSection(catalog = catalog) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setSection(kind) { VodSection(error = e.message ?: e.javaClass.simpleName) }
+            }
+        }
+    }
+
+    private fun setSection(kind: VodKind, f: (VodSection) -> VodSection) = _vod.update {
+        if (kind == VodKind.Movie) it.copy(movies = f(it.movies)) else it.copy(series = f(it.series))
+    }
+
+    override fun openDetails(item: VodItem) {
+        val library = vodLibrary
+        _vod.update { it.copy(details = DetailsState(item, loading = library != null)) }
+        detailsJob?.cancel()
+        if (library == null) return
+        detailsJob = viewModelScope.launch {
+            try {
+                val d = library.details(item)
+                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, d)) else v }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, error = e.message)) else v }
+            }
+        }
+    }
+
+    override fun closeDetails() {
+        detailsJob?.cancel()
+        _vod.update { it.copy(details = null) }
+    }
+
+    override fun playMovie(item: VodItem, fromStart: Boolean) {
+        val url = item.streamUrl ?: return
+        val saved = _vod.value.progressFor(url)
+        val record = WatchProgress(
+            url, VodKind.Movie, item.id, item.name, item.year?.toString(), item.posterUrl,
+            saved?.positionMs ?: 0, saved?.durationMs ?: 0, System.currentTimeMillis(),
+        )
+        start(record, fromStart)
+    }
+
+    override fun playEpisode(series: VodItem, episode: Episode, fromStart: Boolean) {
+        val saved = _vod.value.progressFor(episode.streamUrl)
+        val record = WatchProgress(
+            episode.streamUrl, VodKind.Series, series.id, series.name, "${episode.label} · ${episode.title}", series.posterUrl,
+            saved?.positionMs ?: 0, saved?.durationMs ?: 0, System.currentTimeMillis(), episode.id,
+        )
+        // The next episode starts by itself, as on Roku.
+        val seasons = _vod.value.details?.takeIf { it.item.id == series.id }?.details?.seasons.orEmpty()
+        val all = seasons.flatMap { it.episodes }
+        val next = all.getOrNull(all.indexOfFirst { it.streamUrl == episode.streamUrl } + 1)
+        start(record, fromStart, next?.let { { playEpisode(series, it, fromStart = true) } })
+    }
+
+    override fun resume(progress: WatchProgress) = start(progress.copy(updatedAt = System.currentTimeMillis()), fromStart = false)
+
+    private fun start(record: WatchProgress, fromStart: Boolean, next: (() -> Unit)? = null) {
+        val startMs = if (!fromStart && record.resumable) record.positionMs else 0
+        _vod.update { it.copy(playback = VodPlayback(record, startMs, next)) }
+    }
+
+    override fun saveProgress(positionMs: Long, durationMs: Long) {
+        val playback = _vod.value.playback ?: return
+        val record = playback.record.copy(positionMs = positionMs, durationMs = durationMs, updatedAt = System.currentTimeMillis())
+        _vod.update { it.copy(playback = playback.copy(record = record)) }
+        viewModelScope.launch { store.saveProgress(record) }
+    }
+
+    override fun stopVod() = _vod.update { it.copy(playback = null) }
+
+    override fun toggleVodFavorite(item: VodItem) {
+        viewModelScope.launch { store.toggleVodFavorite(VodState.favoriteKey(item)) }
+    }
 }

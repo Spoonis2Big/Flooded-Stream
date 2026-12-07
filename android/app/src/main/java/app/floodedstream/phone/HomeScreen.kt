@@ -4,237 +4,227 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.floodedstream.LiveActions
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import app.floodedstream.LiveState
+import app.floodedstream.VodState
 import app.floodedstream.core.Channel
 import app.floodedstream.core.ChannelCategory
+import app.floodedstream.core.VodItem
+import app.floodedstream.core.VodKind
 import app.floodedstream.ui.Brand
-import app.floodedstream.ui.ChannelLogo
-import app.floodedstream.ui.LiveBadge
-import app.floodedstream.ui.ProgressLine
-import app.floodedstream.ui.SectionTitle
+import app.floodedstream.ui.FavoriteChannelCard
+import app.floodedstream.ui.GradientCategoryCard
+import app.floodedstream.ui.GuidePreviewRow
+import app.floodedstream.ui.HeaderBar
+import app.floodedstream.ui.LogoArea
+import app.floodedstream.ui.PosterImage
+import app.floodedstream.ui.SectionHeader
+import app.floodedstream.ui.TitlePill
 import app.floodedstream.ui.Type
-import app.floodedstream.ui.remaining
+import app.floodedstream.ui.timeRange
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-/** Home: continue watching, favorites, and the categories as cards. */
+/** What the hero carousel shows: new movies and series, or channels when there is no on-demand library. */
+private sealed interface Hero {
+    data class Vod(val item: VodItem) : Hero
+    data class Live(val channel: Channel, val list: List<Channel>, val index: Int) : Hero
+}
+
 @Composable
-fun HomeScreen(
-    state: LiveState,
-    now: Instant,
-    actions: LiveActions,
-    onSeeAll: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    showTitle: Boolean = true,
-    columns: Int = 2,
-) {
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = TabBarHeight + 32.dp)) {
-        if (showTitle) item { LargeTitle("Home", subtitle = today(now)) }
-
-        when {
-            state.loading && state.catalog.channels.isEmpty() -> item {
-                Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Brand.Secondary)
-                }
-            }
-            state.error != null -> item { ErrorCard(state.error, actions) }
+fun HomeScreen(state: LiveState, vod: VodState, now: Instant, ctx: PhoneContext) {
+    LaunchedEffect(vod.available) {
+        if (vod.available) {
+            ctx.vod.loadVod(VodKind.Movie)
+            ctx.vod.loadVod(VodKind.Series)
         }
+    }
+    val recents = state.recentChannels()
+    val favorites = state.favoriteChannels()
+    val guideChannels = (favorites + recents + state.catalog.channels).distinctBy { it.streamUrl }.take(5)
+    val heroes = remember(vod.movies.catalog, vod.series.catalog, state.catalog, recents) {
+        val newest = (vod.movies.recentlyAdded(5) + vod.series.recentlyAdded(5)).sortedByDescending { it.added }
+        if (newest.isNotEmpty()) newest.take(6).map { Hero.Vod(it) }
+        else guideChannels.take(5).mapIndexed { i, c -> Hero.Live(c, guideChannels, i) }
+    }
+    val groups = state.categories().filter { it.id != ChannelCategory.ALL && it.id != ChannelCategory.FAVORITES }
+    val continueVod = vod.continueWatching()
 
-        state.lastChannel()?.let { last ->
-            item { SectionTitle("Continue Watching", Modifier.padding(top = 8.dp, bottom = 10.dp)) }
-            item {
-                HeroCard(last, state, now, Modifier.padding(horizontal = 16.dp)) {
-                    val all = state.catalog.channels
-                    actions.play(all, all.indexOf(last))
-                }
-            }
-        }
-
-        if (state.catalog.channels.isNotEmpty()) {
-            val favorites = state.favoriteChannels()
-            item {
-                SectionTitle("Favorites", Modifier.padding(top = 28.dp, bottom = 10.dp)) {
-                    if (favorites.isNotEmpty()) SeeAll { onSeeAll(ChannelCategory.FAVORITES) }
-                }
-            }
-            item {
-                if (favorites.isEmpty()) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Cell).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Star, null, tint = Brand.Star, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Tap the star on a channel to keep it here.", style = Type.Subhead, color = Brand.Secondary)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val heroHeight = if (ctx.wide) min(maxHeight * 0.62f, 520.dp) else min(maxWidth * 1.32f, maxHeight * 0.72f)
+        LazyColumn(Modifier.fillMaxSize()) {
+            item(key = "hero") {
+                if (heroes.isEmpty()) {
+                    Column {
+                        HeaderBar(start = { TitlePill("Home") }, end = { HeaderButtons(ctx) })
+                        when {
+                            state.loading -> LoadingBox()
+                            state.error != null -> MessageCard("Couldn't load your channels", state.error,
+                                actions = listOf("Try again" to ctx.live::reload, "Settings" to { ctx.push(Route.Settings) }))
+                            else -> MessageCard("No channels yet", "Your playlist didn't contain any live channels.")
+                        }
                     }
                 } else {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(favorites, key = { it.streamUrl }) { c ->
-                            ChannelCard(c, state, now) { actions.play(favorites, favorites.indexOf(c)) }
+                    HeroCarousel(heroes, state, now, ctx, Modifier.fillMaxWidth().height(heroHeight))
+                }
+            }
+            if (continueVod.isNotEmpty() || recents.isNotEmpty()) {
+                item(key = "continue") {
+                    SectionHeader("Continue watching")
+                    CardRow {
+                        items(continueVod, key = { "v" + it.streamUrl }) { p -> VodContinueCard(p, ctx.cardWidth) { ctx.vod.resume(p) } }
+                        itemsIndexed(recents, key = { _, c -> "c" + c.streamUrl }) { i, c ->
+                            LiveContinueCard(c, state.epg, now, ctx.cardWidth) { ctx.live.play(recents, i) }
                         }
                     }
                 }
             }
-
-            item { SectionTitle("Categories", Modifier.padding(top = 28.dp, bottom = 10.dp)) }
-            val categories = state.categories().filter { it.id != ChannelCategory.FAVORITES }
-            categories.chunked(columns).forEach { row ->
-                item {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { c ->
-                            CategoryCard(c.name, c.count, Modifier.weight(1f)) { onSeeAll(c.id) }
-                        }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            if (guideChannels.isNotEmpty()) {
+                item(key = "guide-title") {
+                    SectionHeader("TV Guide", onViewAll = { ctx.push(Route.Guide(if (favorites.isNotEmpty()) ChannelCategory.FAVORITES else ChannelCategory.ALL)) })
+                }
+                itemsIndexed(guideChannels, key = { _, c -> "g" + c.streamUrl }) { i, c ->
+                    GuidePreviewRow(c, state.epg, now, { ctx.live.play(guideChannels, i) }, Modifier.padding(horizontal = 18.dp, vertical = 3.dp))
+                }
+            }
+            if (groups.isNotEmpty()) {
+                item(key = "groups") {
+                    SectionHeader("Categories", onViewAll = { ctx.selectTab(Tab.Live) })
+                    CardRow {
+                        items(groups, key = { it.id }) { g -> GradientCategoryCard(g.name, g.count, ctx.cardWidth * 0.72f) { ctx.push(Route.Guide(g.id)) } }
                     }
                 }
             }
+            if (favorites.isNotEmpty()) {
+                item(key = "favorites") {
+                    SectionHeader("Favorite channels", onViewAll = { ctx.push(Route.Guide(ChannelCategory.FAVORITES)) })
+                    CardRow {
+                        itemsIndexed(favorites, key = { _, c -> c.streamUrl }) { i, c ->
+                            FavoriteChannelCard(c, state.epg, now, ctx.cardWidth * 0.72f) { ctx.live.play(favorites, i) }
+                        }
+                    }
+                }
+            }
+            item(key = "bottom") { Spacer(Modifier.height(BottomSpace)) }
         }
     }
 }
 
 @Composable
-fun LargeTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = null) {
-    Column(modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
-        if (subtitle != null) Text(subtitle.uppercase(), style = Type.Footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Brand.Secondary)
-        Text(text, style = Type.LargeTitle, color = Brand.Text)
-    }
-}
-
-private fun today(now: Instant): String =
-    now.atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()))
-
-@Composable
-private fun SeeAll(onClick: () -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("See All", style = Type.Body, color = Brand.Accent)
-    }
-}
-
-/** The big 16:9 card for the channel watched last. */
-@Composable
-fun HeroCard(channel: Channel, state: LiveState, now: Instant, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val programme = state.epg.now(channel, now)
-    Box(
-        modifier.widthIn(max = 640.dp).fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1D3B6E), Color(0xFF0B1426), Color(0xFF05070C))))
-            .clickable(onClick = onClick),
-    ) {
-        ChannelLogo(channel, 84.dp, Modifier.align(androidx.compose.ui.BiasAlignment(0f, -0.55f)), corner = 20.dp)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xD9000000))))
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LiveBadge()
-                Spacer(Modifier.width(8.dp))
-                Text(channel.name, style = Type.Footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+private fun HeroCarousel(heroes: List<Hero>, state: LiveState, now: Instant, ctx: PhoneContext, modifier: Modifier) {
+    val pager = rememberPagerState { heroes.size }
+    Box(modifier) {
+        HorizontalPager(pager, Modifier.fillMaxSize(), key = { i -> heroes[i].hashCode() }) { page ->
+            when (val hero = heroes[page]) {
+                is Hero.Vod -> VodHero(hero.item, ctx)
+                is Hero.Live -> LiveHero(hero, state, now, ctx)
             }
-            Spacer(Modifier.height(4.dp))
-            Text(programme?.title ?: channel.name, style = Type.Title2, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (programme != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ProgressLine(programme.progressAt(now), Modifier.weight(1f), color = Color.White, track = Color.White.copy(alpha = 0.25f), height = 4.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(programme.remaining(now), style = Type.Caption, color = Color.White.copy(alpha = 0.8f))
+        }
+        HeaderBar(Modifier.align(Alignment.TopCenter), start = { TitlePill("Home") }, end = { HeaderButtons(ctx) })
+        if (heroes.size > 1) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                repeat(heroes.size) { i ->
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.35f)))
                 }
             }
         }
-        Box(
-            Modifier.align(Alignment.TopEnd).padding(12.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(26.dp)) }
     }
 }
 
-/** Square favorite card: big logo tile, name, what's on. */
+/** Shade so the white text reads over any artwork: dark at the very top (status bar) and fading into black below. */
+private val heroShade = Brush.verticalGradient(
+    0f to Color(0x80000000), 0.18f to Color.Transparent, 0.5f to Color.Transparent, 0.82f to Color(0xD9000000), 1f to Color.Black,
+)
+
 @Composable
-fun ChannelCard(channel: Channel, state: LiveState, now: Instant, onClick: () -> Unit) {
-    val programme = state.epg.now(channel, now)
-    Column(Modifier.width(128.dp).clickable(interactionSource = null, indication = null, onClick = onClick)) {
-        Box {
-            ChannelLogo(channel, 128.dp, corner = 16.dp)
-            if (programme != null) {
-                ProgressLine(
-                    programme.progressAt(now),
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth(),
-                    color = Color.White, track = Color.White.copy(alpha = 0.25f),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(channel.name, style = Type.Subhead.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(programme?.title ?: " ", style = Type.Footnote, color = Brand.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun VodHero(item: VodItem, ctx: PhoneContext) {
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { ctx.vod.openDetails(item) }) {
+        PosterImage(item.posterUrl, item.name, Modifier.matchParentSize(), alignment = Alignment.TopCenter, showTitle = false)
+        Box(Modifier.matchParentSize().background(heroShade))
+        HeroText(
+            chip = if (item.kind == VodKind.Movie) "New movie" else "New series",
+            title = item.name,
+            meta = listOfNotNull(if (item.kind == VodKind.Movie) "Movie" else "Series", item.year?.toString(), item.ratingText).joinToString("  ·  "),
+            button = "More info", icon = Icons.Rounded.Info,
+            onClick = { ctx.vod.openDetails(item) },
+        )
     }
 }
 
 @Composable
-private fun CategoryCard(name: String, count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(64.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Cell).clickable(onClick = onClick).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun LiveHero(hero: Hero.Live, state: LiveState, now: Instant, ctx: PhoneContext) {
+    val programme = state.epg.now(hero.channel, now)
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { ctx.live.play(hero.list, hero.index) }) {
+        LogoArea(hero.channel, Modifier.matchParentSize().padding(bottom = 140.dp), initialsSize = 72.sp, padding = 70.dp)
+        Box(Modifier.matchParentSize().background(heroShade))
+        HeroText(
+            chip = "On now",
+            title = programme?.title ?: hero.channel.name,
+            meta = listOfNotNull(hero.channel.name, programme?.timeRange()).joinToString("  ·  "),
+            button = "Watch live", icon = Icons.Rounded.PlayArrow,
+            onClick = { ctx.live.play(hero.list, hero.index) },
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.HeroText(
+    chip: String, title: String, meta: String, button: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit,
+) {
+    Column(
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(name, style = Type.Headline, color = Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count channels", style = Type.Footnote, color = Brand.Secondary)
-        }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Brand.Tertiary)
-    }
-}
-
-@Composable
-fun ErrorCard(message: String, actions: LiveActions, modifier: Modifier = Modifier) {
-    Column(modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Brand.Cell).padding(16.dp)) {
-        Text("Couldn't load your channels", style = Type.Headline, color = Brand.Text)
-        Spacer(Modifier.height(4.dp))
-        Text(message, style = Type.Subhead, color = Brand.Secondary)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            app.floodedstream.ui.TextButtonLike("Try Again", actions::reload)
-            app.floodedstream.ui.TextButtonLike("Settings", { actions.openSetup(true) })
-        }
-    }
-}
-
-@Composable
-fun EmptyMessage(title: String, text: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, style = Type.Title3, color = Brand.Text)
+        Text(
+            chip, style = Type.Footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.2f)).padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = Type.LargeTitle.copy(fontSize = 36.sp, lineHeight = 40.sp), color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
-        Text(text, style = Type.Subhead, color = Brand.Secondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(meta, style = Type.Subhead, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier.height(44.dp).clip(CircleShape).background(Color.White).clickable(onClick = onClick).padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = Color.Black, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(button, style = Type.Headline, color = Color.Black)
+        }
     }
 }
