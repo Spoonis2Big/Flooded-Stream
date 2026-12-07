@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row in a category / season / settings list, or a button: a capsule that turns white when focused.
+     Content: title; ShortDescriptionLine2 = "button" draws the capsule even when not focused, with centred text.
+     The item size comes from the list's itemSize. -->
+<component name="PillItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContentChange" />
+        <field id="width" type="float" onChange="layout" />
+        <field id="height" type="float" onChange="layout" />
+        <field id="focusPercent" type="float" onChange="onFocusChange" />
+        <field id="listHasFocus" type="boolean" onChange="onFocusChange" />
+        <field id="gridHasFocus" type="boolean" onChange="onFocusChange" />
+    </interface>
+    <children>
+        <Poster id="back" uri="pkg:/images/ui/capsule.9.png" blendColor="0x2C2C2EFF" opacity="0" />
+        <Poster id="focus" uri="pkg:/images/ui/capsule.9.png" blendColor="0xFFFFFFFF" opacity="0" />
+        <Label id="label" vertAlign="center" font="font:MediumSystemFont" color="0xFFFFFFFF" />
+    </children>
+    <script type="text/brightscript" uri="PillItem.brs" />
+</component>

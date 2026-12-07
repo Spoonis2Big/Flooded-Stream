@@ -30,6 +30,19 @@ Guide data and Movies / Series need an Xtream Codes login (or a `get.php` playli
 With a plain M3U playlist you get Live TV only.
 Not possible on Roku: DVR recording (apps can't write video to storage) and local playlist files (URLs only).
 
+### Look
+
+The same theme as the Android app (and, in time, the Windows one), laid out for a TV remote: true black, layered
+grey rounded cards, Flooded Stream blue as the only accent and red only for LIVE. The sections sit in a glass capsule
+at the top; the focused row, button or programme turns white with dark text, and the focused poster grows inside a
+white ring. Posters have rounded corners and their rating in the corner; guide rows are tinted per channel (the same
+colour as on Android), with the part of the programme on now that has already aired shaded. Channels without a logo
+get their initials on a coloured tile. **Not yet checked on a device**: the layout was written blind, so spacing may
+need adjusting once it's seen on a TV.
+
+SceneGraph has no rounded rectangles, so the shapes are small white 9-patch images in `images/ui/` (drawn by
+`scripts/make-images.py`) tinted with `blendColor`; the colours are listed in `components/lib/Theme.brs`.
+
 ## Things that work differently from the desktop app
 
 - **Live streams are played as HLS.** Roku can't play the continuous MPEG-TS streams Xtream panels send by
@@ -79,6 +92,7 @@ with made-up guide data, movies and series, all playing public test streams.
 | `source/main.brs` | Entry point: creates the screen and `MainScene` |
 | `components/MainScene` | Sections, details page and player; channel up/down, reconnecting, resume points; overlays |
 | `components/TabBar` | The section tabs |
+| `components/PillItem` | Capsule rows and buttons (categories, seasons, settings, Play) |
 | `components/LiveScreen`, `ChannelListItem` | Live TV: categories, search, channel rows with now playing |
 | `components/GuideScreen` | TV guide grid |
 | `components/VodScreen`, `PosterItem` | Movies / Series poster grids |
@@ -86,7 +100,7 @@ with made-up guide data, movies and series, all playing public test streams.
 | `components/InfoBanner` | Channel banner over live TV |
 | `components/SetupScreen` | Settings: Xtream login / M3U URL, start-up option |
 | `components/tasks/` | Background work: `LoadSourceTask` (channels), `EpgTask` (guide data), `VodTask` (movies, series) |
-| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `Epg`, `Vod`, `Catalog`, `SourceLoader`, `EpgClient`, `Http`, `Settings`, `Util` |
+| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `Epg`, `Vod`, `Catalog`, `SourceLoader`, `EpgClient`, `Http`, `Settings`, `Util`, `Theme` (colours, channel tints, initials) |
 | `tests/` | Off-device tests for `components/lib` |
 | `images/` | Icons and splash screens, made from the desktop app's icon |
 

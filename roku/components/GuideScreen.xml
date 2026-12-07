@@ -10,17 +10,18 @@
     </interface>
     <children>
         <!-- Details of the focused programme -->
-        <Label id="title" translation="[80,140]" width="1760" height="56" font="font:LargeBoldSystemFont" color="0xE8EAF0FF" />
-        <Label id="when" translation="[80,198]" width="1760" height="36" font="font:SmallSystemFont" color="0x4C8DFFFF" />
-        <Label id="description" translation="[80,236]" width="1760" height="80" wrap="true" maxLines="2" font="font:SmallSystemFont" color="0x8B91A1FF" />
+        <Label id="title" translation="[80,140]" width="1760" height="56" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+        <Label id="when" translation="[80,198]" width="1760" height="36" font="font:SmallSystemFont" color="0xEBEBF599" />
+        <Label id="description" translation="[80,236]" width="1760" height="80" wrap="true" maxLines="2" font="font:SmallSystemFont" color="0x8E8E93FF" />
 
-        <Label id="category" translation="[60,326]" width="360" height="36" font="font:SmallBoldSystemFont" color="0xE8EAF0FF" />
+        <Label id="category" translation="[60,320]" width="360" height="44" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
         <Group id="ticks" />
         <Group id="rows" />
-        <Rectangle id="nowLine" width="3" height="660" color="0xFF4D5EFF" visible="false" />
-        <Label id="empty" translation="[430,420]" width="1400" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
+        <Rectangle id="nowLine" width="3" height="660" color="0x4C8DFFFF" visible="false" />
+        <Poster id="nowDot" width="16" height="16" uri="pkg:/images/ui/dot.png" blendColor="0x4C8DFFFF" visible="false" />
+        <Label id="empty" translation="[430,420]" width="1400" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8E8E93FF" />
 
-        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0xEBEBF54D"
             text="OK  watch       Left / Right  programmes       Up / Down  channels       Rewind / Fast Fwd  page       Replay  back to now" />
         <Timer id="redrawSoon" duration="0.25" />
     </children>
@@ -28,4 +29,5 @@
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/EpgClient.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Theme.brs" />
 </component>

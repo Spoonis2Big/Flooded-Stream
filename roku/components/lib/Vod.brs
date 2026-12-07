@@ -54,6 +54,13 @@ function fsRating(s as String) as String
     return (tenths \ 10).ToStr() + "." + (tenths mod 10).ToStr() + " / 10"
 end function
 
+' "7.5 / 10" -> "7.5" (for the badge on a poster).
+function fsRatingNumber(rating as String) as String
+    i = Instr(1, rating, " /")
+    if i > 0 then return Left(rating, i - 1)
+    return rating
+end function
+
 ' Year from a release date ("2019-05-01") or, failing that, from the title ("Movie (2019)"). "" if none.
 function fsVodYear(title as String, releaseDate as String) as String
     if Len(releaseDate) >= 4 then

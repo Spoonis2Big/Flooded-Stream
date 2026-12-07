@@ -20,6 +20,7 @@ sub Main()
     testVodItems()
     testVodRecentAndSearch()
     testVodDetails()
+    testTheme()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -267,4 +268,20 @@ sub testVodDetails()
 
     arrays = fsXtreamSeriesDetails(ParseJson("{""episodes"":[[{""id"":""1"",""season"":1,""episode_num"":1}]]}"), account)
     check("episodes as arrays", arrays.seasons.Count(), 1)
+end sub
+
+' Channel colours must match the Android app's (Kotlin String.hashCode, then HSV).
+sub testTheme()
+    check("name hash", fsNameHash("BBC One HD"), 1907012653&)
+    check("name hash 2", fsNameHash("Al Jazeera English"), 428934573&)
+    check("hue", fsNameHue("Sky Sports F1"), 99)
+    colors = fsGuideColors("BBC One HD")
+    check("guide colour now", colors[0], "0x2C4D33FF")
+    check("guide colour other", colors[1], "0x243828FF")
+    check("hsv white", fsHsv(0, 0, 1), "0xFFFFFFFF")
+    check("hsv red", fsHsv(0, 1, 1), "0xFF0000FF")
+    check("initials two words", fsInitials("BBC One HD"), "BO")
+    check("initials with number", fsInitials("Channel 4"), "C4")
+    check("initials one word", fsInitials("Discovery"), "DI")
+    check("rating number", fsRatingNumber("7.5 / 10"), "7.5")
 end sub

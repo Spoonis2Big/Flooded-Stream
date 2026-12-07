@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of the channel list: number, logo, name, what's on now with progress, favorite star, playing mark. -->
+<!-- One row of the channel list, as a rounded card: number, logo tile, name, what's on now with progress,
+     playing mark and favorite star. The focused row turns white. -->
 <component name="ChannelListItem" extends="Group">
     <interface>
         <field id="itemContent" type="node" onChange="onContentChange" />
@@ -7,19 +8,22 @@
         <field id="listHasFocus" type="boolean" onChange="onFocusChange" />
     </interface>
     <children>
-        <Rectangle id="highlight" width="1180" height="104" color="0x4C8DFFFF" opacity="0" />
-        <Label id="number" translation="[0,0]" width="84" height="104" horizAlign="right" vertAlign="center" font="font:SmallSystemFont" color="0x8B91A1FF" />
-        <Rectangle translation="[100,14]" width="136" height="76" color="0x222631FF" />
-        <Poster id="logo" translation="[104,18]" width="128" height="68" loadDisplayMode="scaleToFit" />
-        <Label id="name" translation="[256,10]" width="780" height="44" vertAlign="center" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
-        <Label id="now" translation="[256,54]" width="600" height="34" vertAlign="center" font="font:SmallSystemFont" color="0xB8BDCAFF" />
-        <Label id="left" translation="[870,54]" width="180" height="34" vertAlign="center" horizAlign="right" font="font:SmallestSystemFont" color="0x8B91A1FF" />
-        <Rectangle id="barBack" translation="[256,92]" width="794" height="4" color="0x2E3340FF" visible="false" />
-        <Rectangle id="barFill" translation="[256,92]" width="0" height="4" color="0x4C8DFFFF" visible="false" />
-        <Poster id="playing" translation="[1066,34]" width="36" height="36" uri="pkg:/images/playing.png" visible="false" />
-        <Poster id="star" translation="[1116,34]" width="36" height="36" uri="pkg:/images/star.png" visible="false" />
+        <Poster id="card" width="1180" height="104" uri="pkg:/images/ui/round18.9.png" blendColor="0x1C1C1EFF" />
+        <Poster id="focusCard" width="1180" height="104" uri="pkg:/images/ui/round18.9.png" blendColor="0xFFFFFFFF" opacity="0" />
+        <Label id="number" translation="[10,0]" width="64" height="104" horizAlign="right" vertAlign="center" font="font:SmallSystemFont" color="0x8E8E93FF" />
+        <Poster id="tile" translation="[92,14]" width="150" height="76" uri="pkg:/images/ui/round12.9.png" blendColor="0x2C2C2EFF" />
+        <Label id="initials" translation="[92,14]" width="150" height="76" horizAlign="center" vertAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+        <Poster id="logo" translation="[100,20]" width="134" height="64" loadDisplayMode="scaleToFit" />
+        <Label id="name" translation="[266,12]" width="760" height="44" vertAlign="center" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+        <Label id="now" translation="[266,54]" width="600" height="34" vertAlign="center" font="font:SmallSystemFont" color="0xEBEBF599" />
+        <Label id="left" translation="[870,54]" width="160" height="34" vertAlign="center" horizAlign="right" font="font:SmallestSystemFont" color="0x8E8E93FF" />
+        <Rectangle id="barBack" translation="[266,90]" width="764" height="4" color="0x3A3A3CFF" visible="false" />
+        <Rectangle id="barFill" translation="[266,90]" width="0" height="4" color="0xFFFFFFFF" visible="false" />
+        <Poster id="playing" translation="[1060,34]" width="36" height="36" uri="pkg:/images/playing.png" visible="false" />
+        <Poster id="star" translation="[1112,34]" width="36" height="36" uri="pkg:/images/star.png" visible="false" />
     </children>
     <script type="text/brightscript" uri="ChannelListItem.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Theme.brs" />
 </component>

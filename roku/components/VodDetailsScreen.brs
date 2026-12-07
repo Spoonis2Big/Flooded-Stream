@@ -10,6 +10,10 @@ sub init()
     m.seasons = m.top.FindNode("seasons")
     m.episodes = m.top.FindNode("episodes")
     m.hint = m.top.FindNode("hint")
+    m.ratingPill = m.top.FindNode("ratingPill")
+    m.ratingLabel = m.top.FindNode("rating")
+    m.posterTile = m.top.FindNode("posterTile")
+    m.episodesTitle = m.top.FindNode("episodesTitle")
 
     m.actions.ObserveField("itemSelected", "onActionSelected")
     m.seasons.ObserveField("itemFocused", "onSeasonFocused")
@@ -25,11 +29,20 @@ sub onItemChange()
     if item = invalid then return
     m.isSeries = item.kind = "series"
     m.title.text = item.title
-    m.facts.text = item.ShortDescriptionLine1
+    m.year = item.ReleaseDate
+    m.ratingLabel.text = item.ShortDescriptionLine2
+    m.ratingPill.visible = m.ratingLabel.text <> ""
+    m.facts.translation = [430, 184]
+    if m.ratingPill.visible then m.facts.translation = [580, 184]
+    setFacts([m.year])
     m.plot.text = ""
     m.people.text = ""
     m.poster.uri = item.HDPosterUrl
-    m.backdrop.uri = ""
+    m.posterTile.blendColor = fsTileColor(item.title)
+    ' The poster stands in, dimmed, until the backdrop arrives with the details.
+    m.backdrop.uri = item.HDPosterUrl
+    m.backdrop.opacity = 0.4
+    m.episodesTitle.visible = false
     m.actions.visible = false
     m.seasons.visible = false
     m.episodes.visible = false
@@ -62,13 +75,11 @@ sub onDetailsLoaded(event as Object)
 
     d = task.details
     m.plot.text = d.plot
-    if d.backdrop <> "" then m.backdrop.uri = d.backdrop
-
-    facts = []
-    if m.facts.text <> "" then facts.Push(m.facts.text)
-    if d.duration <> "" then facts.Push(d.duration)
-    if d.genre <> "" then facts.Push(d.genre)
-    m.facts.text = facts.Join("   |   ")
+    if d.backdrop <> "" then
+        m.backdrop.uri = d.backdrop
+        m.backdrop.opacity = 0.9
+    end if
+    setFacts([m.year, d.duration, d.genre])
 
     people = []
     if d.director <> "" then people.Push("Director: " + d.director)
@@ -76,6 +87,15 @@ sub onDetailsLoaded(event as Object)
     m.people.text = people.Join("     ")
 
     if m.isSeries then showSeasons(d.seasons)
+end sub
+
+' "2024  ·  2h 11m  ·  Drama, Mystery"
+sub setFacts(parts as Object)
+    shown = []
+    for each part in parts
+        if part <> invalid and part <> "" then shown.Push(part)
+    end for
+    m.facts.text = shown.Join("  " + Chr(183) + "  ")
 end sub
 
 sub onFocusChanged()
@@ -94,14 +114,19 @@ sub showMovieActions()
     resume = fsResumePosition(url)
     rows = CreateObject("roSGNode", "ContentNode")
     if resume > 0 then
-        rows.CreateChild("ContentNode").title = "Resume from " + fsDurationText(resume)
-        rows.CreateChild("ContentNode").title = "Play from the start"
+        addButton(rows, "Resume from " + fsDurationText(resume))
+        addButton(rows, "Play from the start")
     else
-        rows.CreateChild("ContentNode").title = "Play"
+        addButton(rows, "Play")
     end if
     m.actions.content = rows
     m.actions.visible = true
     if m.top.IsInFocusChain() then m.actions.SetFocus(true)
+end sub
+
+sub addButton(rows as Object, title as String)
+    node = rows.CreateChild("ContentNode")
+    node.SetFields({ title: title, ShortDescriptionLine2: "button" })
 end sub
 
 sub onActionSelected()
@@ -136,6 +161,7 @@ sub showSeasons(seasons as Object)
     end for
     m.seasons.content = rows
     m.seasons.visible = true
+    m.episodesTitle.visible = true
     m.episodes.visible = true
     applyResume(resume)
     showSeason(0)
