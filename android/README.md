@@ -17,7 +17,7 @@ It has not been run on a phone, TV or emulator yet.
 
 | Tablet | TV |
 |---|---|
-| <img src="docs/screenshots/tablet_home.png" width="400"> | <img src="docs/screenshots/tv_live.png" width="400"> |
+| <img src="docs/screenshots/tablet_home.png" width="400"> | <img src="docs/screenshots/tv_home.png" width="400"> |
 
 The phone and tablet design takes its layout cues from UHF on iPhone and iPad: full-bleed artwork, a floating
 capsule tab bar, frosted title pills and round buttons, grey section titles with "view all", and guide rows tinted
@@ -40,10 +40,19 @@ Screenshots of every screen are in `docs/screenshots`.
   - **Players** are full-screen landscape. Live: previous / next channel and programme progress. Movies and episodes:
     seek bar, 10-second skips, the position saved every 10 s and on exit, and the next episode starting by itself.
   - Tablets get the same screens with larger cards and more grid columns.
-- **TV**: categories in a sidebar, a large panel describing the focused channel (programme, time, description,
-  up next), and rows that turn white and grow slightly when focused. In the player **▲ ▼** or the channel keys change
-  channel, **OK** shows the info banner, play / pause works, **Back** returns to the list. **Long-press OK** on a
-  channel adds a favorite. (Movies and Series are not on the TV interface yet.)
+- **TV**: the logo and a glass tab capsule at the top (**Home**, **Live TV**, **Guide**, **Movies**, **Series**,
+  **Settings**); moving onto a tab opens it and **Back** goes from the content to the tabs, then to Home.
+  Cards and buttons turn white (or get a white outline) and grow slightly when focused.
+  - **Home**: a large hero describing whatever is focused (artwork on the right), then Continue watching,
+    Favorite channels and the recently added movies and series.
+  - **Live TV**: categories and channel search on the left, channel cards on the right with what is on now.
+    **Long-press OK** on a channel adds a favorite.
+  - **Guide**: 2½ hours per screen, programmes tinted with the channel's colour; the focused programme is described
+    at the top.
+  - **Movies / Series**: a hero, then rows per category; details with Resume / From the start / My list, seasons
+    and episodes.
+  - Players: live **▲ ▼** or the channel keys change channel, **OK** shows the info banner. Movies and episodes:
+    **OK** pauses, **◀ ▶** skip 10 s, rewind / fast-forward 30 s, the next-track key plays the next episode.
 - Channels without a logo (or while it loads) get a tile with their initials in a colour derived from the name.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL.
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps.
@@ -61,7 +70,7 @@ Screenshots of every screen are in `docs/screenshots`.
 | `…/data/` | Settings, favorites, recent channels and resume points (DataStore) |
 | `…/ui/` | Shared: theme, glass pills / buttons / tab bar (`Glass.kt`), cards and guide rows (`Cards.kt`), components, settings form, player |
 | `…/phone/` | Phone and tablet: shell and navigation, Home, Live TV, Guide, Movies / Series, Details, Search, live and VOD players |
-| `…/tv/` | TV: sidebar, focused-channel panel, channel rows, player with info banner |
+| `…/tv/` | TV: tab bar, Home, Live TV, Guide, Movies / Series and details, live and VOD players |
 | `app/src/test/…/ScreenshotTests.kt` | Renders every screen with sample data (Robolectric + Roborazzi) |
 | `app/src/main/res/` | Launcher icons and TV banner, made from `branding/logo.png` |
 
@@ -96,9 +105,8 @@ Screenshots of every screen, without a device: `./gradlew :app:testDebugUnitTest
 
 1. Try it on a phone and a TV (focus order and restoring focus on the TV are the
    likely rough edges).
-2. Movies, Series and the guide grid on the TV interface (the phone screens and view model already have them).
-3. Encrypt credentials with an Android Keystore key.
-4. Local playlist files through the system file picker (`SourceLoader` already accepts `content://` URIs).
-5. Picture-in-picture on phones; "Watch next" channel row on the Google TV home screen.
-6. DVR: possible with a foreground service and exact alarms, but less dependable than on Windows because Android
+2. Encrypt credentials with an Android Keystore key.
+3. Local playlist files through the system file picker (`SourceLoader` already accepts `content://` URIs).
+4. Picture-in-picture on phones; "Watch next" channel row on the Google TV home screen.
+5. DVR: possible with a foreground service and exact alarms, but less dependable than on Windows because Android
    limits background work, so it comes last.

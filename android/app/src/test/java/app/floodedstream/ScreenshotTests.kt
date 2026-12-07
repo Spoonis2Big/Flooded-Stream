@@ -19,6 +19,7 @@ import app.floodedstream.phone.PhoneShell
 import app.floodedstream.phone.Route
 import app.floodedstream.phone.Tab
 import app.floodedstream.phone.VodPlayerScreen
+import app.floodedstream.tv.TvSection
 import app.floodedstream.tv.TvShell
 import app.floodedstream.ui.FloodedTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -186,9 +187,31 @@ class ScreenshotTests {
     @Test @Config(qualifiers = "w1194dp-h834dp-xhdpi")
     fun tabletDetails() = shot("tablet_details") { Phone(v = vod.copy(details = movieDetails), tab = Tab.Movies) }
 
-    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
-    fun tv() = shot("tv_live") { TvShell(state, settings, now, LiveActions.None, focusedForPreview = channels[2]) }
+    @Composable
+    private fun Tv(live: LiveState = state, v: VodState = vod, section: TvSection = TvSection.Home, focus: Boolean = true) =
+        TvShell(live, v, settings, now, LiveActions.None, VodActions.None, section, focusContent = focus)
 
     @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
-    fun tvPlayer() = shot("tv_player") { TvShell(state.copy(playing = Playing(channels, 2)), settings, now, LiveActions.None) }
+    fun tvHome() = shot("tv_home") { Tv() }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvHomeTabs() = shot("tv_home_tabs") { Tv(focus = false) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tv() = shot("tv_live") { Tv(section = TvSection.Live) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvGuide() = shot("tv_guide") { Tv(section = TvSection.Guide) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvMovies() = shot("tv_movies") { Tv(section = TvSection.Movies) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvDetails() = shot("tv_details") { Tv(v = vod.copy(details = seriesDetails)) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvPlayer() = shot("tv_player") { Tv(live = state.copy(playing = Playing(channels, 2))) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvVodPlayer() = shot("tv_vod_player") { Tv(v = vod.copy(playback = VodPlayback(progress[0], progress[0].positionMs))) }
 }
