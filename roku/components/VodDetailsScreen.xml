@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A movie (Play / Resume) or a series (seasons and episodes), with poster, backdrop and details. -->
+<!-- A movie (Play / Resume) or a series (seasons and episodes): full-screen backdrop fading into black, poster,
+     title, rating and facts, plot, cast. -->
 <component name="VodDetailsScreen" extends="Group">
     <interface>
         <field id="settings" type="assocarray" />
@@ -11,30 +12,38 @@
         <function name="refresh" />
     </interface>
     <children>
-        <Rectangle width="1920" height="1080" color="0x0F1115FF" />
-        <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.35" />
-        <Rectangle width="1920" height="1080" color="0x0F1115FF" opacity="0.55" />
+        <Rectangle width="1920" height="1080" color="0x000000FF" />
+        <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" opacity="0.4" />
+        <Poster width="1500" height="1080" uri="pkg:/images/ui/fade_left.png" />
+        <Poster translation="[0,420]" width="1920" height="660" uri="pkg:/images/ui/fade_bottom.png" />
 
-        <Rectangle translation="[80,80]" width="300" height="450" color="0x222631FF" />
-        <Poster id="poster" translation="[80,80]" width="300" height="450" loadDisplayMode="scaleToZoom" />
+        <Poster id="posterTile" translation="[80,100]" width="300" height="450" uri="pkg:/images/ui/round18.9.png" blendColor="0x2C2C2EFF" />
+        <Poster id="poster" translation="[80,100]" width="300" height="450" loadDisplayMode="scaleToZoom" />
+        <Poster translation="[80,100]" width="300" height="450" uri="pkg:/images/ui/mask14.9.png" blendColor="0x000000FF" />
 
-        <Label id="title" translation="[430,80]" width="1410" height="70" wrap="false" font="font:LargeBoldSystemFont" color="0xE8EAF0FF" />
-        <Label id="facts" translation="[430,156]" width="1410" height="40" font="font:SmallSystemFont" color="0x4C8DFFFF" />
-        <Label id="plot" translation="[430,206]" width="1410" height="200" wrap="true" maxLines="5" font="font:SmallSystemFont" color="0xE8EAF0FF" />
-        <Label id="people" translation="[430,416]" width="1410" height="80" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0x8B91A1FF" />
-        <Label id="status" translation="[430,560]" width="1410" wrap="true" font="font:MediumSystemFont" color="0x8B91A1FF" />
+        <Label id="title" translation="[430,96]" width="1410" height="76" wrap="false" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+        <Group id="ratingPill" translation="[430,184]" visible="false">
+            <Poster width="132" height="44" uri="pkg:/images/ui/capsule40.9.png" blendColor="0xFFFFFF33" />
+            <Poster translation="[16,8]" width="28" height="28" uri="pkg:/images/star.png" />
+            <Label id="rating" translation="[50,0]" width="70" height="44" vertAlign="center" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
+        </Group>
+        <Label id="facts" translation="[430,184]" width="1410" height="44" vertAlign="center" font="font:SmallSystemFont" color="0xEBEBF5CC" />
+        <Label id="plot" translation="[430,256]" width="1160" height="190" wrap="true" maxLines="5" font="font:SmallSystemFont" color="0xFFFFFFD9" />
+        <Label id="people" translation="[430,458]" width="1160" height="80" wrap="true" maxLines="2" font="font:SmallestSystemFont" color="0x8E8E93FF" />
+        <Label id="status" translation="[430,580]" width="1410" wrap="true" font="font:MediumSystemFont" color="0x8E8E93FF" />
 
-        <!-- Movies -->
-        <LabelList id="actions" translation="[430,560]" itemSize="[600,72]" numRows="2" visible="false"
-            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+        <!-- Movies: Play (a white button), or Resume and Play from the start -->
+        <MarkupList id="actions" translation="[430,580]" itemComponentName="PillItem" itemSize="[520,76]" itemSpacing="[0,14]" numRows="2"
+            visible="false" drawFocusFeedback="false" />
 
         <!-- Series -->
-        <LabelList id="seasons" translation="[80,580]" itemSize="[300,64]" numRows="6" visible="false" vertFocusAnimationStyle="floatingFocus"
-            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <MarkupList id="episodes" translation="[430,560]" itemComponentName="EpisodeItem" itemSize="[1410,100]" itemSpacing="[0,8]"
+        <Label id="episodesTitle" translation="[80,578]" width="300" height="40" text="SEASONS" visible="false" font="font:SmallestBoldSystemFont" color="0x8E8E93FF" />
+        <MarkupList id="seasons" translation="[80,624]" itemComponentName="PillItem" itemSize="[300,64]" itemSpacing="[0,6]" numRows="6"
+            visible="false" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+        <MarkupList id="episodes" translation="[430,580]" itemComponentName="EpisodeItem" itemSize="[1410,100]" itemSpacing="[0,10]"
             numRows="4" visible="false" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
 
-        <Label id="hint" translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF" />
+        <Label id="hint" translation="[80,1036]" width="1760" font="font:SmallestSystemFont" color="0xEBEBF54D" />
     </children>
     <script type="text/brightscript" uri="VodDetailsScreen.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
@@ -42,4 +51,5 @@
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Vod.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Theme.brs" />
 </component>

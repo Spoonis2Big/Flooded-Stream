@@ -1,5 +1,7 @@
 sub init()
     m.logo = m.top.FindNode("logo")
+    m.tile = m.top.FindNode("tile")
+    m.initials = m.top.FindNode("initials")
     m.name = m.top.FindNode("name")
     m.nowLabel = m.top.FindNode("now")
     m.leftLabel = m.top.FindNode("left")
@@ -28,6 +30,11 @@ sub update()
     if channel.number <> invalid then title = channel.number.ToStr() + "   " + title
     m.name.text = title
     m.logo.uri = channel.HDPosterUrl
+    hasLogo = channel.HDPosterUrl <> invalid and channel.HDPosterUrl <> ""
+    m.initials.text = fsInitials(channel.title)
+    m.initials.visible = not hasLogo
+    m.tile.blendColor = "0xB8B8BDFF"
+    if not hasLogo then m.tile.blendColor = fsTileColor(channel.title)
 
     m.hint.text = "Up / Down  change channel       *  this banner       Replay  previous channel       Back  channel list"
     if m.top.status <> "" then m.hint.text = m.top.status

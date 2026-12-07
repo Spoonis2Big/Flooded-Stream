@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The row of sections along the top. ◀ ▶ switch sections, ▼ or OK enter the section. -->
+<!-- The sections along the top, in one glass capsule. ◀ ▶ switch sections, ▼ or OK enter the section.
+     The current section is a dark pill in the accent colour; while the bar has focus it turns white. -->
 <component name="TabBar" extends="Group">
     <interface>
         <field id="tabs" type="array" onChange="build" />
@@ -9,9 +10,10 @@
         <field id="enter" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
-        <Poster translation="[80,28]" width="56" height="56" uri="pkg:/images/logo.png" />
-        <Label translation="[150,38]" text="Flooded Stream" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
-        <Group id="items" translation="[500,24]" />
+        <Poster translation="[80,30]" width="56" height="56" uri="pkg:/images/logo.png" />
+        <Label translation="[150,30]" height="56" vertAlign="center" text="Flooded Stream" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+        <Poster id="bar" translation="[0,22]" height="72" uri="pkg:/images/ui/capsule.9.png" blendColor="0x2C2C2EF2" />
+        <Group id="items" translation="[0,28]" />
     </children>
     <script type="text/brightscript" uri="TabBar.brs" />
 </component>

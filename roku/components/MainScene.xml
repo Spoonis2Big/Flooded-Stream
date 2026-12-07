@@ -3,7 +3,7 @@
      page and the full-screen player, plus the overlays. -->
 <component name="MainScene" extends="Scene">
     <children>
-        <Rectangle id="background" width="1920" height="1080" color="0x0F1115FF" />
+        <Rectangle id="background" width="1920" height="1080" color="0x000000FF" />
 
         <LiveScreen id="live" visible="false" />
         <GuideScreen id="guide" visible="false" />
@@ -19,16 +19,16 @@
 
         <!-- "Loading..." overlay. -->
         <Group id="busy" visible="false">
-            <Rectangle width="1920" height="1080" color="0x0F1115CC" />
+            <Rectangle width="1920" height="1080" color="0x000000D9" />
             <BusySpinner id="spinner" translation="[900,440]" />
-            <Label id="busyText" translation="[0,580]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="0xE8EAF0FF" />
+            <Label id="busyText" translation="[0,580]" width="1920" horizAlign="center" font="font:MediumSystemFont" color="0xFFFFFFFF" />
         </Group>
 
         <!-- Short messages ("Added to Favorites", playback problems). -->
         <Group id="toast" visible="false" translation="[360,60]">
-            <Rectangle width="1200" height="80" color="0x222631F2" />
+            <Poster width="1200" height="80" uri="pkg:/images/ui/capsule.9.png" blendColor="0x2C2C2EF2" />
             <Label id="toastText" width="1200" height="80" horizAlign="center" vertAlign="center" wrap="false"
-                font="font:MediumSystemFont" color="0xE8EAF0FF" />
+                font="font:MediumSystemFont" color="0xFFFFFFFF" />
         </Group>
 
         <Timer id="bannerTimer" duration="5" />

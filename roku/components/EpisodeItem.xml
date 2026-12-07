@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An episode row: thumbnail, S01E02 and title, duration and plot, how far it was watched. -->
+<!-- An episode, as a rounded card: thumbnail with how far it was watched, S01E02 and title, duration, plot.
+     The focused episode turns white. -->
 <component name="EpisodeItem" extends="Group">
     <interface>
         <field id="itemContent" type="node" onChange="onContentChange" />
@@ -7,15 +8,16 @@
         <field id="listHasFocus" type="boolean" onChange="onFocusChange" />
     </interface>
     <children>
-        <Rectangle id="highlight" width="1410" height="100" color="0x4C8DFFFF" opacity="0" />
-        <Rectangle id="back" width="1410" height="100" color="0x171A21FF" opacity="0.8" />
-        <Rectangle translation="[10,8]" width="150" height="84" color="0x222631FF" />
+        <Poster id="back" width="1410" height="100" uri="pkg:/images/ui/round18.9.png" blendColor="0x1C1C1EE6" />
+        <Poster id="highlight" width="1410" height="100" uri="pkg:/images/ui/round18.9.png" blendColor="0xFFFFFFFF" opacity="0" />
+        <Poster translation="[10,8]" width="150" height="84" uri="pkg:/images/ui/round12.9.png" blendColor="0x2C2C2EFF" />
         <Poster id="image" translation="[10,8]" width="150" height="84" loadDisplayMode="scaleToZoom" />
-        <Label id="title" translation="[180,8]" width="1060" height="42" font="font:SmallBoldSystemFont" color="0xE8EAF0FF" />
-        <Label id="plot" translation="[180,50]" width="1060" height="40" font="font:SmallestSystemFont" color="0xB8BDCAFF" />
-        <Label id="duration" translation="[1250,8]" width="140" height="42" horizAlign="right" font="font:SmallestSystemFont" color="0x8B91A1FF" />
-        <Rectangle id="barBack" translation="[10,94]" width="150" height="4" color="0x2E3340FF" visible="false" />
-        <Rectangle id="barFill" translation="[10,94]" width="0" height="4" color="0x4C8DFFFF" visible="false" />
+        <Poster id="mask" translation="[10,8]" width="150" height="84" uri="pkg:/images/ui/mask14.9.png" blendColor="0x1C1C1EFF" />
+        <Label id="title" translation="[180,8]" width="1060" height="42" font="font:SmallBoldSystemFont" color="0xFFFFFFFF" />
+        <Label id="plot" translation="[180,50]" width="1060" height="40" font="font:SmallestSystemFont" color="0xEBEBF599" />
+        <Label id="duration" translation="[1250,8]" width="140" height="42" horizAlign="right" font="font:SmallestSystemFont" color="0x8E8E93FF" />
+        <Rectangle id="barBack" translation="[20,84]" width="130" height="4" color="0xFFFFFF4D" visible="false" />
+        <Rectangle id="barFill" translation="[20,84]" width="0" height="4" color="0xFFFFFFFF" visible="false" />
     </children>
     <script type="text/brightscript" uri="EpisodeItem.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />

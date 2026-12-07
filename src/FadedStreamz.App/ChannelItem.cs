@@ -1,4 +1,5 @@
 using FadedStreamz.Core;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace FadedStreamz.App;
@@ -11,6 +12,15 @@ public partial class ChannelItem(Channel channel) : ObservableObject
     public string StreamUrl => Channel.StreamUrl;
     public string? Group => Channel.Group;
     public string? LogoUrl => Channel.LogoUrl;
+
+    /// <summary>Shown on a tile in the channel's own colour until (or unless) its logo loads.</summary>
+    public string Initials => ChannelTheme.Initials(Name);
+
+    private Brush? _tileBrush;
+    public Brush TileBrush => _tileBrush ??= ThemeBrushes.Tile(Name);
+
+    private (Brush Now, Brush Other)? _guideBrushes;
+    internal (Brush Now, Brush Other) GuideBrushes => _guideBrushes ??= ThemeBrushes.Guide(Name);
 
     [ObservableProperty] private bool _isFavorite;
     [ObservableProperty] private string? _nowTitle;
@@ -66,4 +76,34 @@ public sealed record GuideBlockItem(ChannelItem Channel, GuideBlock Block, bool 
     public double Left => Block.Left;
     public double Width => Block.Width;
     public bool IsNow => Block.IsNow;
+
+    /// <summary>Tinted with the channel's colour, a little brighter for the programme on now.</summary>
+    public Brush Background => IsNow ? Channel.GuideBrushes.Now : Channel.GuideBrushes.Other;
+}
+
+/// <summary>Frozen brushes for the colours <see cref="ChannelTheme"/> derives from a channel name.</summary>
+internal static class ThemeBrushes
+{
+    public static Brush Tile(string name)
+    {
+        var (start, end) = ChannelTheme.TileColors(name);
+        var brush = new LinearGradientBrush(ToColor(start), ToColor(end), new System.Windows.Point(0, 0), new System.Windows.Point(1, 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    public static (Brush Now, Brush Other) Guide(string name)
+    {
+        var (now, other) = ChannelTheme.GuideColors(name);
+        return (Solid(now), Solid(other));
+    }
+
+    private static Brush Solid(Rgb c)
+    {
+        var brush = new SolidColorBrush(ToColor(c));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Color ToColor(Rgb c) => Color.FromRgb(c.R, c.G, c.B);
 }

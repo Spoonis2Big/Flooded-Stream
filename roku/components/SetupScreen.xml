@@ -11,15 +11,15 @@
         <field id="done" type="assocarray" alwaysNotify="true" />
     </interface>
     <children>
-        <Label translation="[160,150]" width="1200" wrap="true" font="font:MediumSystemFont" color="0x8B91A1FF"
+        <Label translation="[160,150]" width="1200" wrap="true" font="font:MediumSystemFont" color="0x8E8E93FF"
             text="Sign in with your provider's Xtream Codes login, or enter an M3U playlist URL." />
 
-        <Rectangle translation="[140,220]" width="1300" height="590" color="0x171A21FF" />
-        <LabelList id="form" translation="[160,240]" itemSize="[1260,80]" numRows="7" vertFocusAnimationStyle="floatingFocus"
-            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+        <Poster translation="[140,220]" width="1300" height="590" uri="pkg:/images/ui/round18.9.png" blendColor="0x1C1C1EFF" />
+        <MarkupList id="form" translation="[160,240]" itemComponentName="PillItem" itemSize="[1260,74]" itemSpacing="[0,6]" numRows="7"
+            vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
 
-        <Label id="error" translation="[160,850]" width="1600" wrap="true" font="font:MediumSystemFont" color="0xFF4D5EFF" />
-        <Label translation="[160,1000]" width="1600" font="font:SmallestSystemFont" color="0x8B91A1FF"
+        <Label id="error" translation="[160,850]" width="1600" wrap="true" font="font:MediumSystemFont" color="0xFF453AFF" />
+        <Label translation="[160,1000]" width="1600" font="font:SmallestSystemFont" color="0x8E8E93FF"
             text="Tip: a playlist URL like http://server/get.php?username=...&amp;password=... signs in to the account automatically." />
     </children>
     <script type="text/brightscript" uri="SetupScreen.brs" />

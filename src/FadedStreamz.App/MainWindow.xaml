@@ -15,6 +15,26 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
+        <!-- Channel logo on a grey tile, or the channel's initials on its own colour when it has no logo -->
+        <DataTemplate x:Key="ChannelTile" DataType="{x:Type local:ChannelItem}">
+            <Grid>
+                <Border x:Name="Tile" CornerRadius="8" Background="{StaticResource Raised}">
+                    <Image Source="{Binding LogoUrl, TargetNullValue={x:Null}, IsAsync=True}" Margin="4"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <Border x:Name="Initials" CornerRadius="8" Background="{Binding TileBrush}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="Bold" FontSize="13"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding LogoUrl}" Value="{x:Null}">
+                    <Setter TargetName="Tile" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Initials" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <!-- A row in any category list (live TV, movies, series) -->
         <DataTemplate DataType="{x:Type local:CategoryItem}">
             <Grid Height="36">
@@ -60,7 +80,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ================= Sidebar ================= -->
-        <Grid x:Name="Sidebar" Background="{StaticResource Panel}">
+        <Grid x:Name="Sidebar" Background="{StaticResource Bg}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -71,10 +91,9 @@
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <DockPanel Margin="16,14,10,8">
+            <DockPanel Margin="16,16,12,12">
                 <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsSetupOpen}" ToolTip="Playlist settings"
-                              Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}"
-                              FontSize="16" Cursor="Hand" Content="⚙"/>
+                              Style="{StaticResource RoundToggle}" Content="⚙"/>
                 <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsGuideVisible}" ToolTip="TV guide (G)"
                               Style="{StaticResource PillToggle}" Content="Guide" Margin="0,0,8,0"/>
                 <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsRecordingsVisible}" ToolTip="Recordings (R)"
@@ -100,7 +119,7 @@
             </DockPanel>
 
             <!-- Setup panel -->
-            <Border Grid.Row="1" Margin="12,0,12,8" Padding="12" CornerRadius="8" Background="{StaticResource Bg}"
+            <Border Grid.Row="1" Margin="12,0,12,10" Padding="14,6,14,14" CornerRadius="16" Background="{StaticResource Panel}"
                     Visibility="{Binding IsSetupOpen, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Label}" Text="PLAYLIST (M3U URL OR FILE)" Margin="0,0,0,3"/>
@@ -140,7 +159,8 @@
             </Border>
 
             <!-- Section tabs -->
-            <UniformGrid Grid.Row="2" Rows="1" Margin="12,0,12,10">
+            <Border Grid.Row="2" Margin="12,0,12,10" Padding="3" CornerRadius="18" Background="{StaticResource Panel}">
+            <UniformGrid Rows="1">
                 <RadioButton Style="{StaticResource SegmentTab}" Content="Live TV" IsChecked="{Binding IsLiveSection}"
                              Click="SectionTab_Click"/>
                 <RadioButton Style="{StaticResource SegmentTab}" Content="Movies" IsChecked="{Binding IsMoviesSection}"
@@ -148,11 +168,15 @@
                 <RadioButton Style="{StaticResource SegmentTab}" Content="Series" IsChecked="{Binding IsSeriesSection}"
                              Click="SectionTab_Click"/>
             </UniformGrid>
+            </Border>
 
             <!-- Search -->
             <Grid Grid.Row="3" Margin="12,0,12,8">
-                <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}"/>
-                <TextBlock Text="{Binding SearchHint}" Foreground="{StaticResource Muted}" Margin="9,0,0,0"
+                <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}"
+                         Padding="32,7,8,7"/>
+                <TextBlock Text="⌕" Foreground="{StaticResource Muted}" FontSize="17" Margin="11,-2,0,0"
+                           VerticalAlignment="Center" IsHitTestVisible="False"/>
+                <TextBlock Text="{Binding SearchHint}" Foreground="{StaticResource Muted}" Margin="34,0,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False"
                            Visibility="{Binding SearchText, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
             </Grid>
@@ -179,8 +203,8 @@
 
             <!-- Step 2: channels in the chosen category -->
             <DockPanel Visibility="{Binding IsBrowsingCategories, Converter={StaticResource NullToVis}, ConverterParameter=invert}">
-                <Button DockPanel.Dock="Top" Margin="8,0,8,6" Padding="8,6" HorizontalContentAlignment="Stretch"
-                        Background="Transparent" Command="{Binding BackToCategoriesCommand}"
+                <Button DockPanel.Dock="Top" Margin="12,0,12,6" Padding="10,7" HorizontalContentAlignment="Stretch"
+                        Background="Transparent" Tag="{StaticResource Panel}" Command="{Binding BackToCategoriesCommand}"
                         ToolTip="Back to categories (Backspace)">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Left" Text="‹" FontSize="20" Margin="0,-4,10,0" Foreground="{StaticResource Text}"/>
@@ -204,15 +228,12 @@
                     <DataTemplate DataType="{x:Type local:ChannelItem}">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="44"/>
+                                <ColumnDefinition Width="50"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Border Width="36" Height="36" CornerRadius="6" Background="{StaticResource Raised}"
-                                    VerticalAlignment="Center" HorizontalAlignment="Left">
-                                <Image Source="{Binding LogoUrl, TargetNullValue={x:Null}, IsAsync=True}"
-                                       Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            </Border>
+                            <ContentPresenter Width="38" Height="38" Content="{Binding}" ContentTemplate="{StaticResource ChannelTile}"
+                                              VerticalAlignment="Center" HorizontalAlignment="Left"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding NowTitle}" Foreground="{StaticResource Muted}" FontSize="12"
@@ -252,7 +273,7 @@
                        Margin="16,8,16,10" TextWrapping="Wrap"/>
         </Grid>
 
-        <GridSplitter Grid.Column="1" Width="4" Background="{StaticResource Line}" ResizeBehavior="PreviousAndNext"
+        <GridSplitter Grid.Column="1" Width="1" Background="{StaticResource Line}" ResizeBehavior="PreviousAndNext"
                       x:Name="Splitter"/>
 
         <!-- ================= Player ================= -->
@@ -268,7 +289,7 @@
                                FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding PlayingChannel, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
 
-                    <Border VerticalAlignment="Bottom" Padding="16,10" Background="#CC0F1115"
+                    <Border VerticalAlignment="Bottom" Margin="16" Padding="18,12" CornerRadius="18" Background="{StaticResource Glass}"
                             Visibility="{Binding PlayingChannel, Converter={StaticResource NullToVis}}">
                         <StackPanel>
                         <!-- Seek bar for movies, episodes and recordings -->
@@ -358,7 +379,14 @@
                                 <Button Style="{StaticResource IconButton}" Content="⛶" ToolTip="Full screen (F11)" Click="Fullscreen_Click"/>
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding PlayingChannel.Name}" FontSize="15" FontWeight="SemiBold"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Background="{StaticResource RecordRed}" CornerRadius="4" Padding="6,1" Margin="0,0,8,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsOnDemand, Converter={StaticResource NullToVis}, ConverterParameter=invert}">
+                                        <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="White"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding PlayingChannel.Name}" FontSize="15" FontWeight="SemiBold"/>
+                                </StackPanel>
                                 <TextBlock Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding PlayingChannel.NowTime, Mode=OneWay}"/>
                                     <Run Text="  "/>
@@ -384,7 +412,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Selected programme details -->
-                <Border Padding="18,14" Background="{StaticResource Panel}" MinHeight="96">
+                <Border Margin="14,14,14,8" Padding="18,14" CornerRadius="16" Background="{StaticResource Panel}" MinHeight="96">
                     <Grid>
                         <TextBlock Text="Select a programme to see details. Click a channel name to watch it."
                                    Foreground="{StaticResource Muted}" VerticalAlignment="Center"
@@ -432,12 +460,12 @@
                 </Border>
 
                 <!-- Time ruler -->
-                <Grid Grid.Row="1" Height="34" Background="{StaticResource Panel}">
+                <Grid Grid.Row="1" Height="34" Background="{StaticResource Bg}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{StaticResource GuideChannelColumn}"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Button Content="Now" Margin="10,4" Padding="10,2" HorizontalAlignment="Left"
+                    <Button Content="Now" Margin="14,3" Padding="14,2" HorizontalAlignment="Left"
                             Command="{Binding GuideJumpToNowCommand}" ToolTip="Jump to the current time"/>
                     <Canvas Grid.Column="1" ClipToBounds="True" x:Name="GuideViewport">
                         <ItemsControl ItemsSource="{Binding GuideTicks}" Canvas.Left="{Binding GuideShift}"
@@ -452,9 +480,9 @@
                             </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Height="34" Width="150">
+                                    <Border Height="34" Width="150">
                                         <TextBlock Text="{Binding Label}" Foreground="{StaticResource Muted}" FontSize="12"
-                                                   Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                   FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -494,29 +522,28 @@
                                     </Grid.ColumnDefinitions>
 
                                     <!-- Channel cell: click to watch -->
-                                    <Button Padding="8,0" Margin="0,0,0,1" HorizontalContentAlignment="Left"
-                                            Background="{StaticResource Panel}" ToolTip="Watch this channel"
+                                    <Button Padding="14,0,8,0" Margin="0,2" HorizontalContentAlignment="Left"
+                                            Background="{StaticResource Bg}" ToolTip="Watch this channel"
                                             Command="{Binding DataContext.WatchChannelCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                             CommandParameter="{Binding}">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
-                                                <Border x:Name="B" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                                <Border x:Name="B" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                                        CornerRadius="0,10,10,0">
                                                     <ContentPresenter VerticalAlignment="Center"/>
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="B" Property="Background" Value="{StaticResource Hover}"/>
+                                                        <Setter TargetName="B" Property="Background" Value="{StaticResource Panel}"/>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
                                         </Button.Template>
                                         <StackPanel Orientation="Horizontal">
-                                            <Border Width="34" Height="34" CornerRadius="5" Background="{StaticResource Raised}">
-                                                <Image Source="{Binding LogoUrl, TargetNullValue={x:Null}, IsAsync=True}" Margin="3"
-                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            </Border>
+                                            <ContentPresenter Width="38" Height="38" Content="{Binding}"
+                                                              ContentTemplate="{StaticResource ChannelTile}"/>
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="10,0,0,0"
-                                                       VerticalAlignment="Center" Width="130" TextTrimming="CharacterEllipsis"/>
+                                                       VerticalAlignment="Center" Width="122" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                     </Button>
 
@@ -546,16 +573,14 @@
                                                             MouseDoubleClick="GuideBlock_DoubleClick">
                                                         <Button.Template>
                                                             <ControlTemplate TargetType="Button">
-                                                                <Border x:Name="B" Margin="0,0,1,1" Padding="10,6"
-                                                                        Background="{StaticResource Raised}">
+                                                                <Border x:Name="B" Margin="0,2,3,2" Padding="10,5" CornerRadius="8"
+                                                                        Background="{Binding Background}">
                                                                     <ContentPresenter VerticalAlignment="Center"/>
                                                                 </Border>
                                                                 <ControlTemplate.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsNow}" Value="True">
-                                                                        <Setter TargetName="B" Property="Background" Value="{StaticResource NowBlock}"/>
-                                                                    </DataTrigger>
                                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                                        <Setter TargetName="B" Property="Background" Value="{StaticResource Hover}"/>
+                                                                        <Setter TargetName="B" Property="Background" Value="White"/>
+                                                                        <Setter Property="Foreground" Value="Black"/>
                                                                     </Trigger>
                                                                 </ControlTemplate.Triggers>
                                                             </ControlTemplate>
@@ -568,7 +593,7 @@
                                                                          Visibility="{Binding IsScheduled, Converter={StaticResource BoolToVis}}"/>
                                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                             </DockPanel>
-                                                            <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Muted}"
+                                                            <TextBlock Text="{Binding TimeText}" Opacity="0.65"
                                                                        FontSize="11" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
                                                     </Button>
@@ -583,7 +608,7 @@
 
                     <!-- "Now" line across all rows -->
                     <Canvas ClipToBounds="True" IsHitTestVisible="False" Margin="{StaticResource GuideChannelMargin}">
-                        <Rectangle Width="2" Fill="{StaticResource Accent}" Opacity="0.9"
+                        <Rectangle Width="2" Fill="{StaticResource Accent}"
                                    Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Canvas}}"
                                    Canvas.Left="{Binding NowLineX, Converter={StaticResource Offset}, ConverterParameter=-1}"/>
                     </Canvas>
@@ -598,12 +623,12 @@
             <!-- ================= Recordings ================= -->
             <DockPanel x:Name="RecordingsPanel" Background="{StaticResource Bg}" TextElement.Foreground="{StaticResource Text}"
                        Visibility="{Binding IsRecordingsVisible, Converter={StaticResource BoolToVis}}">
-                <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" Padding="20,16">
+                <Border DockPanel.Dock="Top" Padding="24,20,24,10">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Open folder" VerticalAlignment="Center"
                                 Command="{Binding OpenRecordingsFolderCommand}" ToolTip="{Binding RecordingsFolder}"/>
                         <StackPanel>
-                            <TextBlock Text="Recordings" FontSize="20" FontWeight="SemiBold"/>
+                            <TextBlock Text="Recordings" FontSize="26" FontWeight="Bold"/>
                             <TextBlock Foreground="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"
                                        Text="Schedule from the TV guide, or press ● while watching. Flooded Stream must be open for scheduled recordings to run. Many providers allow only one stream at a time, so recording one channel while watching another may not work."/>
                         </StackPanel>
@@ -614,7 +639,7 @@
                            Text="No recordings yet. Open the TV guide, pick a programme and choose Record."
                            Visibility="{Binding HasItems, ElementName=RecordingList, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
 
-                <ListBox x:Name="RecordingList" ItemsSource="{Binding RecordingsView}" Margin="8,8,8,0"
+                <ListBox x:Name="RecordingList" ItemsSource="{Binding RecordingsView}" Margin="0,4,0,0"
                          Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}"
                          HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemContainerStyle>
@@ -695,7 +720,7 @@
 
                 <!-- Poster grid -->
                 <DockPanel Visibility="{Binding SelectedVod, Converter={StaticResource NullToVis}, ConverterParameter=invert}">
-                    <TextBlock DockPanel.Dock="Top" Text="{Binding LibraryTitle}" FontSize="22" FontWeight="SemiBold"
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding LibraryTitle}" FontSize="26" FontWeight="Bold"
                                Margin="28,20,28,6" TextTrimming="CharacterEllipsis"/>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding LibraryMessage}" Foreground="{StaticResource Muted}"
                                Margin="28,8" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
@@ -718,12 +743,23 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="B" Padding="8" CornerRadius="10" Background="Transparent">
+                                            <Grid x:Name="B" Margin="9,10" RenderTransformOrigin="0.5,0.4" Background="Transparent">
                                                 <ContentPresenter/>
-                                            </Border>
+                                                <Border x:Name="Ring" Width="156" Height="231" Margin="-3" CornerRadius="14"
+                                                        BorderBrush="White" BorderThickness="3" VerticalAlignment="Top"
+                                                        Visibility="Hidden" IsHitTestVisible="False"/>
+                                            </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="B" Property="Background" Value="{StaticResource Raised}"/>
+                                                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                                                    <Setter TargetName="B" Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <ScaleTransform ScaleX="1.04" ScaleY="1.04"/>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -734,18 +770,28 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:VodItem}">
                                 <StackPanel Width="150">
-                                    <Border Width="150" Height="225" CornerRadius="8" Background="{StaticResource Raised}" ClipToBounds="True">
-                                        <Grid>
+                                    <Grid Width="150" Height="225">
+                                        <Border CornerRadius="11" Background="{StaticResource Panel}">
                                             <TextBlock Text="{Binding Name}" Foreground="{StaticResource Muted}" FontSize="15"
                                                        FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
                                                        Margin="12" VerticalAlignment="Center"/>
-                                            <Image Source="{Binding PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=300}"
-                                                   Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                        </Grid>
-                                    </Border>
+                                        </Border>
+                                        <!-- An ImageBrush, unlike an Image, follows the rounded corners -->
+                                        <Border CornerRadius="11">
+                                            <Border.Background>
+                                                <ImageBrush Stretch="UniformToFill"
+                                                            ImageSource="{Binding PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=300}"/>
+                                            </Border.Background>
+                                        </Border>
+                                        <Border CornerRadius="7" Background="{StaticResource Glass}" Padding="6,2" Margin="7"
+                                                HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                Visibility="{Binding RatingText, Converter={StaticResource NullToVis}}">
+                                            <TextBlock Text="{Binding RatingText}" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
+                                        </Border>
+                                    </Grid>
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="2,8,2,0"
                                                TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,2,2,0"/>
+                                    <TextBlock Text="{Binding Year}" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,2,2,0"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -754,11 +800,31 @@
 
                 <!-- Details: movie, or series with seasons and episodes -->
                 <Grid Visibility="{Binding SelectedVod, Converter={StaticResource NullToVis}}">
-                    <Image Source="{Binding VodDetails.BackdropUrl, Converter={StaticResource ImageUrl}, ConverterParameter=1280}"
-                           Stretch="UniformToFill" VerticalAlignment="Top" Opacity="0.16" IsHitTestVisible="False"/>
+                    <!-- Backdrop, faded into black at the left and bottom -->
+                    <Grid Height="480" VerticalAlignment="Top" IsHitTestVisible="False">
+                        <Image Source="{Binding VodDetails.BackdropUrl, Converter={StaticResource ImageUrl}, ConverterParameter=1280}"
+                               Stretch="UniformToFill" VerticalAlignment="Top" Opacity="0.55"/>
+                        <Rectangle>
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#E6000000" Offset="0"/>
+                                    <GradientStop Color="#33000000" Offset="0.7"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <Rectangle>
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0.35"/>
+                                    <GradientStop Color="#FF000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="28,16,28,28">
-                            <Button HorizontalAlignment="Left" Background="Transparent" Padding="6,4"
+                            <Button HorizontalAlignment="Left" Background="{StaticResource Glass}" Padding="12,5"
                                     Command="{Binding CloseVodCommand}" ToolTip="Back (Esc)">
                                 <TextBlock>
                                     <Run Text="‹  " FontSize="16"/><Run Text="{Binding LibraryTitle, Mode=OneWay}"/>
@@ -771,21 +837,25 @@
                                     <ColumnDefinition Width="28"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="220" Height="330" CornerRadius="10" Background="{StaticResource Raised}"
-                                        ClipToBounds="True" VerticalAlignment="Top">
-                                    <Image Source="{Binding SelectedVod.PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=440}"
-                                           Stretch="UniformToFill"/>
+                                <Border Width="220" Height="330" CornerRadius="14" Background="{StaticResource Panel}"
+                                        VerticalAlignment="Top">
+                                    <Border CornerRadius="14">
+                                        <Border.Background>
+                                            <ImageBrush Stretch="UniformToFill"
+                                                        ImageSource="{Binding SelectedVod.PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=440}"/>
+                                        </Border.Background>
+                                    </Border>
                                 </Border>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="{Binding SelectedVod.Name}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding SelectedVod.Name}" FontSize="32" FontWeight="Bold" TextWrapping="Wrap"/>
                                     <TextBlock Foreground="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap">
                                         <Run Text="{Binding SelectedVod.Subtitle, Mode=OneWay}"/>
                                         <Run Text="{Binding VodDetails.Genre, Mode=OneWay, StringFormat={}   ·   {0}, TargetNullValue=''}"/>
                                         <Run Text="{Binding VodDetails.Duration, Mode=OneWay, StringFormat={}   ·   {0}, TargetNullValue=''}"/>
                                     </TextBlock>
 
-                                    <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,18,0,0"
-                                            Padding="22,9" FontSize="14" Command="{Binding PlayMovieCommand}"
+                                    <Button Style="{StaticResource WhiteButton}" HorizontalAlignment="Left" Margin="0,18,0,0"
+                                            Padding="26,10" FontSize="14" Command="{Binding PlayMovieCommand}"
                                             Visibility="{Binding SelectedIsMovie, Converter={StaticResource BoolToVis}}">
                                         <TextBlock>
                                             <Run Text="▶  "/><Run Text="{Binding PlayButtonText, Mode=OneWay}"/>
@@ -825,7 +895,7 @@
                                             <Setter Property="Template">
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="B" CornerRadius="14" Padding="14,6" Background="{StaticResource Raised}">
+                                                        <Border x:Name="B" CornerRadius="15" Padding="16,6" Background="{StaticResource Panel}">
                                                             <ContentPresenter/>
                                                         </Border>
                                                         <ControlTemplate.Triggers>
@@ -833,7 +903,8 @@
                                                                 <Setter TargetName="B" Property="Background" Value="{StaticResource Hover}"/>
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="B" Property="Background" Value="{StaticResource Accent}"/>
+                                                                <Setter TargetName="B" Property="Background" Value="White"/>
+                                                                <Setter Property="Foreground" Value="Black"/>
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -868,7 +939,7 @@
                                 <ItemsControl ItemsSource="{Binding SelectedSeason.Episodes}" Margin="0,6,0,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type core:Episode}">
-                                            <Border Background="{StaticResource Panel}" CornerRadius="8" Padding="14,10" Margin="0,0,0,8">
+                                            <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="16,12" Margin="0,0,0,8">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="72"/>
@@ -887,7 +958,7 @@
                                                                    MaxHeight="38" TextTrimming="WordEllipsis" Margin="0,3,0,0"
                                                                    Visibility="{Binding Plot, Converter={StaticResource NullToVis}}"/>
                                                     </StackPanel>
-                                                    <Button Grid.Column="2" Content="▶  Play" VerticalAlignment="Center"
+                                                    <Button Grid.Column="2" Content="▶  Play" VerticalAlignment="Center" Style="{StaticResource PrimaryButton}"
                                                             Command="{Binding DataContext.PlayEpisodeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                             CommandParameter="{Binding}"/>
                                                 </Grid>

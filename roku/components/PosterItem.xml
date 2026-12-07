@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A poster in the Movies / Series grid. -->
+<!-- A poster in the Movies / Series grid: rounded artwork with its rating in the corner, title and year under it.
+     The focused poster grows slightly inside a white ring. -->
 <component name="PosterItem" extends="Group">
     <interface>
         <field id="itemContent" type="node" onChange="onContentChange" />
@@ -7,13 +8,20 @@
         <field id="gridHasFocus" type="boolean" onChange="onFocusChange" />
     </interface>
     <children>
-        <Rectangle id="frame" translation="[-6,-6]" width="228" height="336" color="0x4C8DFFFF" opacity="0" />
-        <Rectangle width="216" height="324" color="0x222631FF" />
-        <Label id="placeholder" width="216" height="324" horizAlign="center" vertAlign="center" wrap="true"
-            font="font:SmallSystemFont" color="0x8B91A1FF" />
-        <Poster id="poster" width="216" height="324" loadDisplayMode="scaleToZoom" />
-        <Label id="title" translation="[0,334]" width="216" height="34" font="font:SmallSystemFont" color="0xE8EAF0FF" />
-        <Label id="subtitle" translation="[0,366]" width="216" height="30" font="font:SmallestSystemFont" color="0x8B91A1FF" />
+        <Group id="art" scaleRotateCenter="[108,162]">
+            <Poster id="ring" translation="[-10,-10]" width="236" height="344" uri="pkg:/images/ui/ring18.9.png" blendColor="0xFFFFFFFF" opacity="0" />
+            <Poster id="tile" width="216" height="324" uri="pkg:/images/ui/round12.9.png" blendColor="0x2C2C2EFF" />
+            <Label id="placeholder" translation="[12,0]" width="192" height="324" horizAlign="center" vertAlign="center" wrap="true"
+                font="font:SmallBoldSystemFont" color="0xFFFFFFE6" />
+            <Poster id="poster" width="216" height="324" loadDisplayMode="scaleToZoom" />
+            <!-- Rounds the artwork's corners against the black background. -->
+            <Poster width="216" height="324" uri="pkg:/images/ui/mask14.9.png" blendColor="0x000000FF" />
+            <Poster id="badge" translation="[134,10]" width="72" height="40" uri="pkg:/images/ui/capsule40.9.png" blendColor="0x000000B3" visible="false" />
+            <Label id="rating" translation="[134,10]" width="72" height="40" horizAlign="center" vertAlign="center" font="font:SmallestBoldSystemFont" color="0xFFFFFFFF" />
+        </Group>
+        <Label id="title" translation="[4,336]" width="208" height="34" font="font:SmallSystemFont" color="0xFFFFFFFF" />
+        <Label id="subtitle" translation="[4,368]" width="208" height="30" font="font:SmallestSystemFont" color="0x8E8E93FF" />
     </children>
     <script type="text/brightscript" uri="PosterItem.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Theme.brs" />
 </component>

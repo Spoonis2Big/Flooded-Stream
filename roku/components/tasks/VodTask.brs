@@ -1,4 +1,5 @@
 ' Item nodes: title, HDPosterUrl, url (movies), streamFormat, ShortDescriptionLine1 (year | rating),
+' ShortDescriptionLine2 (the rating alone, "7.5"), ReleaseDate (the year),
 ' plus itemId and kind.
 
 sub init()
@@ -75,7 +76,7 @@ function itemNodes(items as Object) as Object
     root = CreateObject("roSGNode", "ContentNode")
     for each item in items
         node = root.CreateChild("ContentNode")
-        node.SetFields({ title: item.title, HDPosterUrl: item.poster, url: item.url, streamFormat: fsStreamFormat(item.url), ShortDescriptionLine1: fsVodSubtitle(item) })
+        node.SetFields({ title: item.title, HDPosterUrl: item.poster, url: item.url, streamFormat: fsStreamFormat(item.url), ShortDescriptionLine1: fsVodSubtitle(item), ShortDescriptionLine2: fsRatingNumber(item.rating), ReleaseDate: item.year })
         node.AddFields({ itemId: item.id, kind: item.kind })
     end for
     return root

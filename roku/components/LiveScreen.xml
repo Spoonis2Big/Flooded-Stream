@@ -16,16 +16,16 @@
         <function name="categoryNamed" />
     </interface>
     <children>
-        <Rectangle translation="[60,140]" width="560" height="880" color="0x171A21FF" />
-        <LabelList id="categories" translation="[80,160]" itemSize="[520,70]" numRows="12" vertFocusAnimationStyle="floatingFocus"
-            color="0xE8EAF0FF" focusedColor="0x0F1115FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+        <Poster translation="[60,140]" width="560" height="880" uri="pkg:/images/ui/round18.9.png" blendColor="0x1C1C1EFF" />
+        <MarkupList id="categories" translation="[80,160]" itemComponentName="PillItem" itemSize="[520,70]" itemSpacing="[0,6]" numRows="11"
+            vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
 
-        <Label id="heading" translation="[670,146]" width="1170" height="44" font="font:MediumBoldSystemFont" color="0xE8EAF0FF" />
+        <Label id="heading" translation="[670,136]" width="1170" height="56" font="font:LargeBoldSystemFont" color="0x8E8E93FF" />
         <MarkupList id="channels" translation="[660,200]" itemComponentName="ChannelListItem" itemSize="[1180,104]" itemSpacing="[0,6]"
             numRows="7" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
-        <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8B91A1FF" />
+        <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8E8E93FF" />
 
-        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8B91A1FF"
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8E8E93FF"
             text="OK  watch       *  add to / remove from Favorites       Left / Right  categories or channels       Up at the top  sections" />
         <Timer id="refresh" duration="30" repeat="true" />
     </children>

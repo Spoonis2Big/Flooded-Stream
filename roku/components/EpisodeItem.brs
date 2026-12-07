@@ -7,6 +7,8 @@ sub init()
     m.duration = m.top.FindNode("duration")
     m.barBack = m.top.FindNode("barBack")
     m.barFill = m.top.FindNode("barFill")
+    m.mask = m.top.FindNode("mask")
+    m.dark = false
     m.content = invalid
 end sub
 
@@ -39,13 +41,33 @@ sub onResumeChange()
         fraction = 0.5
         if total > 0 then fraction = position / total
         if fraction > 1 then fraction = 1
-        m.barFill.width = Int(150 * fraction)
+        m.barFill.width = Int(130 * fraction)
     end if
 end sub
 
 sub onFocusChange()
-    strength = 0.35
-    if m.top.listHasFocus then strength = 1.0
-    m.highlight.opacity = m.top.focusPercent * strength
-    m.back.visible = m.top.focusPercent < 0.5
+    p = m.top.focusPercent
+    if not m.top.listHasFocus then p = 0
+    m.highlight.opacity = p
+    ' The thumbnail's corner mask matches whatever card is behind it.
+    dark = p > 0.5
+    if not m.top.listHasFocus and m.top.focusPercent > 0.5 then
+        m.back.blendColor = "0x3A3A3CFF"
+        m.mask.blendColor = "0x3A3A3CFF"
+    else
+        m.back.blendColor = "0x1C1C1EE6"
+        m.mask.blendColor = "0x1C1C1EFF"
+    end if
+    if dark then m.mask.blendColor = "0xFFFFFFFF"
+    if dark = m.dark then return
+    m.dark = dark
+    if dark then
+        m.title.color = "0x000000FF"
+        m.plot.color = "0x3A3A3CFF"
+        m.duration.color = "0x3A3A3CFF"
+    else
+        m.title.color = "0xFFFFFFFF"
+        m.plot.color = "0xEBEBF599"
+        m.duration.color = "0x8E8E93FF"
+    end if
 end sub
