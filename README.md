@@ -59,18 +59,25 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 - Settings are saved to `%AppData%\Flooded Stream\settings.dat`, encrypted with Windows DPAPI because playlist URLs often contain passwords
   (settings from an earlier version under `Faded Streamz` are copied over the first time it runs)
 
+## Look
+
+The same theme as the Android and Roku apps, adapted to a mouse and keyboard: true black with layered greys and
+one blue accent, rounded cards and capsule buttons, a white outline on hovered posters, and guide programmes
+tinted with each channel's own colour. Channels without a logo get their initials on that colour. The colours come
+from `ChannelTheme` in Core, which uses the same formula as the other apps so a channel looks alike everywhere.
+
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/FadedStreamz.Core` | Playlist and guide parsing, no UI (`M3uParser`, `XmltvParser`, `EpgIndex`, `SourceLoader`, `XtreamAccount`) |
+| `src/FadedStreamz.Core` | Playlist and guide parsing, no UI (`M3uParser`, `XmltvParser`, `EpgIndex`, `SourceLoader`, `XtreamAccount`, `ChannelTheme`) |
 | `src/FadedStreamz.App` | WPF app (`MainWindow`, `MainViewModel`, `ChannelItem`, `AppSettings`) |
 | `tests/FadedStreamz.Core.Tests` | xUnit tests for the parsers (`dotnet test`) |
 | `roku/` | Roku version (BrightScript/SceneGraph), early stage: see [roku/README.md](roku/README.md) |
 
 ## Ideas for next steps
 
-- Guide: a day picker to jump ahead, reminders, and a dark-styled scrollbar
+- Guide: a day picker to jump ahead, and reminders
 - DVR: series recording ("record every episode"), automatic reconnect if a stream drops, a disk-space check,
   and waking the PC / running in the tray for scheduled recordings
 - Catch-up / timeshift for providers that support it
