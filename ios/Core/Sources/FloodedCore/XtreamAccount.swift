@@ -1,0 +1,69 @@
+import Foundation
+
+/// An Xtream Codes login and the URLs derived from it.
+public struct XtreamAccount: Hashable, Sendable, CustomStringConvertible {
+    public var server: String
+    public var username: String
+    public var password: String
+
+    public init(server: String, username: String, password: String) {
+        self.server = server
+        self.username = username
+        self.password = password
+    }
+
+    private var base: String {
+        var s = server.trimmed
+        while s.hasSuffix("/") { s.removeLast() }
+        return s
+    }
+    private var auth: String { "username=\(Self.escape(username))&password=\(Self.escape(password))" }
+    private var pathAuth: String { "\(Self.escape(username))/\(Self.escape(password))" }
+
+    public var playlistUrl: String { "\(base)/get.php?\(auth)&type=m3u_plus&output=ts" }
+    public var guideUrl: String { "\(base)/xmltv.php?\(auth)" }
+
+    public func apiUrl(_ action: String, extra: String = "") -> String { "\(base)/player_api.php?\(auth)&action=\(action)\(extra)" }
+    public func movieUrl(_ streamId: String, ext: String?) -> String { "\(base)/movie/\(pathAuth)/\(streamId).\(ext ?? "mp4")" }
+    public func episodeUrl(_ episodeId: String, ext: String?) -> String { "\(base)/series/\(pathAuth)/\(episodeId).\(ext ?? "mp4")" }
+
+    /// Keeps the password out of logs.
+    public var description: String { "XtreamAccount(server: \(server), username: \(username))" }
+
+    private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    /// Like .NET's Uri.EscapeDataString: everything but unreserved characters is %-encoded.
+    public static func escape(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? s
+    }
+
+    /// Recognises an Xtream playlist / guide / API URL (…/get.php?username=…&password=…) so that
+    /// movies and series can be loaded from the same account.
+    public static func tryParse(_ url: String?) -> XtreamAccount? {
+        guard let text = url?.trimmed, !text.isEmpty,
+              let comps = URLComponents(string: text),
+              let scheme = comps.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = comps.percentEncodedHost, !host.isEmpty else { return nil }
+
+        let path = comps.percentEncodedPath
+        let slash = path.lastIndex(of: "/")
+        let file = (slash.map { String(path[path.index(after: $0)...]) } ?? path).lowercased()
+        guard ["get.php", "xmltv.php", "player_api.php"].contains(file) else { return nil }
+
+        var user: String?
+        var pass: String?
+        for item in comps.queryItems ?? [] {
+            switch item.name.lowercased() {
+            case "username": user = item.value
+            case "password": pass = item.value
+            default: break
+            }
+        }
+        guard let user, !user.isEmpty, let pass, !pass.isEmpty else { return nil }
+
+        var authority = host
+        if let port = comps.port { authority += ":\(port)" }
+        let dir = slash.map { String(path[..<$0]) } ?? ""
+        return XtreamAccount(server: "\(scheme)://\(authority)\(dir)", username: user, password: pass)
+    }
+}
