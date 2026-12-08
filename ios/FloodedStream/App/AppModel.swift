@@ -72,8 +72,8 @@ final class AppModel {
     /// Ticks every 30 s, so "on now" and progress bars move.
     var now = Date()
 
-    @ObservationIgnored private let http: HTTP
-    @ObservationIgnored private let loader: SourceLoader
+    private let http: HTTP
+    private let loader: SourceLoader
     @ObservationIgnored private var vodLibrary: (any VodLibrary)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var vodTasks: [VodKind: Task<Void, Never>] = [:]
@@ -122,8 +122,10 @@ final class AppModel {
                 let (live, playlistLibrary) = PlaylistLibrary.split(try await loader.loadPlaylist(s.playlistSource))
                 if let account = s.account {
                     vodLibrary = XtreamLibrary(http: http, account: account)
+                } else if !playlistLibrary.isEmpty {
+                    vodLibrary = playlistLibrary
                 } else {
-                    vodLibrary = playlistLibrary.isEmpty ? nil : playlistLibrary
+                    vodLibrary = nil
                 }
                 vodAvailable = vodLibrary != nil
                 movies = VodSection()

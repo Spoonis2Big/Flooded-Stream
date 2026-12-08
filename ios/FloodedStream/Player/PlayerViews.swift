@@ -297,12 +297,12 @@ struct VodPlayerView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                Slider(value: Binding(get: { min(shown, total) }, set: { scrub = $0 }), in: 0...total) { editing in
+                Slider(value: Binding(get: { min(shown, total) }, set: { scrub = $0 }), in: 0...total, onEditingChanged: { editing in
                     if !editing, let s = scrub {
                         controller.seek(to: s)
                         scrub = nil
                     }
-                }
+                })
                 .tint(.white)
                 .disabled(controller.duration <= 0)
                 HStack {
