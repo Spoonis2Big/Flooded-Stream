@@ -30,6 +30,16 @@
     <ApplicationIcon>Assets\FadedStreamz.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- A build for one Windows architecture (publish -r win-x64) carries only that copy of VLC, not all three. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-arm64'">
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsX64Enabled>false</VlcWindowsX64Enabled>
+  </PropertyGroup>
+
   <ItemGroup>
     <Resource Include="Assets\FadedStreamz.ico" />
     <Resource Include="Assets\Logo.png" />

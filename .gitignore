@@ -487,3 +487,4 @@ $RECYCLE.BIN/
 
 # Roku build output (npm run package)
 roku/out/
+dist/

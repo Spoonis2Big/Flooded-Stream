@@ -19,6 +19,19 @@ choose that file as the TV guide. Or do it all from the command line:
 dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u --epg samples/test-guide.xml --show-guide
 ```
 
+## Share it
+
+```powershell
+.\publish.ps1
+```
+
+This makes `dist\FloodedStream-<version>-win-x64.zip` (about 120 MB). Whoever gets it unzips it anywhere and runs
+`FloodedStream\FloodedStream.exe`. It needs 64-bit Windows 10 or 11 and nothing else: .NET and VLC are inside.
+Use `.\publish.ps1 -Arch arm64` for Windows on ARM laptops.
+
+The exe isn't code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time: click
+**More info → Run anyway**. Settings are kept per user in `%APPDATA%`, so a newer zip can simply replace the old folder.
+
 ## Features
 
 - M3U / M3U8 playlists from a URL or a local file (`tvg-id`, `tvg-logo`, `group-title`, `#EXTGRP`)
