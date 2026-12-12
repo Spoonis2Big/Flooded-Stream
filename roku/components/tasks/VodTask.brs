@@ -68,6 +68,18 @@ sub work()
             end if
             if kind <> "series" then exit for
         end for
+        ' TMDB fills in what the provider left blank, when the user has set a key. Its problems don't hide the details.
+        details = fsTmdbFill(details, invalid)
+        details.notice = ""
+        key = fsStr(m.top.settings.tmdbKey)
+        if key <> "" then
+            found = fsTmdbFind(kind, m.top.title, m.top.year, key, fsTmdbLanguage())
+            if found.ok then
+                details = fsTmdbFill(details, found.info)
+            else
+                details.notice = found.error
+            end if
+        end if
         m.top.details = details
     end if
     finish("")
@@ -91,4 +103,11 @@ function itemNodes(items as Object) as Object
         node.AddFields({ itemId: item.id, kind: item.kind, alternates: item.alternates })
     end for
     return root
+end function
+
+' The device's language for TMDB: "en_US" -> "en-US".
+function fsTmdbLanguage() as String
+    locale = CreateObject("roDeviceInfo").GetCurrentLocale()
+    if locale = "" then return "en-US"
+    return locale.Replace("_", "-")
 end function

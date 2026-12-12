@@ -40,6 +40,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _guideSource;
     [ObservableProperty] private string _xtreamServer = "";
     [ObservableProperty] private string _xtreamUsername = "";
+    [ObservableProperty] private string _tmdbKey = "";
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private ChannelItem? _selectedChannel;
     [ObservableProperty] private ChannelItem? _playingChannel;
@@ -93,6 +94,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _playlistSource = _settings.PlaylistSource;
         _guideSource = _settings.GuideSource;
         _volume = _settings.Volume;
+        _tmdbKey = _settings.TmdbKey;
         IsSetupOpen = string.IsNullOrWhiteSpace(_playlistSource);
 
         _guideTimer.Tick += (_, _) => RefreshGuide();

@@ -12,6 +12,9 @@ import app.floodedstream.core.Episode
 import app.floodedstream.core.Http
 import app.floodedstream.core.PlaylistLibrary
 import app.floodedstream.core.SourceLoader
+import app.floodedstream.core.TmdbClient
+import app.floodedstream.core.TmdbParser
+import app.floodedstream.core.findOrNull
 import app.floodedstream.core.VodCatalog
 import app.floodedstream.core.VodDetails
 import app.floodedstream.core.VodItem
@@ -23,6 +26,7 @@ import app.floodedstream.data.SourceSettings
 import app.floodedstream.data.WatchProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -82,7 +86,14 @@ data class VodSection(val loading: Boolean = false, val catalog: VodCatalog? = n
         catalog?.items.orEmpty().filter { it.added != null }.sortedByDescending { it.added }.take(limit)
 }
 
-data class DetailsState(val item: VodItem, val loading: Boolean = true, val details: VodDetails = VodDetails.None, val error: String? = null)
+data class DetailsState(
+    val item: VodItem,
+    val loading: Boolean = true,
+    val details: VodDetails = VodDetails.None,
+    val error: String? = null,
+    /** Why TMDB couldn't fill in the blanks (a rejected key, no connection), shown under the details. */
+    val notice: String? = null,
+)
 
 /** A movie or episode being played. [record] is saved as the position moves. */
 data class VodPlayback(
@@ -311,16 +322,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         _vod.update { it.copy(details = DetailsState(item, loading = library != null)) }
         detailsJob?.cancel()
         if (library == null) return
+        val tmdb = tmdbClient()
         detailsJob = viewModelScope.launch {
             try {
-                val d = library.details(item)
-                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, d)) else v }
+                var notice: String? = null
+                val lookup = async { tmdb.findOrNull(item) { notice = it } }
+                val d = TmdbParser.fill(library.details(item), lookup.await())
+                // TMDB's poster, year and rating show wherever the item does, when the provider has none.
+                val shown = item.copy(posterUrl = item.posterUrl ?: d.posterUrl, year = item.year ?: d.year, rating = item.rating ?: d.rating)
+                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(shown, false, d, notice = notice)) else v }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, error = e.message)) else v }
             }
         }
+    }
+
+    private var tmdb: TmdbClient? = null
+
+    /** A client for the key in settings, or null when there is none. Kept while the key stays the same. */
+    private fun tmdbClient(): TmdbClient? {
+        val key = settings.value?.tmdbKey?.trim().orEmpty()
+        if (key.isEmpty()) return null
+        if (tmdb?.key != key) tmdb = TmdbClient(http, key, java.util.Locale.getDefault().toLanguageTag())
+        return tmdb
     }
 
     override fun closeDetails() {

@@ -8,6 +8,9 @@
         <!-- "categories" | "items" (param: category id, or "recent") | "search" (param: query) | "details" (param: item id) -->
         <field id="mode" type="string" />
         <field id="param" type="string" />
+        <!-- Details mode: the item's title and year ("" if unknown), to look it up on TMDB. -->
+        <field id="title" type="string" />
+        <field id="year" type="string" />
 
         <!-- Out: categories or items as a ContentNode (items: see VodTask.brs), details as an assocarray (see Vod.brs). -->
         <field id="content" type="node" />
@@ -19,6 +22,7 @@
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/TitleCleaner.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Duplicates.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Tmdb.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Http.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />

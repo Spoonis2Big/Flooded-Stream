@@ -23,17 +23,19 @@ class Http(
     private val userAgent: String = "FloodedStream/1.0",
 ) {
     /** Opens a response body as a stream. The caller closes it. */
-    suspend fun open(url: String): InputStream {
-        val request = Request.Builder().url(url).header("User-Agent", userAgent).build()
-        val response = client.newCall(request).await()
+    suspend fun open(url: String, headers: Map<String, String> = emptyMap()): InputStream {
+        val builder = Request.Builder().url(url).header("User-Agent", userAgent)
+        headers.forEach { (name, value) -> builder.header(name, value) }
+        val response = client.newCall(builder.build()).await()
         if (!response.isSuccessful) {
             response.close()
-            throw IOException("HTTP ${response.code} from ${redact(url)}")
+            throw HttpStatusException(response.code, "HTTP ${response.code} from ${redact(url)}")
         }
         return response.body!!.byteStream()
     }
 
-    suspend fun getText(url: String): String = withContext(Dispatchers.IO) { open(url).use { it.readBytes().toString(Charsets.UTF_8) } }
+    suspend fun getText(url: String, headers: Map<String, String> = emptyMap()): String =
+        withContext(Dispatchers.IO) { open(url, headers).use { it.readBytes().toString(Charsets.UTF_8) } }
 
     private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
         enqueue(object : Callback {
@@ -51,3 +53,6 @@ class Http(
             .replace(Regex("""(/(?:live|movie|series)/[^/]+/)[^/]+/"""), "$1***/")
     }
 }
+
+/** A response that wasn't 2xx. */
+class HttpStatusException(val code: Int, message: String) : IOException(message)

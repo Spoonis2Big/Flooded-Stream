@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using FadedStreamz.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,6 +21,7 @@ public partial class MainViewModel
     private List<VodItem> _libraryItems = [];
     private HashSet<VodItem> _recentlyAdded = [];
     private CancellationTokenSource? _detailsCts;
+    private TmdbClient? _tmdb;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLiveSection), nameof(IsMoviesSection), nameof(IsSeriesSection), nameof(IsVodSection))]
@@ -44,7 +46,7 @@ public partial class MainViewModel
 
     [ObservableProperty] private string? _libraryMessage;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedIsMovie), nameof(SelectedIsSeries))]
+    [NotifyPropertyChangedFor(nameof(SelectedIsMovie), nameof(SelectedIsSeries), nameof(DetailsPosterUrl), nameof(DetailsSubtitle))]
     private VodItem? _selectedVod;
 
     public bool SelectedIsMovie => SelectedVod?.Kind == VodKind.Movie;
@@ -220,7 +222,9 @@ public partial class MainViewModel
         IsLoadingDetails = true;
         try
         {
+            var lookup = FindOnTmdbAsync(item, cts.Token);
             var details = _library is null ? VodDetails.None : await _library.GetDetailsAsync(item, cts.Token);
+            details = TmdbParser.Fill(details, await lookup);
             if (cts.IsCancellationRequested) return;
             VodDetails = details;
             SelectedSeason = details.Seasons?.FirstOrDefault();
@@ -238,6 +242,43 @@ public partial class MainViewModel
         {
             if (!cts.IsCancellationRequested) IsLoadingDetails = false;
         }
+    }
+
+    /// <summary>TMDB's details for an item, when the user has set a key. Failures are shown, never thrown.</summary>
+    private async Task<TmdbInfo?> FindOnTmdbAsync(VodItem item, CancellationToken ct)
+    {
+        var key = TmdbKey.Trim();
+        if (key.Length == 0) return null;
+        if (_tmdb?.Key != key) _tmdb = new TmdbClient(_http, key, CultureInfo.CurrentUICulture.Name is { Length: > 0 } lang ? lang : "en-US");
+        try
+        {
+            return await _tmdb.FindAsync(item.Kind, item.Name, item.Year, ct);
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested) Status = ex is TmdbKeyException ? ex.Message : $"Couldn't reach TMDB: {ex.Message}";
+            return null;
+        }
+    }
+
+    partial void OnTmdbKeyChanged(string value)
+    {
+        _settings.TmdbKey = value.Trim();
+        _settings.Save();
+    }
+
+    /// <summary>The poster on the details page: the provider's, or TMDB's when the provider has none.</summary>
+    public string? DetailsPosterUrl => SelectedVod?.PosterUrl ?? VodDetails?.PosterUrl;
+
+    /// <summary>Year and rating on the details page, with TMDB filling the provider's blanks.</summary>
+    public string? DetailsSubtitle => SelectedVod is null ? null
+        : (SelectedVod with { Year = SelectedVod.Year ?? VodDetails?.Year, Rating = SelectedVod.Rating ?? VodDetails?.Rating }).Subtitle;
+
+    partial void OnVodDetailsChanged(VodDetails? value)
+    {
+        OnPropertyChanged(nameof(DetailsPosterUrl));
+        OnPropertyChanged(nameof(DetailsSubtitle));
     }
 
     private void UpdatePlayButton()

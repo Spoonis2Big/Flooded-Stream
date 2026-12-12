@@ -67,7 +67,10 @@ public sealed record VodDetails(
     string? Duration = null,
     string? ReleaseDate = null,
     string? BackdropUrl = null,
-    IReadOnlyList<Season>? Seasons = null)
+    IReadOnlyList<Season>? Seasons = null,
+    string? PosterUrl = null,  // from TMDB, when the provider has none
+    double? Rating = null,     // from TMDB, when the provider has none
+    int? Year = null)          // from TMDB, when the provider has none
 {
     public static VodDetails None { get; } = new();
 }

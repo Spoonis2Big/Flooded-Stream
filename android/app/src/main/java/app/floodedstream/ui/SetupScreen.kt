@@ -55,7 +55,8 @@ fun SetupScreen(
     var password by rememberSaveable { mutableStateOf(initial.password) }
     var playlistUrl by rememberSaveable { mutableStateOf(initial.playlistUrl) }
     var guideUrl by rememberSaveable { mutableStateOf(initial.guideUrl) }
-    val result = SourceSettings(mode, server, username, password, playlistUrl, guideUrl)
+    var tmdbKey by rememberSaveable { mutableStateOf(initial.tmdbKey) }
+    val result = SourceSettings(mode, server, username, password, playlistUrl, guideUrl, tmdbKey)
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         if (showTitle) {
@@ -96,6 +97,16 @@ fun SetupScreen(
             FieldRow("XMLTV URL", guideUrl, { guideUrl = it }, if (mode == Mode.Xtream) "From the login" else "Optional", KeyboardType.Uri)
         }
         GroupFooter("Plain or .gz. Leave empty to use the provider's guide.")
+
+        GroupHeader("Movie & Series Details")
+        InsetGroup {
+            FieldRow("TMDB key", tmdbKey, { tmdbKey = it }, "Optional")
+        }
+        GroupFooter(
+            "Fills in posters, plots, cast and ratings your provider leaves out. Get a free key at themoviedb.org: " +
+                "sign up, then Settings › API. Either the API key or the read access token works. " +
+                "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+        )
 
         Spacer(Modifier.height(24.dp))
         Box(

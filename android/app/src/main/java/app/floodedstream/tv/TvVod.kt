@@ -183,6 +183,7 @@ fun TvDetails(state: DetailsState, vod: VodState, actions: VodActions) {
                             if (item.kind == VodKind.Series && seasons.isEmpty() && !state.loading) Modifier.focusRequester(play) else Modifier)
                     }
                     state.error?.let { Text("Couldn't load details: $it", style = Type.Footnote, color = Brand.Secondary, modifier = Modifier.padding(top = 10.dp)) }
+                    state.notice?.let { Text(it, style = Type.Footnote, color = Brand.Tertiary, modifier = Modifier.padding(top = 10.dp)) }
                 }
             }
             if (seasons.isNotEmpty()) {

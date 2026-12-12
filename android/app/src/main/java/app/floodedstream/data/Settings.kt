@@ -18,6 +18,8 @@ data class SourceSettings(
     val password: String = "",
     val playlistUrl: String = "",
     val guideUrl: String = "",
+    /** The user's own TMDB API key or read access token, for movie and series details. Empty: not used. */
+    val tmdbKey: String = "",
 ) {
     enum class Mode { Xtream, Playlist }
 
@@ -57,6 +59,7 @@ class SettingsStore(private val context: Context) {
         val password = stringPreferencesKey("password")
         val playlistUrl = stringPreferencesKey("playlist_url")
         val guideUrl = stringPreferencesKey("guide_url")
+        val tmdbKey = stringPreferencesKey("tmdb_key")
         val favorites = stringSetPreferencesKey("favorites")
         val lastChannel = stringPreferencesKey("last_channel")
         val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
@@ -83,6 +86,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.password] = s.password
             it[Keys.playlistUrl] = s.playlistUrl.trim()
             it[Keys.guideUrl] = s.guideUrl.trim()
+            it[Keys.tmdbKey] = s.tmdbKey.trim()
         }
     }
 
@@ -128,5 +132,6 @@ class SettingsStore(private val context: Context) {
         password = this[Keys.password].orEmpty(),
         playlistUrl = this[Keys.playlistUrl].orEmpty(),
         guideUrl = this[Keys.guideUrl].orEmpty(),
+        tmdbKey = this[Keys.tmdbKey].orEmpty(),
     )
 }

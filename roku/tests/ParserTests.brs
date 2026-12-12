@@ -27,6 +27,7 @@ sub Main()
     testFixCaps()
     testMergeChannels()
     testMergeVod()
+    testTmdb()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -410,4 +411,40 @@ sub testMergeVod()
     merged = fsMergeVodItems([dupVod("series", "10", "The Office", "2005"), dupVod("series", "11", "The Office HD", "2005")])
     check("series id", merged[0].id, "11")
     check("series other ids", merged[0].alternates.Join(","), "10")
+end sub
+
+sub testTmdb()
+    search = tmdbSample("search-movie.json")
+    check("tmdb match 1984", fsTmdbBestMatch(search, "Dune", "1984"), "841")
+    check("tmdb match 2021", fsTmdbBestMatch(search, "Dune", "2021"), "438631")
+    check("tmdb match no year", fsTmdbBestMatch(search, "Dune", ""), "438631")
+    check("tmdb wrong year", fsTmdbBestMatch(search, "Dune", "2000"), "")
+    check("tmdb part two", fsTmdbBestMatch(search, "Dune Part Two", "2024"), "693134")
+    check("tmdb nothing alike", fsTmdbBestMatch(search, "Arrival", "2016"), "")
+
+    check("tmdb query", fsTmdbQuery("EN - The Office (US) HD"), "The Office")
+    check("tmdb query year", fsTmdbQuery("Dune (1984) 4K"), "Dune")
+    check("tmdb query brackets", fsTmdbQuery("|EN| Glory [1989]"), "Glory")
+
+    info = fsTmdbDetails(tmdbSample("movie.json"), "movie")
+    check("tmdb id", info.id, "841")
+    check("tmdb plot", Left(info.plot, 18), "In the year 10,191")
+    check("tmdb genre", info.genre, "Action, Science Fiction")
+    check("tmdb cast", info.cast, "Kyle MacLachlan, Francesca Annis, Brad Dourif, Jos" + Chr(233) + " Ferrer, Linda Hunt, Freddie Jones")
+    check("tmdb director", info.director, "David Lynch")
+    check("tmdb duration", info.duration, "2h 17m")
+    check("tmdb poster", info.poster, "https://image.tmdb.org/t/p/w500/a3nDwAnKAl0jsSmsGaO.jpg")
+    check("tmdb backdrop", info.backdrop, "https://image.tmdb.org/t/p/w1280/pCHV6BntWLO2H6wQOj4LwzAWqpa.jpg")
+    check("tmdb rating", info.rating, "6.2 / 10")
+    check("tmdb year", info.year, "1984")
+
+    tv = fsTmdbDetails(tmdbSample("tv.json"), "series")
+    check("tmdb tv", tv.genre + "|" + tv.duration + "|" + tv.year + "|" + tv.cast, "Comedy|22m|2005|Steve Carell, Rainn Wilson")
+    check("tmdb tv no director, rating or backdrop", tv.director + tv.rating + tv.backdrop, "")
+
+    filled = fsTmdbFill({ plot: "The provider's plot", genre: "", cast: "", director: "", duration: "", releaseDate: "", backdrop: "", seasons: [] }, info)
+    check("tmdb provider wins", filled.plot, "The provider's plot")
+    check("tmdb fills blanks", filled.director + "|" + filled.poster, "David Lynch|" + info.poster)
+    check("tmdb read token", fsTmdbIsReadToken("eyJhbGciOiJIUzI1NiJ9." + String(60, "x")), true)
+    check("tmdb api key", fsTmdbIsReadToken("0123456789abcdef0123456789abcdef"), false)
 end sub

@@ -11,6 +11,9 @@ public sealed class AppSettings
     public string? LastChannelUrl { get; set; }
     public int Volume { get; set; } = 80;
 
+    /// <summary>The user's own TMDB API key or read access token, for movie and series details. Empty: not used.</summary>
+    public string TmdbKey { get; set; } = "";
+
     /// <summary>Where DVR recordings are saved. Empty means Videos\Flooded Stream.</summary>
     public string RecordingsFolder { get; set; } = "";
 

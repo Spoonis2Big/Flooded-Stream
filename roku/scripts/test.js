@@ -6,7 +6,7 @@ const os = require("os");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const lib = ["Util.brs", "TitleCleaner.brs", "Duplicates.brs", "M3uParser.brs", "Xtream.brs", "Epg.brs", "Vod.brs", "Theme.brs"].map((f) => path.join(root, "components", "lib", f));
+const lib = ["Util.brs", "TitleCleaner.brs", "Duplicates.brs", "Tmdb.brs", "M3uParser.brs", "Xtream.brs", "Epg.brs", "Vod.brs", "Theme.brs"].map((f) => path.join(root, "components", "lib", f));
 const brs = path.join(root, "node_modules", "@rokucommunity", "brs", "bin", "cli.js");
 
 // The title-cleaner cases shared with the Windows and Android tests, as a BrightScript function.
@@ -15,6 +15,14 @@ const cases = fs.readFileSync(path.join(root, "..", "samples", "title-cleaner-ca
     .map((l) => "[" + l.split("\t").map((f) => '"' + f.replace(/"/g, '""') + '"').join(", ") + "]");
 const casesFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fs-roku-")), "TitleCleanerCases.brs");
 fs.writeFileSync(casesFile, "function titleCleanerCases() as Object\n    return [\n        " + cases.join(",\n        ") + "\n    ]\nend function\n");
+
+// The TMDB responses in samples/tmdb, also read by the Windows and Android tests: tmdbSample("movie.json").
+const samples = fs.readdirSync(path.join(root, "..", "samples", "tmdb")).filter((f) => f.endsWith(".json"))
+    .map((f) => {
+        const json = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "..", "samples", "tmdb", f), "utf8")));
+        return `    if name = "${f}" then return ParseJson("${json.replace(/"/g, '""')}")`;
+    });
+fs.appendFileSync(casesFile, "\nfunction tmdbSample(name as String) as Dynamic\n" + samples.join("\n") + "\n    return invalid\nend function\n");
 
 const result = spawnSync(process.execPath, [brs, path.join(root, "tests", "ParserTests.brs"), ...lib, casesFile], { encoding: "utf8" });
 process.stdout.write(result.stdout || "");

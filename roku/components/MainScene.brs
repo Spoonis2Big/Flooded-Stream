@@ -150,6 +150,7 @@ sub onSetupDone()
     done = m.setup.done
     m.settings = done.settings
     fsSaveSettings(m.settings)
+    m.details.settings = m.settings ' the TMDB key is used without reloading
     if done.reload then loadSource()
 end sub
 

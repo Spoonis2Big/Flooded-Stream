@@ -29,6 +29,7 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
   is still used to match the TV guide. The rules are in `TitleCleaner` (C#, Kotlin and BrightScript), and all three
   are tested against `samples/title-cleaner-cases.tsv`; add a line there when a name comes out wrong.
 - **One entry per channel** (all three apps): a channel listed in several qualities ("ESPN FHD", "ESPN HD", "ESPN 4K") is shown once. It plays full HD first, and if that stream fails, the next version plays by itself. Movies and series listed more than once are merged the same way, and a movie listed in several categories appears in each of them.
+- **Movie and series details from TMDB** (all three apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,

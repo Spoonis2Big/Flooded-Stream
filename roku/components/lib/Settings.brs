@@ -1,7 +1,8 @@
 ' Settings and favorites, kept in the Roku registry (per-app storage that survives restarts and updates).
 ' The registry is private to the app but not encrypted: Roku has no equivalent of Windows DPAPI.
 '
-' settings: { mode: "xtream" | "m3u", server, username, password, playlistUrl, autoplay: "yes" | "no" }
+' settings: { mode: "xtream" | "m3u", server, username, password, playlistUrl, autoplay: "yes" | "no", tmdbKey }
+' tmdbKey is the user's own TMDB API key, for movie and series details ("" when not used).
 
 function fsRegistry() as Object
     ' Keeps its section name from when the app was called Faded Streamz, so saved logins and favorites stay.
@@ -21,7 +22,7 @@ sub fsRegistryWrite(key as String, value as Dynamic)
 end sub
 
 function fsNewSettings() as Object
-    return { mode: "xtream", server: "", username: "", password: "", playlistUrl: "", autoplay: "yes" }
+    return { mode: "xtream", server: "", username: "", password: "", playlistUrl: "", autoplay: "yes", tmdbKey: "" }
 end function
 
 ' The saved settings (always a complete AA; see fsSettingsReady).

@@ -67,6 +67,10 @@ data class VodDetails(
     val releaseDate: String? = null,
     val backdropUrl: String? = null,
     val seasons: List<Season> = emptyList(),
+    /** From TMDB, when the provider has none. */
+    val posterUrl: String? = null,
+    val rating: Double? = null,
+    val year: Int? = null,
 ) {
     companion object {
         val None = VodDetails()
