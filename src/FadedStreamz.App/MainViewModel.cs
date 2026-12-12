@@ -41,6 +41,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _xtreamServer = "";
     [ObservableProperty] private string _xtreamUsername = "";
     [ObservableProperty] private string _tmdbKey = "";
+    [ObservableProperty] private bool _iptvOrgLogos;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private ChannelItem? _selectedChannel;
     [ObservableProperty] private ChannelItem? _playingChannel;
@@ -95,6 +96,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _guideSource = _settings.GuideSource;
         _volume = _settings.Volume;
         _tmdbKey = _settings.TmdbKey;
+        _iptvOrgLogos = _settings.IptvOrgLogos;
         IsSetupOpen = string.IsNullOrWhiteSpace(_playlistSource);
 
         _guideTimer.Tick += (_, _) => RefreshGuide();
@@ -162,6 +164,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _settings.Save();
             IsSetupOpen = false;
             Status = $"{_channels.Count:N0} channels loaded.";
+            _ = FillDirectoryLogosAsync(_channels);
 
             if (!string.IsNullOrWhiteSpace(GuideSource))
             {

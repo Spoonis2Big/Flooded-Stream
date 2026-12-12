@@ -25,6 +25,7 @@
     <None Include="..\..\samples\title-cleaner-cases.tsv" Link="title-cleaner-cases.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\samples\tmdb\*.json" LinkBase="tmdb" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\samples\xmltv\*.xml" LinkBase="xmltv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\iptv-org\*.json" LinkBase="iptv-org" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,10 @@
+[
+{"id":"SkyAtlantic.uk","name":"Sky Atlantic","alt_names":[],"network":null,"owners":[],"country":"UK","categories":["entertainment"],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"SkyAtlantic.de","name":"Sky Atlantic","alt_names":[],"network":null,"owners":[],"country":"DE","categories":["entertainment"],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"Eurosport1.fr","name":"Eurosport 1","alt_names":[],"network":null,"owners":[],"country":"FR","categories":["sports"],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"KCAL.us","name":"KCAL-TV","alt_names":["KCAL 9"],"network":"CBS","owners":[],"country":"US","categories":["general"],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"GameShowCentral.us","name":"Game Show Central","alt_names":[],"network":null,"owners":[],"country":"US","categories":["entertainment"],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"SvgOnly.us","name":"SVG Only","alt_names":[],"network":null,"owners":[],"country":"US","categories":[],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"AdultOne.us","name":"Adult One","alt_names":[],"network":null,"owners":[],"country":"US","categories":["xxx"],"is_nsfw":true,"launched":null,"closed":null,"replaced_by":null,"website":null},
+{"id":"NoLogo.us","name":"No Logo","alt_names":[],"network":null,"owners":[],"country":"US","categories":[],"is_nsfw":false,"launched":null,"closed":null,"replaced_by":null,"website":null}
+]

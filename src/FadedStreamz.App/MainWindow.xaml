@@ -169,6 +169,18 @@
                                        Text="This product uses the TMDB API but is not endorsed or certified by TMDB."/>
                         </StackPanel>
                     </Expander>
+
+                    <Expander Header="Channel logos from iptv-org" Margin="0,8,0,0"
+                              Foreground="{StaticResource Muted}">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12">
+                                Gives channels with no logo one from the public iptv-org channel database, matched by guide id,
+                                call sign or name in the channel's own country. Downloads about 14 MB once a week.
+                            </TextBlock>
+                            <CheckBox Content="Fill missing channel logos" IsChecked="{Binding IptvOrgLogos}" Margin="0,8,0,0"
+                                      Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 

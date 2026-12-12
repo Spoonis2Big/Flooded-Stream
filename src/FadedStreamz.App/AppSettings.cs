@@ -14,6 +14,9 @@ public sealed class AppSettings
     /// <summary>The user's own TMDB API key or read access token, for movie and series details. Empty: not used.</summary>
     public string TmdbKey { get; set; } = "";
 
+    /// <summary>Fill missing channel logos from the iptv-org channel database (downloaded weekly, about 14 MB).</summary>
+    public bool IptvOrgLogos { get; set; }
+
     /// <summary>Where DVR recordings are saved. Empty means Videos\Flooded Stream.</summary>
     public string RecordingsFolder { get; set; } = "";
 

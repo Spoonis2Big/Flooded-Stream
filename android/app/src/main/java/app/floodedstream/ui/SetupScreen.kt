@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +57,8 @@ fun SetupScreen(
     var playlistUrl by rememberSaveable { mutableStateOf(initial.playlistUrl) }
     var guideUrl by rememberSaveable { mutableStateOf(initial.guideUrl) }
     var tmdbKey by rememberSaveable { mutableStateOf(initial.tmdbKey) }
-    val result = SourceSettings(mode, server, username, password, playlistUrl, guideUrl, tmdbKey)
+    var iptvOrgLogos by rememberSaveable { mutableStateOf(initial.iptvOrgLogos) }
+    val result = SourceSettings(mode, server, username, password, playlistUrl, guideUrl, tmdbKey, iptvOrgLogos)
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         if (showTitle) {
@@ -106,6 +108,18 @@ fun SetupScreen(
             "Fills in posters, plots, cast and ratings your provider leaves out. Get a free key at themoviedb.org: " +
                 "sign up, then Settings › API. Either the API key or the read access token works. " +
                 "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+        )
+
+        GroupHeader("Channel Logos")
+        InsetGroup {
+            GroupRow(onClick = { iptvOrgLogos = !iptvOrgLogos }) {
+                Text("Fill missing logos", style = Type.Body, color = Brand.Text, modifier = Modifier.weight(1f))
+                Switch(checked = iptvOrgLogos, onCheckedChange = null)
+            }
+        }
+        GroupFooter(
+            "Gives channels with no logo one from the public iptv-org channel database, matched by guide id, " +
+                "call sign or name in the channel's own country. Downloads about 14 MB once a week.",
         )
 
         Spacer(Modifier.height(24.dp))

@@ -2,6 +2,7 @@ package app.floodedstream.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -20,6 +21,8 @@ data class SourceSettings(
     val guideUrl: String = "",
     /** The user's own TMDB API key or read access token, for movie and series details. Empty: not used. */
     val tmdbKey: String = "",
+    /** Fill missing channel logos from the iptv-org channel database (downloaded weekly, about 14 MB). */
+    val iptvOrgLogos: Boolean = false,
 ) {
     enum class Mode { Xtream, Playlist }
 
@@ -60,6 +63,7 @@ class SettingsStore(private val context: Context) {
         val playlistUrl = stringPreferencesKey("playlist_url")
         val guideUrl = stringPreferencesKey("guide_url")
         val tmdbKey = stringPreferencesKey("tmdb_key")
+        val iptvOrgLogos = booleanPreferencesKey("iptv_org_logos")
         val favorites = stringSetPreferencesKey("favorites")
         val lastChannel = stringPreferencesKey("last_channel")
         val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
@@ -87,6 +91,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.playlistUrl] = s.playlistUrl.trim()
             it[Keys.guideUrl] = s.guideUrl.trim()
             it[Keys.tmdbKey] = s.tmdbKey.trim()
+            it[Keys.iptvOrgLogos] = s.iptvOrgLogos
         }
     }
 
@@ -133,5 +138,6 @@ class SettingsStore(private val context: Context) {
         playlistUrl = this[Keys.playlistUrl].orEmpty(),
         guideUrl = this[Keys.guideUrl].orEmpty(),
         tmdbKey = this[Keys.tmdbKey].orEmpty(),
+        iptvOrgLogos = this[Keys.iptvOrgLogos] ?: false,
     )
 }

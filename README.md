@@ -37,6 +37,10 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
   country from the group or name deciding between look-alikes. When two guide channels fit equally, none is used.
   Channels with no logo get the guide's. Episode details show with the programme: "New · S2 E5 · episode title ·
   category". (Roku gets its guide from the provider for each channel, so it needs no matching.)
+- **Channel logos from iptv-org** (Windows and Android, off by default; turn on in settings): channels that neither
+  the playlist nor the guide gives a logo get one from the public [iptv-org](https://github.com/iptv-org/database)
+  channel database, matched by guide id, call sign or name, and only within the channel's own country. The lists
+  (about 14 MB) are downloaded at most once a week and kept as a small cache file; adult channels are left out.
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,
   a now-line, programme details on click, double-click a current programme or click a channel name to watch.
   Scroll time with **Shift+wheel**, **←/→** or the bottom scrollbar; **Now** jumps back to the current time.

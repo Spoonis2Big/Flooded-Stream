@@ -11,8 +11,8 @@ public partial class ChannelItem(Channel channel) : ObservableObject
     public string Name => Channel.Name;
     public string StreamUrl => Channel.StreamUrl;
     public string? Group => Channel.Group;
-    /// <summary>The playlist's logo, or the TV guide's when the playlist has none.</summary>
-    public string? LogoUrl => Channel.LogoUrl ?? GuideLogoUrl;
+    /// <summary>The playlist's logo; else the TV guide's; else the iptv-org directory's, when that's turned on.</summary>
+    public string? LogoUrl => Channel.LogoUrl ?? GuideLogoUrl ?? DirectoryLogoUrl;
 
     /// <summary>Shown on a tile in the channel's own colour until (or unless) its logo loads.</summary>
     public string Initials => ChannelTheme.Initials(Name);
@@ -27,6 +27,9 @@ public partial class ChannelItem(Channel channel) : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LogoUrl))]
     private string? _guideLogoUrl;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogoUrl))]
+    private string? _directoryLogoUrl;
 
     [ObservableProperty] private string? _nowTitle;
     [ObservableProperty] private string? _nowExtra;

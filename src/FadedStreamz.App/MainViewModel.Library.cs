@@ -262,6 +262,41 @@ public partial class MainViewModel
         }
     }
 
+    private LogoDirectory? _logoDirectory;
+
+    private static readonly string LogoCacheFile = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flooded Stream", "iptv-org-logos.tsv");
+
+    partial void OnIptvOrgLogosChanged(bool value)
+    {
+        _settings.IptvOrgLogos = value;
+        _settings.Save();
+        if (value) _ = FillDirectoryLogosAsync(_channels);
+        else foreach (var c in _channels) c.DirectoryLogoUrl = null;
+    }
+
+    /// <summary>Gives channels without a logo one from the iptv-org directory, when that's turned on.</summary>
+    private async Task FillDirectoryLogosAsync(IReadOnlyList<ChannelItem> channels)
+    {
+        if (!IptvOrgLogos || channels.Count == 0) return;
+        try
+        {
+            _logoDirectory ??= await LogoDirectory.LoadAsync(_http, LogoCacheFile);
+            var directory = _logoDirectory;
+            var found = await Task.Run(() => channels
+                .Where(c => c.Channel.LogoUrl is null)
+                .Select(c => (Item: c, Url: directory.LogoFor(c.Channel)))
+                .Where(x => x.Url is not null)
+                .ToList());
+            if (!IptvOrgLogos) return; // turned off while loading
+            foreach (var (item, url) in found) item.DirectoryLogoUrl = url;
+        }
+        catch (Exception ex)
+        {
+            Status = $"Couldn't get channel logos from iptv-org: {ex.Message}";
+        }
+    }
+
     partial void OnTmdbKeyChanged(string value)
     {
         _settings.TmdbKey = value.Trim();
