@@ -19,6 +19,19 @@ choose that file as the TV guide. Or do it all from the command line:
 dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u --epg samples/test-guide.xml --show-guide
 ```
 
+## Get the .exe
+
+Every push builds Flooded Stream on GitHub (see `.github/workflows/windows-build.yml`). Open the **Actions** tab,
+pick the latest **Windows build** run and download **FloodedStream-win-x64** under *Artifacts*. Unzip it and run
+`FloodedStream.exe`; no .NET install is needed. Keep the whole folder together, because the player needs the DLLs and the
+`libvlc` folder next to the `.exe`. Pushing a tag such as `v0.1.0` also attaches the zip to a GitHub Release.
+
+To build it yourself on Windows:
+
+```powershell
+dotnet publish src/FadedStreamz.App -c Release -r win-x64 --self-contained true -o publish
+```
+
 ## Features
 
 - M3U / M3U8 playlists from a URL or a local file (`tvg-id`, `tvg-logo`, `group-title`, `#EXTGRP`)

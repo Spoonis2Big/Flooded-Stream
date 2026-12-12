@@ -1,0 +1,46 @@
+name: Windows build
+
+# Builds FloodedStream.exe on every push and pull request, and on demand from the Actions tab.
+# Download the zip from the run's "Artifacts" section.
+# Pushing a tag like v0.1.0 also attaches the zip to a GitHub Release.
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed only to create the Release on tag pushes
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Test
+        run: dotnet test tests/FadedStreamz.Core.Tests -c Release
+
+      - name: Publish (self-contained, no .NET install needed)
+        run: dotnet publish src/FadedStreamz.App -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path publish\* -DestinationPath FloodedStream-win-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloodedStream-win-x64
+          path: publish/
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FloodedStream-win-x64.zip
