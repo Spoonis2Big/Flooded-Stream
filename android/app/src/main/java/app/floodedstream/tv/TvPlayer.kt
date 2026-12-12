@@ -123,6 +123,7 @@ fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(programme?.title ?: channel.name, style = Type.Title1, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        programme?.extra?.let { Text(it, style = Type.Callout, color = Brand.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         if (programme != null) {
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {

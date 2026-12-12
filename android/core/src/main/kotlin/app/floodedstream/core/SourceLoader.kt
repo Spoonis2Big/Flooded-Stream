@@ -21,7 +21,7 @@ class SourceLoader(
     }
 
     suspend fun loadGuide(source: String, from: Instant? = null, until: Instant? = null): EpgIndex = withContext(Dispatchers.IO) {
-        open(source).use { EpgIndex(XmltvParser.parse(it, from, until)) }
+        open(source).use { EpgIndex(XmltvParser.parseGuide(it, from, until)) }
     }
 
     private suspend fun open(source: String): InputStream {

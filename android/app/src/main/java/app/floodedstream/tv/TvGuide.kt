@@ -81,7 +81,7 @@ fun TvGuide(state: LiveState, now: Instant, actions: LiveActions, focusContent: 
             val (channel, p) = focused ?: (channels.firstOrNull()?.let { it to state.epg.now(it, now) } ?: (null to null))
             Text(p?.title ?: channel?.name ?: "", style = Type.Title1, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(p?.timeRange(), channel?.name).joinToString("  ·  "),
+                listOfNotNull(p?.timeRange(), channel?.name, p?.extra).joinToString("  ·  "),
                 style = Type.Callout, color = Brand.Secondary, maxLines = 1,
             )
             p?.description?.let { Text(it, style = Type.Footnote, color = Brand.SectionGrey, maxLines = 2, overflow = TextOverflow.Ellipsis) }

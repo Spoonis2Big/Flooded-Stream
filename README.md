@@ -32,6 +32,11 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 - **Movie and series details from TMDB** (all three apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
+- **Guide matching** (Windows and Android): channels whose guide id is missing or written differently still get
+  their guide, matched by name ("Sky Atlantic HD" → `SkyAtlantic.uk`), by a US station's call sign ("(KCAL)"), with the
+  country from the group or name deciding between look-alikes. When two guide channels fit equally, none is used.
+  Channels with no logo get the guide's. Episode details show with the programme: "New · S2 E5 · episode title ·
+  category". (Roku gets its guide from the provider for each channel, so it needs no matching.)
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,
   a now-line, programme details on click, double-click a current programme or click a channel name to watch.
   Scroll time with **Shift+wheel**, **←/→** or the bottom scrollbar; **Now** jumps back to the current time.

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A small guide for the channel-matching tests (Windows and Android). Every channel airs "Show <id>" at 20:00 UTC. -->
+<tv>
+  <channel id="SkyAtlantic.uk"><display-name>Sky Atlantic</display-name></channel>
+  <channel id="ESPN.us"><display-name>ESPN</display-name><icon src="https://example.com/espn.png"/></channel>
+  <channel id="ESPN.uk"><display-name>ESPN</display-name></channel>
+  <channel id="KCAL.us"><display-name>KCAL</display-name></channel>
+  <channel id="loc.FOX (WTWC-DT2) Tallahassee, FL"><display-name>FOX (WTWC-DT2) Tallahassee, FL</display-name></channel>
+  <channel id="loc.NBC (WTWC) Tallahassee, FL"><display-name>NBC (WTWC) Tallahassee, FL</display-name></channel>
+  <channel id="recipetv-hd"><display-name>Recipe TV HD</display-name><icon src="https://example.com/recipe.png"/></channel>
+  <channel id="uk.Eurosport 1"><display-name>Eurosport 1 UK</display-name></channel>
+  <channel id="Sports1.de"><display-name>Sports</display-name></channel>
+  <channel id="Sports2.uk"><display-name>Sports</display-name></channel>
+  <channel id="NoShows.us"><display-name>No Shows</display-name></channel>
+
+  <programme channel="SkyAtlantic.uk" start="20261212200000 +0000" stop="20261212210000 +0000">
+    <title>House of the Dragon</title>
+    <sub-title>The Heirs of the Dragon</sub-title>
+    <desc>Viserys hosts a tournament.</desc>
+    <category>Drama</category>
+    <category>Fantasy</category>
+    <episode-num system="onscreen">S01E01</episode-num>
+    <episode-num system="xmltv_ns">1.4.0/1</episode-num>
+    <new />
+  </programme>
+  <programme channel="ESPN.us" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show ESPN.us</title></programme>
+  <programme channel="ESPN.uk" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show ESPN.uk</title></programme>
+  <programme channel="KCAL.us" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show KCAL.us</title></programme>
+  <programme channel="loc.FOX (WTWC-DT2) Tallahassee, FL" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show FOX</title></programme>
+  <programme channel="loc.NBC (WTWC) Tallahassee, FL" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show NBC</title></programme>
+  <programme channel="recipetv-hd" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show recipetv-hd</title><episode-num system="onscreen">Ep. 12</episode-num></programme>
+  <programme channel="uk.Eurosport 1" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show uk.Eurosport 1</title></programme>
+  <programme channel="Sports1.de" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show Sports1.de</title></programme>
+  <programme channel="Sports2.uk" start="20261212200000 +0000" stop="20261212210000 +0000"><title>Show Sports2.uk</title></programme>
+</tv>

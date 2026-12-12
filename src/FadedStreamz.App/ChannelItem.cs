@@ -11,7 +11,8 @@ public partial class ChannelItem(Channel channel) : ObservableObject
     public string Name => Channel.Name;
     public string StreamUrl => Channel.StreamUrl;
     public string? Group => Channel.Group;
-    public string? LogoUrl => Channel.LogoUrl;
+    /// <summary>The playlist's logo, or the TV guide's when the playlist has none.</summary>
+    public string? LogoUrl => Channel.LogoUrl ?? GuideLogoUrl;
 
     /// <summary>Shown on a tile in the channel's own colour until (or unless) its logo loads.</summary>
     public string Initials => ChannelTheme.Initials(Name);
@@ -23,7 +24,12 @@ public partial class ChannelItem(Channel channel) : ObservableObject
     internal (Brush Now, Brush Other) GuideBrushes => _guideBrushes ??= ThemeBrushes.Guide(Name);
 
     [ObservableProperty] private bool _isFavorite;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogoUrl))]
+    private string? _guideLogoUrl;
+
     [ObservableProperty] private string? _nowTitle;
+    [ObservableProperty] private string? _nowExtra;
     [ObservableProperty] private string? _nowTime;
     [ObservableProperty] private string? _nowDescription;
     [ObservableProperty] private string? _nextTitle;
@@ -58,7 +64,9 @@ public partial class ChannelItem(Channel channel) : ObservableObject
         var current = guide.Now(Channel, now);
         var next = guide.Next(Channel, now);
 
+        if (Channel.LogoUrl is null) GuideLogoUrl = guide.LogoFor(Channel);
         NowTitle = current?.Title;
+        NowExtra = current?.Extra;
         NowDescription = current?.Description;
         NowTime = current is null ? null : $"{current.Start.LocalDateTime:t} – {current.Stop.LocalDateTime:t}";
         NextTitle = next is null ? null : $"Next: {next.Start.LocalDateTime:t}  {next.Title}";
@@ -73,6 +81,9 @@ public sealed record GuideBlockItem(ChannelItem Channel, GuideBlock Block, bool 
     public string Title => Block.Title;
     public string TimeText => Block.TimeText;
     public string? Description => Block.Programme.Description;
+
+    /// <summary>"New · S2 E5 · The Episode Title · Drama".</summary>
+    public string? Extra => Block.Programme.Extra;
     public double Left => Block.Left;
     public double Width => Block.Width;
     public bool IsNow => Block.IsNow;

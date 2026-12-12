@@ -405,6 +405,7 @@
                                     <Run Text="{Binding PlayingChannel.NowTime, Mode=OneWay}"/>
                                     <Run Text="  "/>
                                     <Run Text="{Binding PlayingChannel.NowTitle, Mode=OneWay}"/>
+                                    <Run Text="{Binding PlayingChannel.NowExtra, Mode=OneWay, StringFormat={}  ·  {0}, TargetNullValue=''}"/>
                                 </TextBlock>
                                 <TextBlock Text="{Binding PlayingChannel.NextTitle}" Foreground="{StaticResource Muted}"
                                            FontSize="12" TextTrimming="CharacterEllipsis"/>
@@ -464,6 +465,7 @@
                                     <Run Text="{Binding SelectedBlock.Channel.Name, Mode=OneWay}"/>
                                     <Run Text=" · "/>
                                     <Run Text="{Binding SelectedBlock.TimeText, Mode=OneWay}"/>
+                                    <Run Text="{Binding SelectedBlock.Extra, Mode=OneWay, StringFormat={} · {0}, TargetNullValue=''}"/>
                                 </TextBlock>
                                 <TextBlock Text="{Binding SelectedBlock.Description}" Foreground="{StaticResource Text}"
                                            Opacity="0.85" TextWrapping="Wrap" MaxHeight="54" TextTrimming="WordEllipsis"

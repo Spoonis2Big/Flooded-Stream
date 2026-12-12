@@ -24,12 +24,32 @@ public sealed record Channel(
 }
 
 /// <summary>One programme (show) from XMLTV guide data.</summary>
+/// <param name="SubTitle">The episode's own title ("The One with the Thumb").</param>
+/// <param name="Episode">"S2 E5", or the guide's own label.</param>
+/// <param name="IsNew">A first showing (XMLTV &lt;new/&gt; or &lt;premiere&gt;).</param>
 public sealed record Programme(
     string ChannelId,
     DateTimeOffset Start,
     DateTimeOffset Stop,
     string Title,
-    string? Description = null)
+    string? Description = null,
+    string? SubTitle = null,
+    string? Category = null,
+    string? Episode = null,
+    bool IsNew = false)
 {
     public bool IsAiringAt(DateTimeOffset time) => Start <= time && time < Stop;
+
+    /// <summary>"New · S2 E5 · The One with the Thumb · Sitcom", or null when the guide has none of these.</summary>
+    public string? Extra
+    {
+        get
+        {
+            var parts = new[] { IsNew ? "New" : null, Episode, SubTitle, Category }.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
+        }
+    }
 }
+
+/// <summary>A channel as the XMLTV guide describes it: its id, the names it goes by, and its logo.</summary>
+public sealed record GuideChannel(string Id, IReadOnlyList<string> Names, string? IconUrl = null);

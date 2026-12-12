@@ -25,6 +25,8 @@ import app.floodedstream.data.SettingsStore
 import app.floodedstream.data.SourceSettings
 import app.floodedstream.data.WatchProgress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -260,7 +262,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             try {
                 val now = Instant.now()
                 val epg = loader.loadGuide(guide, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(24)))
-                _state.update { it.copy(epg = epg) }
+                // Channels the playlist gives no logo get the guide's, when the guide has one.
+                val catalog = _state.value.catalog
+                val withLogos = withContext(Dispatchers.Default) {
+                    catalog.channels.map { c -> if (c.logoUrl != null) c else epg.logoFor(c)?.let { c.copy(logoUrl = it) } ?: c }
+                }
+                _state.update {
+                    val filled = it.catalog === catalog && withLogos.indices.any { i -> withLogos[i] !== catalog.channels[i] }
+                    it.copy(epg = epg, catalog = if (filled) ChannelCatalog(withLogos) else it.catalog)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

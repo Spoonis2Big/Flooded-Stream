@@ -145,6 +145,7 @@ fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsI
                         Text(programme?.title ?: channel.name, style = Type.Title3, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (next != null) Text("Next  ${next.start.clock()}  ${next.title}", style = Type.Footnote, color = Color.White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.6f, fill = false))
                     }
+                    programme?.extra?.let { Text(it, style = Type.Footnote, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     if (programme != null) {
                         Spacer(Modifier.height(10.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {

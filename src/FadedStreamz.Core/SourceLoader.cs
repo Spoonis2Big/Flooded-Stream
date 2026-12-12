@@ -17,7 +17,7 @@ public sealed class SourceLoader(HttpClient http)
     public async Task<EpgIndex> LoadGuideAsync(string source, CancellationToken ct = default)
     {
         await using var stream = await OpenAsync(source, ct);
-        return await Task.Run(() => new EpgIndex(XmltvParser.Parse(stream)), ct);
+        return await Task.Run(() => new EpgIndex(XmltvParser.ParseGuide(stream)), ct);
     }
 
     private async Task<Stream> OpenAsync(string source, CancellationToken ct)
