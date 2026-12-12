@@ -56,6 +56,9 @@ sub onItemChange()
     m.task.kind = item.kind
     m.task.mode = "details"
     m.task.param = item.itemId
+    if item.kind = "series" and item.alternates <> invalid and item.alternates.Count() > 0 then
+        m.task.param = item.itemId + "," + item.alternates.Join(",") ' other versions to try
+    end if
     m.task.ObserveField("finished", "onDetailsLoaded")
     m.task.control = "RUN"
 
@@ -133,6 +136,7 @@ sub onActionSelected()
     item = m.top.item
     movie = CreateObject("roSGNode", "ContentNode")
     movie.SetFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
+    if item.alternates <> invalid then movie.AddFields({ alternates: item.alternates }) ' other versions, tried if this one fails
     list = CreateObject("roSGNode", "ContentNode")
     list.AppendChild(movie)
     m.top.playRequest = { list: list, index: 0, fromStart: m.actions.itemSelected = 1 }

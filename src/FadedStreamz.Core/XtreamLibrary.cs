@@ -19,9 +19,9 @@ public sealed class XtreamLibrary(HttpClient http, XtreamAccount account) : IVod
 
         return new VodCatalog(
             XtreamParser.Categories(categories.RootElement),
-            kind == VodKind.Movie
+            Duplicates.MergeVod(kind == VodKind.Movie
                 ? XtreamParser.Movies(items.RootElement, account)
-                : XtreamParser.Series(items.RootElement));
+                : XtreamParser.Series(items.RootElement)));
     }
 
     public async Task<VodDetails> GetDetailsAsync(VodItem item, CancellationToken ct = default)
@@ -32,8 +32,20 @@ public sealed class XtreamLibrary(HttpClient http, XtreamAccount account) : IVod
             return XtreamParser.MovieDetails(doc.RootElement);
         }
 
-        using var series = await GetJsonAsync(account.ApiUrl("get_series_info", $"&series_id={Uri.EscapeDataString(item.Id)}"), ct);
-        return XtreamParser.SeriesDetails(series.RootElement, account);
+        // A merged series lists its other versions' ids: use the first one that has episodes.
+        VodDetails? first = null;
+        foreach (var id in (IEnumerable<string>)[item.Id, .. item.Alternates ?? []])
+        {
+            try
+            {
+                using var series = await GetJsonAsync(account.ApiUrl("get_series_info", $"&series_id={Uri.EscapeDataString(id)}"), ct);
+                var details = XtreamParser.SeriesDetails(series.RootElement, account);
+                if (details.Seasons is { Count: > 0 }) return details;
+                first ??= details;
+            }
+            catch (Exception) when (id != item.Id && !ct.IsCancellationRequested) { } // a backup version failed: keep what we have
+        }
+        return first ?? VodDetails.None;
     }
 
     private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)

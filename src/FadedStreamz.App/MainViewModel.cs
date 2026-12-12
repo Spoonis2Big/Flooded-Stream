@@ -88,7 +88,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Player.Playing += (_, _) => ThreadPool.QueueUserWorkItem(_ => OnPlayerPlaying());
         Player.Paused += (_, _) => OnUi(() => IsPaused = true);
         Player.Playing += (_, _) => OnUi(() => IsPaused = false);
-        Player.EncounteredError += (_, _) => OnUi(() => Status = "Stream failed to play. The channel may be offline.");
+        Player.EncounteredError += (_, _) => OnUi(OnPlayerError);
 
         _playlistSource = _settings.PlaylistSource;
         _guideSource = _settings.GuideSource;
@@ -118,7 +118,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (string.IsNullOrWhiteSpace(PlaylistSource)) return;
         await LoadAsync();
-        var last = _channels.FirstOrDefault(c => c.StreamUrl == _settings.LastChannelUrl);
+        var last = _channels.FirstOrDefault(c => c.Channel.StreamUrls.Contains(_settings.LastChannelUrl));
         if (last is not null) SelectedChannel = last;
     }
 
@@ -147,7 +147,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             SetupLibrary(playlistLibrary);
 
             var favorites = _settings.Favorites.ToHashSet();
-            _channels = channels.Select(c => new ChannelItem(c) { IsFavorite = favorites.Contains(c.StreamUrl) }).ToList();
+            _channels = channels.Select(c => new ChannelItem(c) { IsFavorite = c.StreamUrls.Any(favorites.Contains) }).ToList();
 
             var view = CollectionViewSource.GetDefaultView(_channels);
             view.Filter = Filter;
@@ -356,7 +356,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (item is null) return;
         item.IsFavorite = !item.IsFavorite;
         if (item.IsFavorite) _settings.Favorites.Add(item.StreamUrl);
-        else _settings.Favorites.Remove(item.StreamUrl);
+        else _settings.Favorites.RemoveAll(item.Channel.StreamUrls.Contains); // saved under any version of the channel
         _settings.Save();
         _favoritesCategory.Count += item.IsFavorite ? 1 : -1;
         if (ActiveCategory == _favoritesCategory) ChannelsView?.Refresh();
@@ -371,15 +371,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void Play(ChannelItem item)
     {
-        if (!Uri.TryCreate(item.StreamUrl, UriKind.Absolute, out var uri))
+        BeforeMediaChange(onDemandUrl: null);
+        if (!PlayVersions(item.Channel.StreamUrls, ":network-caching=1500"))
         {
             Status = $"“{item.Name}” has an invalid stream address.";
             return;
         }
-
-        BeforeMediaChange(onDemandUrl: null);
-        using var media = new Media(_libVlc, uri, ":network-caching=1500");
-        Player.Play(media);
         PlayingChannel = item;
         Status = $"Playing {item.Name}";
         _settings.LastChannelUrl = item.StreamUrl;

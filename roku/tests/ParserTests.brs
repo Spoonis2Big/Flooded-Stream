@@ -25,6 +25,8 @@ sub Main()
     testTitleCleanerGroupsAndEpisodes()
     testTitleCleanerInPlaylists()
     testFixCaps()
+    testMergeChannels()
+    testMergeVod()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -360,4 +362,52 @@ sub testFixCaps()
     check("live groups keep countries (UK)", channels[1].group, "UK " + Chr(183) + " Sports")
     check("movie name", channels[2].name, "The November Man")
     check("movie group judged on its own", channels[2].group, "Action/Thriller")
+end sub
+
+function dupCh(name as String, url as String, group = "Sports" as String, tvgId = "" as String) as Object
+    return { name: name, url: url, group: group, logo: "", tvgId: tvgId, tvgName: "", streamId: "", rawName: "" }
+end function
+
+function dupUrls(c as Object) as String
+    urls = [c.url]
+    urls.Append(c.alternates)
+    return urls.Join(",")
+end function
+
+sub testMergeChannels()
+    merged = fsMergeChannels([dupCh("ESPN 4K", "u1"), dupCh("ESPN HD", "u2"), dupCh("Fox Sports", "u3"), dupCh("ESPN FHD", "u4", "Sports", "espn.us"), dupCh("ESPN", "u5")])
+    check("merged count", merged.Count(), 2)
+    check("merged prefers FHD", merged[0].name, "ESPN FHD")
+    check("merged versions", dupUrls(merged[0]), "u4,u2,u5,u1")
+    check("merged guide id", merged[0].tvgId, "espn.us")
+    check("unmerged has no alternates", merged[1].alternates.Count(), 0)
+
+    merged = fsMergeChannels([dupCh("Sky Atlantic SD", "sd"), dupCh("Sky Atlantic HEVC HD", "hevc"), dupCh("Sky Atlantic HD", "hd")])
+    check("hevc and sd are backups", dupUrls(merged[0]), "hd,hevc,sd")
+
+    merged = fsMergeChannels([dupCh("Channel 4", "a"), dupCh("Channel 4 +1", "b"), dupCh("ESPN", "c", "US · Sports"), dupCh("ESPN", "d", "UK · Sports"), dupCh("FOX", "e", "Sports", "kdfw"), dupCh("FOX", "f", "Sports", "kttv"), dupCh("No Event Streaming", "g"), dupCh("No Event Streaming", "h")])
+    check("different channels stay apart", merged.Count(), 8)
+
+    merged = fsMergeChannels([dupCh("Sky Atlantic HD", "a", "UK · Entertainment"), dupCh("Sky Atlantic HEVC", "b", "UK · Entertainment HEVC"), dupCh("Gold HEVC", "c", "UK · Entertainment HEVC"), dupCh("Relax", "d", "4K Relax")])
+    check("quality groups fold", merged[0].group + "|" + merged[1].group + "|" + merged[2].group, "UK · Entertainment|UK · Entertainment|4K Relax")
+    check("folded versions", dupUrls(merged[0]), "a,b")
+
+    check("key", fsDupKey("Sky Sports F1 [FHD] (H.265)"), "skysportsf1")
+    check("key keeps +1", fsDupKey("E4 +1 HD"), "e4+1")
+end sub
+
+function dupVod(kind as String, id as String, title as String, year as String, url = "" as String, poster = "" as String) as Object
+    return { kind: kind, id: id, title: title, poster: poster, categoryId: "", rating: "", year: year, added: 0, url: url }
+end function
+
+sub testMergeVod()
+    merged = fsMergeVodItems([dupVod("movie", "1", "Glory 4K", "1989", "g4k"), dupVod("movie", "2", "Glory", "1989", "g", "p"), dupVod("movie", "3", "Glory", "", "g2"), dupVod("movie", "4", "Dune", "1984", "d84"), dupVod("movie", "5", "Dune", "2021", "d21"), dupVod("movie", "6", "Dune", "", "d")])
+    check("movies merged", merged.Count(), 4)
+    check("movie title", merged[0].title, "Glory")
+    check("movie poster", merged[0].poster, "p")
+    check("movie versions", dupUrls(merged[0]), "g,g2,g4k")
+
+    merged = fsMergeVodItems([dupVod("series", "10", "The Office", "2005"), dupVod("series", "11", "The Office HD", "2005")])
+    check("series id", merged[0].id, "11")
+    check("series other ids", merged[0].alternates.Join(","), "10")
 end sub

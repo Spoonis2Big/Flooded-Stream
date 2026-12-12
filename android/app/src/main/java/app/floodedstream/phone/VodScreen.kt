@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.floodedstream.VodSection
 import app.floodedstream.VodState
+import app.floodedstream.byCategory
 import app.floodedstream.core.VodItem
 import app.floodedstream.core.VodKind
 import app.floodedstream.ui.GlassCircle
@@ -45,7 +46,7 @@ fun VodHomeScreen(kind: VodKind, vod: VodState, ctx: PhoneContext) {
     val section = vod.section(kind)
     val catalog = section.catalog
     val continueWatching = vod.continueWatching(kind)
-    val byCategory = remember(catalog) { catalog?.items.orEmpty().groupBy { it.categoryId } }
+    val byCategory = remember(catalog) { catalog?.items.orEmpty().byCategory() }
     val favorites = remember(catalog, vod.favorites) { catalog?.items.orEmpty().filter { vod.isFavorite(it) } }
 
     LazyColumn(Modifier.fillMaxSize()) {
@@ -100,7 +101,7 @@ fun VodGridScreen(route: Route.VodGrid, vod: VodState, ctx: PhoneContext) {
     var query by rememberSaveable { mutableStateOf("") }
     val all = remember(section.catalog, route) {
         val items = section.catalog?.items.orEmpty()
-        if (route.categoryId == null) section.recentlyAdded(200) else items.filter { it.categoryId == route.categoryId }
+        if (route.categoryId == null) section.recentlyAdded(200) else items.filter { it.inCategory(route.categoryId) }
     }
     val shown = if (query.isBlank()) all else all.filter { it.name.contains(query.trim(), ignoreCase = true) }
     val minCell: Dp = if (ctx.wide) 150.dp else 104.dp

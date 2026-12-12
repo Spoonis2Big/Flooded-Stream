@@ -16,8 +16,16 @@ public sealed record VodItem(
     double? Rating = null,
     int? Year = null,
     DateTimeOffset? Added = null,
-    string? StreamUrl = null) // movies only; series are played per episode
+    string? StreamUrl = null, // movies only; series are played per episode
+    IReadOnlyList<string>? Alternates = null, // other versions: stream URLs of a movie, ids of a series
+    IReadOnlyList<string>? MoreCategoryIds = null) // other categories a merged movie or series was listed in
 {
+    public bool InCategory(string categoryId) =>
+        CategoryId == categoryId || (MoreCategoryIds?.Contains(categoryId) ?? false);
+
+    /// <summary>A movie's preferred stream first, then its other versions.</summary>
+    public IReadOnlyList<string> StreamUrls => StreamUrl is null ? [] : Alternates is { Count: > 0 } a ? [StreamUrl, .. a] : [StreamUrl];
+
     public string? RatingText => Rating is > 0 ? $"★ {Rating:0.0}" : null;
     public string? Subtitle => (Year, RatingText) switch
     {
@@ -41,8 +49,10 @@ public sealed record Episode(
     string StreamUrl,
     string? Plot = null,
     string? Duration = null,
-    string? ImageUrl = null)
+    string? ImageUrl = null,
+    IReadOnlyList<string>? Alternates = null)
 {
+    public IReadOnlyList<string> StreamUrls => Alternates is { Count: > 0 } a ? [StreamUrl, .. a] : [StreamUrl];
     public string Label => $"S{Season:00}E{Number:00}";
 }
 

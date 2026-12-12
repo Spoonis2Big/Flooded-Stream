@@ -16,13 +16,13 @@ class ChannelCatalog(val channels: List<Channel>) {
 
     fun categories(favorites: Set<String>): List<ChannelCategory> = buildList {
         add(ChannelCategory(ChannelCategory.ALL, "All channels", channels.size))
-        add(ChannelCategory(ChannelCategory.FAVORITES, "Favorites", channels.count { it.streamUrl in favorites }))
+        add(ChannelCategory(ChannelCategory.FAVORITES, "Favorites", channels.count { it.isIn(favorites) }))
         byGroup.forEach { (name, list) -> add(ChannelCategory(name, name, list.size)) }
     }
 
     fun channelsIn(categoryId: String, favorites: Set<String>): List<Channel> = when (categoryId) {
         ChannelCategory.ALL -> channels
-        ChannelCategory.FAVORITES -> channels.filter { it.streamUrl in favorites }
+        ChannelCategory.FAVORITES -> channels.filter { it.isIn(favorites) }
         else -> byGroup[categoryId].orEmpty()
     }
 

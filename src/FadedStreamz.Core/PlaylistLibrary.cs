@@ -23,7 +23,7 @@ public sealed partial class PlaylistLibrary : IVodLibrary
 
     public bool IsEmpty => _movies.Count == 0 && _episodes.Count == 0;
 
-    /// <summary>Splits a playlist into live channels and on-demand entries.</summary>
+    /// <summary>Splits a playlist into live channels and on-demand entries. Live channels listed twice are merged.</summary>
     public static (List<Channel> Live, PlaylistLibrary Library) Split(IEnumerable<Channel> channels)
     {
         var live = new List<Channel>();
@@ -38,7 +38,7 @@ public sealed partial class PlaylistLibrary : IVodLibrary
                 default: live.Add(c); break;
             }
         }
-        return (live, new PlaylistLibrary(movies, episodes));
+        return (Duplicates.MergeChannels(live), new PlaylistLibrary(movies, episodes));
     }
 
     public static VodKind? Classify(string url)
@@ -68,7 +68,7 @@ public sealed partial class PlaylistLibrary : IVodLibrary
     {
         var items = _movies.Select(m => new VodItem(VodKind.Movie, m.StreamUrl, m.Name, m.LogoUrl, m.Group,
             Year: TitleCleaner.Clean(m.OriginalName).Year ?? VodText.Year(m.OriginalName), StreamUrl: m.StreamUrl)).ToList();
-        return new VodCatalog(CategoriesOf(_movies), items);
+        return new VodCatalog(CategoriesOf(_movies), Duplicates.MergeVod(items));
     }
 
     private VodCatalog SeriesCatalog()
@@ -79,8 +79,9 @@ public sealed partial class PlaylistLibrary : IVodLibrary
             {
                 var first = g.First();
                 var clean = TitleCleaner.Clean(first.OriginalName);
+                var groups = g.Select(e => e.Group).OfType<string>().Distinct().Where(x => x != first.Group).ToList();
                 return new VodItem(VodKind.Series, g.Key, ParseEpisode(clean.Title).Show, first.LogoUrl, first.Group,
-                    Year: clean.Year ?? VodText.Year(first.OriginalName));
+                    Year: clean.Year ?? VodText.Year(first.OriginalName), MoreCategoryIds: groups.Count > 0 ? groups : null);
             })
             .ToList();
         return new VodCatalog(CategoriesOf(_episodes), shows);
@@ -95,7 +96,7 @@ public sealed partial class PlaylistLibrary : IVodLibrary
                 string.IsNullOrWhiteSpace(title) ? $"Episode {number}" : title, c.StreamUrl, ImageUrl: c.LogoUrl));
         })
         .GroupBy(x => x.Key)
-        .ToDictionary(g => g.Key, g => g.Select(x => x.Episode).ToList());
+        .ToDictionary(g => g.Key, g => Duplicates.MergeEpisodes(g.Select(x => x.Episode)));
 
     private static List<VodCategory> CategoriesOf(IEnumerable<Channel> entries) =>
         entries.Select(e => e.Group).OfType<string>().Distinct().Select(g => new VodCategory(g, g)).ToList();

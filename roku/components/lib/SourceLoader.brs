@@ -1,5 +1,5 @@
 ' Loads live channels from the saved settings (Task thread only: it downloads).
-' Returns { ok, channels, error, skippedVod }.
+' Returns { ok, channels, error, skippedVod }. Channels listed twice are merged (see Duplicates.brs).
 
 function fsLoadChannels(settings as Object) as Object
     if settings.mode = "m3u" then
@@ -28,7 +28,7 @@ function fsLoadM3uLive(url as String) as Object
     end for
 
     if live.Count() = 0 then return fsLoadFailed("The playlist has no live channels.")
-    return { ok: true, channels: live, error: "", skippedVod: skipped }
+    return { ok: true, channels: fsMergeChannels(live), error: "", skippedVod: skipped }
 end function
 
 function fsLoadXtreamLive(account as Object) as Object
@@ -44,7 +44,7 @@ function fsLoadXtreamLive(account as Object) as Object
 
     channels = fsXtreamLiveChannels(streams.json, categories.json, account)
     if channels.Count() = 0 then return fsLoadFailed("The account has no live channels.")
-    return { ok: true, channels: channels, error: "", skippedVod: 0 }
+    return { ok: true, channels: fsMergeChannels(channels), error: "", skippedVod: 0 }
 end function
 
 function fsLoadFailed(message as String) as Object

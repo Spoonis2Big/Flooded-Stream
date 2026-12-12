@@ -1,5 +1,6 @@
 package app.floodedstream.core
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
@@ -19,16 +20,29 @@ class XtreamLibrary(private val http: Http, private val account: XtreamAccount) 
         val items = async { getJson(account.apiUrl(itemsAction)) }
         VodCatalog(
             XtreamParser.categories(categories.await()),
-            if (kind == VodKind.Movie) XtreamParser.movies(items.await(), account) else XtreamParser.series(items.await()),
+            Duplicates.mergeVod(if (kind == VodKind.Movie) XtreamParser.movies(items.await(), account) else XtreamParser.series(items.await())),
         )
     }
 
-    override suspend fun details(item: VodItem): VodDetails =
+    override suspend fun details(item: VodItem): VodDetails {
         if (item.kind == VodKind.Movie) {
-            XtreamParser.movieDetails(getJson(account.apiUrl("get_vod_info", "&vod_id=${XtreamAccount.escape(item.id)}")))
-        } else {
-            XtreamParser.seriesDetails(getJson(account.apiUrl("get_series_info", "&series_id=${XtreamAccount.escape(item.id)}")), account)
+            return XtreamParser.movieDetails(getJson(account.apiUrl("get_vod_info", "&vod_id=${XtreamAccount.escape(item.id)}")))
         }
+        // A merged series lists its other versions' ids: use the first one that has episodes.
+        var first: VodDetails? = null
+        for (id in listOf(item.id) + item.alternates) {
+            val details = try {
+                XtreamParser.seriesDetails(getJson(account.apiUrl("get_series_info", "&series_id=${XtreamAccount.escape(id)}")), account)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == item.id) throw e else continue // a backup version failed: keep what we have
+            }
+            if (details.seasons.isNotEmpty()) return details
+            if (first == null) first = details
+        }
+        return first ?: VodDetails.None
+    }
 
     private suspend fun getJson(url: String): JsonElement = XtreamParser.parse(http.getText(url))
 }

@@ -18,7 +18,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
                 c.streamUrl, p.season, number,
                 title.ifBlank { "Episode $number" }, c.streamUrl, imageUrl = c.logoUrl,
             )
-        }.groupBy({ it.first }, { it.second })
+        }.groupBy({ it.first }, { it.second }).mapValues { Duplicates.mergeEpisodes(it.value) }
     }
 
     override suspend fun load(kind: VodKind): VodCatalog =
@@ -34,10 +34,12 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
 
     private fun movieCatalog() = VodCatalog(
         categoriesOf(movies),
-        movies.map {
-            val year = TitleCleaner.clean(it.originalName).year ?: VodText.year(it.originalName)
-            VodItem(VodKind.Movie, it.streamUrl, it.name, it.logoUrl, it.group, year = year, streamUrl = it.streamUrl)
-        },
+        Duplicates.mergeVod(
+            movies.map {
+                val year = TitleCleaner.clean(it.originalName).year ?: VodText.year(it.originalName)
+                VodItem(VodKind.Movie, it.streamUrl, it.name, it.logoUrl, it.group, year = year, streamUrl = it.streamUrl)
+            },
+        ),
     )
 
     private fun seriesCatalog() = VodCatalog(
@@ -48,6 +50,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
             VodItem(
                 VodKind.Series, key, parseEpisode(clean.title).show, first.logoUrl, first.group,
                 year = clean.year ?: VodText.year(first.originalName),
+                moreCategoryIds = group.mapNotNull { it.group }.distinct().filter { it != first.group },
             )
         },
     )
@@ -58,7 +61,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
         private val episodePattern =
             Regex("""^(.+?)[\s._\-:]*S(\d{1,2})[\s._\-]*E(\d{1,3})\b[\s._\-:]*(.*)$""", RegexOption.IGNORE_CASE) // show, season, episode, title
 
-        /** Splits a playlist into live channels and on-demand entries. */
+        /** Splits a playlist into live channels and on-demand entries. Live channels listed twice are merged. */
         fun split(channels: List<Channel>): Pair<List<Channel>, PlaylistLibrary> {
             val live = ArrayList<Channel>()
             val movies = ArrayList<Channel>()
@@ -68,7 +71,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
                 VodKind.Series -> episodes += c
                 null -> live += c
             }
-            return live to PlaylistLibrary(movies, episodes)
+            return Duplicates.mergeChannels(live) to PlaylistLibrary(movies, episodes)
         }
 
         fun classify(url: String): VodKind? {

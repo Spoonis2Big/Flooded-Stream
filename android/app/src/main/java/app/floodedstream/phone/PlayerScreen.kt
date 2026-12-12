@@ -68,7 +68,7 @@ import java.time.Instant
 fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsInitiallyVisible: Boolean = true) {
     val playing = state.playing ?: return
     val channel = playing.channel
-    val player = rememberLivePlayer(channel.streamUrl)
+    val player = rememberLivePlayer(channel.streamUrls)
     var controls by remember { mutableStateOf(controlsInitiallyVisible) }
     var interactions by remember { mutableIntStateOf(0) }
     val activity = LocalActivity.current
@@ -113,7 +113,7 @@ fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsI
         AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
             val programme = state.epg.now(channel, now)
             val next = state.epg.next(channel, now)
-            val favorite = channel.streamUrl in state.favorites
+            val favorite = channel.isIn(state.favorites)
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xB3000000), 0.3f to Color.Transparent, 0.6f to Color.Transparent, 1f to Color(0xD9000000))))
                 Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {

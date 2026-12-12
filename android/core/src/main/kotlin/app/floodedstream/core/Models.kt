@@ -14,8 +14,16 @@ data class Channel(
     val tvgId: String? = null,
     val tvgName: String? = null,
     val rawName: String? = null,
+    /** Other versions of the same channel (another quality, a backup feed), tried in order when [streamUrl] fails. */
+    val alternates: List<String> = emptyList(),
 ) {
     val originalName: String get() = rawName ?: name
+
+    /** The preferred stream first, then the other versions. */
+    val streamUrls: List<String> get() = if (alternates.isEmpty()) listOf(streamUrl) else listOf(streamUrl) + alternates
+
+    /** Favorites are saved under a stream URL: any version of the channel counts. */
+    fun isIn(favorites: Set<String>): Boolean = streamUrl in favorites || alternates.any { it in favorites }
 
     /** Key used to match this channel against XMLTV guide data. */
     val epgKey: String get() = tvgId?.takeIf { it.isNotBlank() } ?: tvgName ?: originalName

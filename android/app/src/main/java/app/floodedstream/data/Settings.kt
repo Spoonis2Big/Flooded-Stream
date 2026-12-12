@@ -86,11 +86,14 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    /** Favorites are keyed by stream URL, like the other apps. */
-    suspend fun toggleFavorite(streamUrl: String) {
+    /**
+     * Favorites are keyed by stream URL, like the other apps. [streamUrls] are every version of the channel, the
+     * preferred one first: a favorite saved under any of them is removed; otherwise the first is added.
+     */
+    suspend fun toggleFavorite(streamUrls: List<String>) {
         context.dataStore.edit {
             val current = it[Keys.favorites].orEmpty()
-            it[Keys.favorites] = if (streamUrl in current) current - streamUrl else current + streamUrl
+            it[Keys.favorites] = if (streamUrls.any { u -> u in current }) current - streamUrls.toSet() else current + streamUrls.first()
         }
     }
 

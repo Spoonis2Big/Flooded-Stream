@@ -164,7 +164,8 @@ public partial class MainViewModel
         if (_recentlyAdded.Count > 0)
             VodCategories.Add(new CategoryItem(CategoryKind.Favorites, "Recently added", "✦") { Count = _recentlyAdded.Count });
 
-        var counts = _libraryItems.Where(i => i.CategoryId is not null).GroupBy(i => i.CategoryId!).ToDictionary(g => g.Key, g => g.Count());
+        var counts = _libraryItems.SelectMany(i => (IEnumerable<string?>)[i.CategoryId, .. i.MoreCategoryIds ?? []]).OfType<string>()
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
         foreach (var c in catalog.Categories)
             if (counts.TryGetValue(c.Id, out var n))
                 VodCategories.Add(new CategoryItem(CategoryKind.Group, c.Name, Initial(c.Name), c.Id) { Count = n });
@@ -186,7 +187,7 @@ public partial class MainViewModel
         {
             null or CategoryKind.All => true,
             CategoryKind.Favorites => _recentlyAdded.Contains(item), // "Recently added"
-            _ => item.CategoryId == ActiveVodCategory.Group,
+            _ => ActiveVodCategory.Group is { } id && item.InCategory(id),
         };
         return inCategory && (string.IsNullOrWhiteSpace(SearchText)
                               || item.Name.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase));
@@ -252,7 +253,7 @@ public partial class MainViewModel
     [RelayCommand]
     private void PlayMovie()
     {
-        if (SelectedVod is { StreamUrl: { } url } movie) PlayOnDemand(url, movie.Name);
+        if (SelectedVod is { StreamUrl: not null } movie) PlayOnDemand(movie.StreamUrls, movie.Name);
     }
 
     [RelayCommand]
@@ -260,6 +261,6 @@ public partial class MainViewModel
     {
         if (episode is null) return;
         var show = SelectedVod?.Name;
-        PlayOnDemand(episode.StreamUrl, show is null ? episode.Title : $"{show} · {episode.Label} {episode.Title}");
+        PlayOnDemand(episode.StreamUrls, show is null ? episode.Title : $"{show} · {episode.Label} {episode.Title}");
     }
 }

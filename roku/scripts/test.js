@@ -6,7 +6,7 @@ const os = require("os");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const lib = ["Util.brs", "TitleCleaner.brs", "M3uParser.brs", "Xtream.brs", "Epg.brs", "Vod.brs", "Theme.brs"].map((f) => path.join(root, "components", "lib", f));
+const lib = ["Util.brs", "TitleCleaner.brs", "Duplicates.brs", "M3uParser.brs", "Xtream.brs", "Epg.brs", "Vod.brs", "Theme.brs"].map((f) => path.join(root, "components", "lib", f));
 const brs = path.join(root, "node_modules", "@rokucommunity", "brs", "bin", "cli.js");
 
 // The title-cleaner cases shared with the Windows and Android tests, as a BrightScript function.

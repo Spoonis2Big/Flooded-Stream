@@ -19,7 +19,16 @@ data class VodItem(
     val added: Instant? = null,
     /** Movies only; series are played per episode. */
     val streamUrl: String? = null,
+    /** Other versions: stream URLs of a movie, ids of a series. */
+    val alternates: List<String> = emptyList(),
+    /** Other categories a merged movie or series was listed in. */
+    val moreCategoryIds: List<String> = emptyList(),
 ) {
+    fun inCategory(id: String): Boolean = categoryId == id || id in moreCategoryIds
+
+    /** A movie's preferred stream first, then its other versions. */
+    val streamUrls: List<String> get() = streamUrl?.let { listOf(it) + alternates }.orEmpty()
+
     val ratingText: String? get() = rating?.takeIf { it > 0 }?.let { "★ " + String.format(Locale.ROOT, "%.1f", it) }
     val subtitle: String?
         get() = listOfNotNull(year?.toString(), ratingText).takeIf { it.isNotEmpty() }?.joinToString("  ·  ")
@@ -40,7 +49,9 @@ data class Episode(
     val plot: String? = null,
     val duration: String? = null,
     val imageUrl: String? = null,
+    val alternates: List<String> = emptyList(),
 ) {
+    val streamUrls: List<String> get() = listOf(streamUrl) + alternates
     val label: String get() = String.format(Locale.ROOT, "S%02dE%02d", season, number)
 }
 

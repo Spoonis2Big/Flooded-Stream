@@ -28,6 +28,7 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
   has several countries. The quality stays in the name so HD and 4K copies can be told apart; the provider's name
   is still used to match the TV guide. The rules are in `TitleCleaner` (C#, Kotlin and BrightScript), and all three
   are tested against `samples/title-cleaner-cases.tsv`; add a line there when a name comes out wrong.
+- **One entry per channel** (all three apps): a channel listed in several qualities ("ESPN FHD", "ESPN HD", "ESPN 4K") is shown once. It plays full HD first, and if that stream fails, the next version plays by itself. Movies and series listed more than once are merged the same way, and a movie listed in several categories appears in each of them.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,

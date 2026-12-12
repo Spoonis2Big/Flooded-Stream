@@ -61,12 +61,14 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
 }
 
 /**
- * Media3 / ExoPlayer for [url]: HLS (.m3u8) and the continuous MPEG-TS streams Xtream panels send by default.
- * Reconnects up to 3 times when a live stream drops. In previews and screenshot tests no player is created.
+ * Media3 / ExoPlayer for [urls]: HLS (.m3u8) and the continuous MPEG-TS streams Xtream panels send by default.
+ * [urls] are versions of the same channel, movie or episode, the preferred one first: when one fails before it
+ * ever plays, the next is tried. A stream that drops after playing is reconnected up to 3 times.
+ * In previews and screenshot tests no player is created.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberLivePlayer(url: String, startMs: Long = 0): LivePlayerState {
+fun rememberLivePlayer(urls: List<String>, startMs: Long = 0): LivePlayerState {
     if (LocalInspectionMode.current) return remember { LivePlayerState(null).apply { isBuffering = false } }
 
     val context = LocalContext.current
@@ -83,19 +85,30 @@ fun rememberLivePlayer(url: String, startMs: Long = 0): LivePlayerState {
         LivePlayerState(player)
     }
     val player = state.player!!
+    var version by remember(urls) { mutableIntStateOf(0) }
+    val url = urls.getOrElse(version) { urls.firstOrNull().orEmpty() }
     var errorCount by remember { mutableIntStateOf(0) }
-    var retries by remember(url) { mutableIntStateOf(0) }
+    // Read by the player listener, so reset by hand below rather than re-created per stream.
+    var retries by remember { mutableIntStateOf(0) }
+    var played by remember { mutableStateOf(false) }
 
-    DisposableEffect(player) {
+    DisposableEffect(player, urls) {
         val listener = object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
+                if (!played && version < urls.lastIndex) {
+                    version++ // this version never played: try the next one
+                    return
+                }
                 errorCount++
                 if (retries >= 3) state.failure = e.errorCodeName
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 state.isBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) state.failure = null
+                if (playbackState == Player.STATE_READY) {
+                    state.failure = null
+                    played = true
+                }
                 state.ended = playbackState == Player.STATE_ENDED
             }
 
@@ -104,13 +117,13 @@ fun rememberLivePlayer(url: String, startMs: Long = 0): LivePlayerState {
             }
         }
         player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.release()
-        }
+        onDispose { player.removeListener(listener) }
     }
+    DisposableEffect(player) { onDispose { player.release() } }
 
     LaunchedEffect(url) {
+        retries = 0
+        played = false
         state.failure = null
         state.ended = false
         player.setMediaItem(MediaItem.fromUri(url), startMs)
