@@ -20,7 +20,7 @@ object TitleCleaner {
         "AR", "ARA", "ARAB", "EN", "ENG", "FR", "FRA", "DE", "GER", "ES", "ESP", "SP", "IT", "ITA", "PT", "POR", "BR",
         "BRA", "NL", "NED", "BE", "CH", "AT", "PL", "POL", "RO", "HU", "CZ", "SK", "GR", "TR", "TUR", "RU", "RUS",
         "UA", "SE", "SW", "SWE", "NO", "NOR", "DK", "DEN", "FI", "FIN", "IL", "IR", "IQ", "SA", "AE", "UAE", "EG",
-        "MA", "DZ", "TN", "LB", "SY", "JO", "KW", "QA", "NG", "ZA", "KE", "GH", "MX", "MEX", "LAT", "LATAM", "LATINO",
+        "MA", "DZ", "TN", "LB", "SY", "JO", "KW", "QA", "NG", "ZA", "KE", "GH", "MX", "MEX", "LAT", "LATAM", "LATINO", "NA",
         "CO", "CL", "PE", "VE", "AL", "ALB", "BG", "HR", "RS", "SRB", "BA", "MK", "SI", "EX-YU", "EXYU", "YU", "PH",
         "ID", "MY", "TH", "VN", "CN", "JP", "KR", "KOR", "HK", "TW", "CARIB", "AFR", "ASIA", "EU", "INT", "KU", "KUR",
         "PER", "SO", "SOM", "ET", "SN", "CM", "CI",
@@ -30,7 +30,7 @@ object TitleCleaner {
     private val noise = setOf(
         "VIP", "PREMIUM", "BACKUP", "ALT", "MULTI", "MULTISUB", "MULTI-SUB", "SUB", "SUBS", "DUB", "DUBBED", "NEW",
         "RAW", "VOD", "LIVE", "HEVC", "H265", "H.265", "H264", "H.264", "X265", "X264", "HDR", "HDR10", "HQ", "LQ",
-        "50FPS", "60FPS", "FPS", "NF", "AMZ", "DSNP", "ATVP", "HMAX", // the last ones: streaming-service labels
+        "50FPS", "60FPS", "FPS", "EXCLUSIVE", "NF", "AMZ", "DSNP", "ATVP", "HMAX", // the last ones: streaming-service labels
     )
 
     /** Quality tags, upper-cased, and the label shown for each. */
@@ -44,22 +44,40 @@ object TitleCleaner {
 
     private val qualityRank = listOf("SD", "HD", "FHD", "4K", "8K")
 
-    /** Words of 4+ capitals that stay in capitals when a SHOUTING group name is tidied. */
-    private val keepUpper = setOf(
-        "ESPN", "CNBC", "MSNBC", "HGTV", "NBCSN", "BEIN", "DAZN", "UEFA", "FIFA", "NCAA", "NASCAR", "WNBA", "CBBC",
-        "TVNZ", "AFCON", "CONCACAF", "LALIGA", "MOTOGP",
+    /** Capitalised words that stay in capitals when a SHOUTING name is tidied ("CBS 9 LOS ANGELES" → "CBS 9 Los Angeles"). */
+    private val acronyms = setOf(
+        "FHD", "UHD", "HDR", "HEVC", "PPV", "VIP", "ABC", "CBS", "NBC", "PBS", "FOX", "CNN", "BBC", "BBCI", "ITV", "STV",
+        "RTE", "HBO", "AMC", "TNT", "TBS", "TLC", "MTV", "BET", "CMT", "GSN", "QVC", "HSN", "TCM", "IFC", "FXX", "USA",
+        "NFL", "NBA", "MLB", "NHL", "MLS", "NCAA", "NCAAF", "NCAAB", "UFC", "WWE", "AEW", "PGA", "ATP", "WTA", "ESPN",
+        "ESPNU", "CNBC", "MSNBC", "HGTV", "DIY", "EPIX", "DAZN", "UEFA", "FIFA", "EFL", "EPL", "SPL", "GAA", "IMDB",
+        "MXGP", "ALLBLK", "TVNZ", "SBS", "CBC", "CTV", "TSN", "RDS", "NHK", "CCTV", "RAI", "ZDF", "ARD", "ORF", "TVP",
+        "TVE", "RTL", "SVT", "NRK", "TRT", "MBC", "OSN", "TMZ", "AXS", "OWN", "NASA", "NASCAR", "WNBA", "CBBC", "AFC",
+        "NFC", "SEC", "ACC", "XFL", "UFL", "PFL", "AFCON", "CONCACAF",
     )
+
+    /** Two-letter words that are not acronyms ("NO EVENT" → "No Event"); other short words stay as they are. */
+    private val shortWords = setOf("NO", "OF", "ON", "TO", "AT", "GO", "UP", "BY", "AN", "AS", "SO", "DO", "WE", "BE", "FI")
+
+    /** Brands written their own way. */
+    private val spellings = mapOf("VS" to "vs", "BEIN" to "beIN", "MOTOGP" to "MotoGP", "LALIGA" to "LaLiga")
+
+    private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     private val bracketRegex = Regex("""[\[({]\s*([^\[\](){}]{1,20}?)\s*[\])}]""")
     private val wrappedPrefixRegex = Regex("""^\s*[|\[({]\s*([^|\[\](){}]{1,12}?)\s*[|\])}]\s*""")
-    private val codePrefixRegex = Regex("""^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s*[:|]\s*""")
-    private val dashPrefixRegex = Regex("""^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s+-\s+""")
+    private val codePrefixRegex = Regex("""^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z0-9+]{2,6})?)\s*([:|])\s*""")
+    private val dashPrefixRegex = Regex("""^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)(\s+-\s*|\s*-\s+)""")
+    private val eventPrefixRegex = Regex("""^\s*([A-Z]{2,3})\s*\(([^()]{1,20})\)\s*\|?\s*""")
+    private val eventDateRegex = Regex("""\(\s*(19|20)\d\d-(\d\d)-(\d\d)[ T](\d\d?):(\d\d)(:\d\d)?\s*\)""")
+    private val yearAndNotesRegex = Regex("""^(.*?\S)\s*[(\[]((19|20)\d\d)(\s*[-–]\s*((19|20)\d\d)?)?\s*[)\]](.*)$""")
+    private val countryBracketRegex = Regex("""[(\[]\s*([A-Z]{2,3})\s*[)\]]""")
+    private val episodeTailRegex = Regex("""\bS\d{1,2}\s*E\d{1,3}\b.*$""", RegexOption.IGNORE_CASE)
+    private val wordRegex = Regex("""[A-Za-z0-9]+""")
     private val lastWordRegex = Regex("""[\s|\-:]+([A-Za-z0-9.+]+)\s*$""")
     private val yearRegex = Regex("""^(19|20)\d\d$""")
     private val emptyBracketsRegex = Regex("""[\[({]\s*[\])}]""")
     private val repeatedBarsRegex = Regex("""(\s*\|\s*){2,}""")
     private val spacesRegex = Regex("""\s+""")
-    private val capitalsRegex = Regex("""[A-Z]+""")
     private val trimChars = " |-:_,/".toCharArray()
 
     fun clean(raw: String?): CleanName {
@@ -70,7 +88,26 @@ object TitleCleaner {
         var year: Int? = null
         var country: String? = null
 
-        var s = decorations(original)
+        var s = decorations(original.replace('`', '\''))
+
+        // Event times: "(2026-12-12 10:50:00)" → "· Dec 12 10:50".
+        s = eventDateRegex.replace(s) { m ->
+            val g = m.groupValues
+            " · ${months[g[2].toInt() - 1]} ${g[3].toInt()} ${g[4].padStart(2, '0')}:${g[5]}"
+        }
+
+        // A year in brackets ends the title: what follows is the provider's notes ("(FRENCH ENG-SUB)", "VAN DAMME"),
+        // except an episode number, a country in brackets ("Shameless (US)") and a quality.
+        yearAndNotesRegex.find(s)?.let { notes ->
+            year = notes.groupValues[2].toInt()
+            val rest = notes.groupValues[7]
+            val episode = episodeTailRegex.find(rest)
+            val before = if (episode != null) rest.substring(0, episode.range.first) else rest
+            var kept = notes.groupValues[1]
+            for (c in countryBracketRegex.findAll(before)) if (c.groupValues[1] in codes) kept += " (${c.groupValues[1]})"
+            for (w in wordRegex.findAll(before)) qualities[w.value.uppercase()]?.let { quality = best(quality, it) }
+            s = if (episode != null) "$kept ${episode.value}" else kept
+        }
 
         // Bracketed years, quality and provider tags, anywhere.
         s = bracketRegex.replace(s) { m ->
@@ -87,13 +124,19 @@ object TitleCleaner {
             }
         }
 
-        // Prefixes, possibly several: "|EN| VIP | The Matrix".
+        // Prefixes, possibly several: "|EN| VIP | The Matrix", "PRIME| ", "US (Peacock 077) | ".
         for (i in 0 until 4) {
             var m = wrappedPrefixRegex.find(s)
-            var tag = m?.let { prefixTag(it.groupValues[1].trim(), wrapped = true) }
+            var tag = m?.let { prefixTag(it.groupValues[1].trim(), label = true) }
             if (m == null || tag == null) {
-                m = codePrefixRegex.find(s) ?: dashPrefixRegex.find(s)
-                tag = m?.let { prefixTag(it.groupValues[1], wrapped = false) }
+                m = eventPrefixRegex.find(s)?.takeIf { it.groupValues[1] in codes }
+                tag = m?.let { 'C' to it.groupValues[1] }
+            }
+            if (m == null || tag == null) {
+                m = codePrefixRegex.find(s)
+                val label = m != null && m.groupValues[3] == "|" // "PRIME| ": before a bar, any short tag is a label
+                if (m == null) m = dashPrefixRegex.find(s)
+                tag = m?.let { prefixTag(it.groupValues[1], label) }
             }
             if (m == null || tag == null) break
             when (tag.first) {
@@ -101,6 +144,11 @@ object TitleCleaner {
                 'Q' -> quality = best(quality, tag.second)
             }
             s = s.substring(m.range.last + 1)
+        }
+
+        // Parts between bars that are only tags: "… | 8K EXCLUSIVE | …" (marketing, so not taken as the quality).
+        if ('|' in s) {
+            s = s.split('|').map { it.trim() }.filter { it.isEmpty() || tagListQuality(it) == null }.joinToString(" | ")
         }
 
         // Quality words at the end: "ESPN FHD", "Movie 1080p".
@@ -128,7 +176,7 @@ object TitleCleaner {
         val cleaned = groups.filterNotNull().distinct().associateWith { clean(it) }
         val several = cleaned.values.mapNotNull { it.country }.distinct().size > 1
         return cleaned.mapValues { (_, c) ->
-            val name = untangle(c.display)
+            val name = fixCaps(c.display)
             if (several && c.country != null) "${c.country} · $name" else name
         }
     }
@@ -141,13 +189,37 @@ object TitleCleaner {
         return parsed.title.ifEmpty { "Episode $number" }
     }
 
-    /** "SPORTS" → "Sports", "NFL GAME PASS" → "NFL Game Pass". Only for names with no small letters. */
-    private fun untangle(s: String): String {
-        if (s.any { it.code > 127 || it.isLowerCase() } || s.none { it.isUpperCase() }) return s
-        return capitalsRegex.replace(s) { m ->
-            val w = m.value
-            if (w.length < 4 || w in keepUpper) w else w[0] + w.substring(1).lowercase()
+    /**
+     * Tidies a SHOUTING name: "CBS 9 LOS ANGELES CA (KCAL)" → "CBS 9 Los Angeles CA (KCAL)", "UK| SPORTS" → "Sports".
+     * Acronyms in [acronyms], other two-letter words and anything in brackets stay in capitals.
+     * Names with any small letter, or any letter beyond ASCII, are left as they are.
+     */
+    fun fixCaps(s: String): String {
+        if (s.any { it.code > 127 || it in 'a'..'z' } || s.none { it in 'A'..'Z' }) return s
+        val sb = StringBuilder(s.length)
+        var depth = 0
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c !in 'A'..'Z') {
+                if (c == '(') depth++ else if (c == ')' && depth > 0) depth--
+                sb.append(c)
+                i++
+                continue
+            }
+            val start = i
+            while (i < s.length && s[i] in 'A'..'Z') i++
+            val word = s.substring(start, i)
+            val spelled = spellings[word]
+            when {
+                depth > 0 -> sb.append(word)
+                start > 0 && s[start - 1] == '\'' -> sb.append(word.lowercase()) // DON'T → Don't
+                spelled != null -> sb.append(spelled)
+                word.length <= 2 && word !in shortWords || word in acronyms -> sb.append(word)
+                else -> sb.append(word[0]).append(word.substring(1).lowercase())
+            }
         }
+        return sb.toString()
     }
 
     /** "[4K]", "(VIP)", "[HEVC 4K]": when every word is a tag, the best quality among them ("" if none). Else null. */
@@ -162,17 +234,20 @@ object TitleCleaner {
         return found.orEmpty()
     }
 
-    /** What a prefix tag is: ('C', code), ('Q', quality) or ('N', noise); null if it isn't a tag. */
-    private fun prefixTag(tag: String, wrapped: Boolean): Pair<Char, String>? {
+    /**
+     * What a prefix tag is: ('C', code), ('Q', quality) or ('N', noise or label); null if it isn't a tag. Where [label]
+     * (between bars, or before one), any short capitalised word is a provider's label ("|NF|", "PRIME|").
+     */
+    private fun prefixTag(tag: String, label: Boolean): Pair<Char, String>? {
         if (tag in codes) return 'C' to tag
         qualities[tag.uppercase()]?.let { return 'Q' to it }
         if (tag in noise) return 'N' to tag
-        // Between bars any short capitalised tag is a provider's label: "|NF|", "[ARABIC]".
+        if (!label || tag.length > 8) return null
         // (Letters are judged as on Roku: a-z, A-Z, or anything beyond ASCII.)
-        if (wrapped && tag.length <= 6 && tag.any { it.code > 127 || it in 'A'..'Z' || it in 'a'..'z' } && tag.none { it in 'a'..'z' }) {
-            return 'N' to tag
-        }
-        return null
+        if (tag.none { it.code > 127 || it in 'A'..'Z' || it in 'a'..'z' } || tag.any { it in 'a'..'z' }) return null
+        val dash = tag.indexOf('-') // "UK-NOWTV": a country, then the provider's label
+        if (dash > 0 && tag.substring(0, dash) in codes) return 'C' to tag.substring(0, dash)
+        return 'N' to tag
     }
 
     private fun best(a: String?, b: String): String =

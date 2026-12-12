@@ -15,8 +15,43 @@ function fsCleanName(raw as Dynamic) as Object
     tc = fsTitleCleaner()
     if not tc.mightNeedCleaning.IsMatch(original) then return result ' most names: skip the work (Roku is slow)
 
-    s = original
+    s = original.Replace("`", "'")
     if tc.nonAscii.IsMatch(s) then s = fsTcDecorations(s, tc)
+
+    ' Event times: "(2026-12-12 10:50:00)" -> "· Dec 12 10:50".
+    for i = 1 to 3
+        found = tc.eventDate.Match(s)
+        if found.Count() = 0 then exit for
+        hour = found[4]
+        if Len(hour) = 1 then hour = "0" + hour
+        at = Instr(1, s, found[0])
+        s = Left(s, at - 1) + " " + Chr(183) + " " + tc.months[found[2].ToInt() - 1] + " " + found[3].ToInt().ToStr() + " " + hour + ":" + found[5] + Mid(s, at + Len(found[0]))
+    end for
+
+    ' A year in brackets ends the title: what follows is the provider's notes ("(FRENCH ENG-SUB)", "VAN DAMME"),
+    ' except an episode number, a country in brackets ("Shameless (US)") and a quality.
+    found = tc.yearAndNotes.Match(s)
+    if found.Count() > 0 then
+        result.year = found[2]
+        rest = found[7]
+        before = rest
+        tail = tc.episodeTail.Match(rest)
+        if tail.Count() > 0 then before = Left(rest, Instr(1, rest, tail[0]) - 1)
+        kept = found[1]
+        scan = before
+        while true
+            c = tc.countryBracket.Match(scan)
+            if c.Count() = 0 then exit while
+            if tc.codes.DoesExist(c[1]) then kept = kept + " (" + c[1] + ")"
+            scan = Mid(scan, Instr(1, scan, c[0]) + Len(c[0]))
+        end while
+        for each w in tc.nonWord.ReplaceAll(before, " ").Split(" ")
+            q = tc.qualities[UCase(w)]
+            if w <> "" and q <> invalid then result.quality = fsTcBest(result.quality, q, tc)
+        end for
+        s = kept
+        if tail.Count() > 0 then s = kept + " " + tail[0]
+    end if
 
     ' Bracketed years, quality and provider tags, anywhere.
     out = ""
@@ -44,21 +79,36 @@ function fsCleanName(raw as Dynamic) as Object
     end while
     s = out + rest
 
-    ' Prefixes, possibly several: "|EN| VIP | The Matrix".
+    ' Prefixes, possibly several: "|EN| VIP | The Matrix", "PRIME| ", "US (Peacock 077) | ".
     for i = 1 to 4
         tag = invalid
         found = tc.wrappedPrefix.Match(s)
         if found.Count() > 0 then tag = fsTcPrefixTag(found[1].Trim(), true, tc)
         if tag = invalid then
+            found = tc.eventPrefix.Match(s)
+            if found.Count() > 0 and tc.codes.DoesExist(found[1]) then tag = { kind: "C", value: found[1] }
+        end if
+        if tag = invalid then
             found = tc.codePrefix.Match(s)
+            label = found.Count() > 0 and found[3] = "|" ' "PRIME| ": before a bar, any short tag is a label
             if found.Count() = 0 then found = tc.dashPrefix.Match(s)
-            if found.Count() > 0 then tag = fsTcPrefixTag(found[1], false, tc)
+            if found.Count() > 0 then tag = fsTcPrefixTag(found[1], label, tc)
         end if
         if tag = invalid then exit for
         if tag.kind = "C" and result.country = "" then result.country = tag.value
         if tag.kind = "Q" then result.quality = fsTcBest(result.quality, tag.value, tc)
         s = Mid(s, Len(found[0]) + 1)
     end for
+
+    ' Parts between bars that are only tags: "... | 8K EXCLUSIVE | ..." (marketing, so not taken as the quality).
+    if Instr(1, s, "|") > 0 then
+        parts = []
+        for each part in s.Split("|")
+            part = part.Trim()
+            if part = "" or fsTcTagListQuality(part, tc) = invalid then parts.Push(part)
+        end for
+        s = parts.Join(" | ")
+    end if
 
     ' Quality words at the end: "ESPN FHD", "Movie 1080p".
     for i = 1 to 3
@@ -107,7 +157,7 @@ function fsCleanGroups(groups as Object) as Object
     result.SetModeCaseSensitive()
     for each g in cleaned
         c = cleaned[g]
-        name = fsTcUntangle(c.display, tc)
+        name = fsFixCaps(c.display)
         if several and c.country <> "" then name = c.country + " " + Chr(183) + " " + name
         result[g] = name
     end for
@@ -141,23 +191,36 @@ function fsTitleCleaner() as Object
         superscripts[Chr(codes[i])] = codes[i + 1]
     end for
 
+    ' Brands written their own way.
+    spellings = { VS: "vs", BEIN: "beIN", MOTOGP: "MotoGP", LALIGA: "LaLiga" }
+
     ' codes: country, language and region codes providers put in front of names ("US:", "|FR|", "[AR]").
     ' noise: provider tags that say nothing about the content. Only removed in brackets or as a prefix, in capitals.
-    ' keepUpper: words of 4+ capitals that stay in capitals when a SHOUTING group name is tidied.
+    ' acronyms: capitalised words that stay in capitals when a SHOUTING name is tidied ("CBS 9 LOS ANGELES" -> "CBS 9 Los Angeles").
+    ' shortWords: two-letter words that are not acronyms ("NO EVENT" -> "No Event"); other short words stay as they are.
     ' mightNeedCleaning: anything any step could change (brackets, bars, colons, " - ", symbols, doubled or edge
     ' separators, a quality word at the end). Names without any of these come out as they went in.
     data = {
-        codes: fsTcSet("US USA UK GB CA CAN AU AUS NZ IE IN IND PK BD LK NP AF AR ARA ARAB EN ENG FR FRA DE GER ES ESP SP IT ITA PT POR BR BRA NL NED BE CH AT PL POL RO HU CZ SK GR TR TUR RU RUS UA SE SW SWE NO NOR DK DEN FI FIN IL IR IQ SA AE UAE EG MA DZ TN LB SY JO KW QA NG ZA KE GH MX MEX LAT LATAM LATINO CO CL PE VE AL ALB BG HR RS SRB BA MK SI EX-YU EXYU YU PH ID MY TH VN CN JP KR KOR HK TW CARIB AFR ASIA EU INT KU KUR PER SO SOM ET SN CM CI"),
-        noise: fsTcSet("VIP PREMIUM BACKUP ALT MULTI MULTISUB MULTI-SUB SUB SUBS DUB DUBBED NEW RAW VOD LIVE HEVC H265 H.265 H264 H.264 X265 X264 HDR HDR10 HQ LQ 50FPS 60FPS FPS NF AMZ DSNP ATVP HMAX"),
-        keepUpper: fsTcSet("ESPN CNBC MSNBC HGTV NBCSN BEIN DAZN UEFA FIFA NCAA NASCAR WNBA CBBC TVNZ AFCON CONCACAF LALIGA MOTOGP"),
+        codes: fsTcSet("US USA UK GB CA CAN AU AUS NZ IE IN IND PK BD LK NP AF AR ARA ARAB EN ENG FR FRA DE GER ES ESP SP IT ITA PT POR BR BRA NL NED BE CH AT PL POL RO HU CZ SK GR TR TUR RU RUS UA SE SW SWE NO NOR DK DEN FI FIN IL IR IQ SA AE UAE EG MA DZ TN LB SY JO KW QA NG ZA KE GH MX MEX LAT LATAM LATINO NA CO CL PE VE AL ALB BG HR RS SRB BA MK SI EX-YU EXYU YU PH ID MY TH VN CN JP KR KOR HK TW CARIB AFR ASIA EU INT KU KUR PER SO SOM ET SN CM CI"),
+        noise: fsTcSet("VIP PREMIUM BACKUP ALT MULTI MULTISUB MULTI-SUB SUB SUBS DUB DUBBED NEW RAW VOD LIVE HEVC H265 H.265 H264 H.264 X265 X264 HDR HDR10 HQ LQ 50FPS 60FPS FPS EXCLUSIVE NF AMZ DSNP ATVP HMAX"),
+        acronyms: fsTcSet("FHD UHD HDR HEVC PPV VIP ABC CBS NBC PBS FOX CNN BBC BBCI ITV STV RTE HBO AMC TNT TBS TLC MTV BET CMT GSN QVC HSN TCM IFC FXX USA NFL NBA MLB NHL MLS NCAA NCAAF NCAAB UFC WWE AEW PGA ATP WTA ESPN ESPNU CNBC MSNBC HGTV DIY EPIX DAZN UEFA FIFA EFL EPL SPL GAA IMDB MXGP ALLBLK TVNZ SBS CBC CTV TSN RDS NHK CCTV RAI ZDF ARD ORF TVP TVE RTL SVT NRK TRT MBC OSN TMZ AXS OWN NASA NASCAR WNBA CBBC AFC NFC SEC ACC XFL UFL PFL AFCON CONCACAF"),
+        shortWords: fsTcSet("NO OF ON TO AT GO UP BY AN AS SO DO WE BE FI"),
+        spellings: spellings,
+        months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
         qualities: qualities,
         rank: ["SD", "HD", "FHD", "4K", "8K"],
         superscripts: superscripts,
         bars: Chr(&h2502) + Chr(&h2503) + Chr(&h2551) + Chr(&hA6) + Chr(&h2022) + Chr(&hB7) + Chr(&h25CF),
         bracket: CreateObject("roRegex", "[\[\(\{]\s*([^\[\]\(\)\{\}]{1,20}?)\s*[\]\)\}]", ""),
         wrappedPrefix: CreateObject("roRegex", "^\s*[\|\[\(\{]\s*([^\|\[\]\(\)\{\}]{1,12}?)\s*[\|\]\)\}]\s*", ""),
-        codePrefix: CreateObject("roRegex", "^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s*[:\|]\s*", ""),
-        dashPrefix: CreateObject("roRegex", "^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s+-\s+", ""),
+        codePrefix: CreateObject("roRegex", "^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z0-9+]{2,6})?)\s*([:\|])\s*", ""),
+        dashPrefix: CreateObject("roRegex", "^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)(\s+-\s*|\s*-\s+)", ""),
+        eventPrefix: CreateObject("roRegex", "^\s*([A-Z]{2,3})\s*\(([^()]{1,20})\)\s*\|?\s*", ""),
+        eventDate: CreateObject("roRegex", "\(\s*(19|20)\d\d-(\d\d)-(\d\d)[ T](\d\d?):(\d\d)(:\d\d)?\s*\)", ""),
+        yearAndNotes: CreateObject("roRegex", "^(.*?\S)\s*[\(\[]((19|20)\d\d)(\s*(?:-|" + Chr(&h2013) + ")\s*((19|20)\d\d)?)?\s*[\)\]](.*)$", ""),
+        countryBracket: CreateObject("roRegex", "[\(\[]\s*([A-Z]{2,3})\s*[\)\]]", ""),
+        episodeTail: CreateObject("roRegex", "\bS\d{1,2}\s*E\d{1,3}\b.*$", "i"),
+        nonWord: CreateObject("roRegex", "[^A-Za-z0-9]+", ""),
         lastWord: CreateObject("roRegex", "[\s\|\-:]+([A-Za-z0-9.+]+)\s*$", ""),
         year: CreateObject("roRegex", "^(19|20)\d\d$", ""),
         emptyBrackets: CreateObject("roRegex", "[\[\(\{]\s*[\]\)\}]", ""),
@@ -165,7 +228,7 @@ function fsTitleCleaner() as Object
         spaces: CreateObject("roRegex", "\s+", ""),
         nonAscii: CreateObject("roRegex", "[^\x00-\x7F]", ""),
         episode: CreateObject("roRegex", "^(.+?)[\s._\-:]*S(\d{1,2})[\s._\-]*E(\d{1,3})\b[\s._\-:]*(.*)$", "i"),
-        mightNeedCleaning: CreateObject("roRegex", "[\[\(\{\|:]|\s-\s|[^\x00-\x7F]|\s\s|^[\s\-_,/]|[\s\-_,/]$|[\s\-](8K|4320P|4K|UHD|2160P|FHD|1080P|1080I|HD|720P|SD|480P|576P)\s*$", "i")
+        mightNeedCleaning: CreateObject("roRegex", "[\[\(\{\|:`]|\s-|-\s|[^\x00-\x7F]|\s\s|^[\s\-_,/]|[\s\-_,/]$|[\s\-](8K|4320P|4K|UHD|2160P|FHD|1080P|1080I|HD|720P|SD|480P|576P)\s*$", "i")
     }
     m.fsTitleCleanerData = data
     return data
@@ -201,23 +264,25 @@ function fsTcTagListQuality(tag as String, tc as Object) as Dynamic
     return found
 end function
 
-' What a prefix tag is: { kind: "C" (country), "Q" (quality) or "N" (noise), value }, or invalid if it isn't a tag.
-function fsTcPrefixTag(tag as String, wrapped as Boolean, tc as Object) as Dynamic
+' What a prefix tag is: { kind: "C" (country), "Q" (quality) or "N" (noise or label), value }, or invalid if it
+' isn't a tag. Where label (between bars, or before one), any short capitalised word is a provider's label
+' ("|NF|", "PRIME|").
+function fsTcPrefixTag(tag as String, label as Boolean, tc as Object) as Dynamic
     if tc.codes.DoesExist(tag) then return { kind: "C", value: tag }
     q = tc.qualities[UCase(tag)]
     if q <> invalid then return { kind: "Q", value: q }
     if tc.noise.DoesExist(tag) then return { kind: "N", value: tag }
-    ' Between bars any short capitalised tag is a provider's label: "|NF|", "[ARABIC]".
-    if wrapped and Len(tag) <= 6 then
-        hasLetter = false
-        for i = 1 to Len(tag)
-            a = Asc(Mid(tag, i, 1))
-            if a >= 97 and a <= 122 then return invalid
-            if a > 127 or (a >= 65 and a <= 90) then hasLetter = true
-        end for
-        if hasLetter then return { kind: "N", value: tag }
-    end if
-    return invalid
+    if not label or Len(tag) > 8 then return invalid
+    hasLetter = false
+    for i = 1 to Len(tag)
+        a = Asc(Mid(tag, i, 1))
+        if a >= 97 and a <= 122 then return invalid
+        if a > 127 or (a >= 65 and a <= 90) then hasLetter = true
+    end for
+    if not hasLetter then return invalid
+    dash = Instr(1, tag, "-") ' "UK-NOWTV": a country, then the provider's label
+    if dash > 1 and tc.codes.DoesExist(Left(tag, dash - 1)) then return { kind: "C", value: Left(tag, dash - 1) }
+    return { kind: "N", value: tag }
 end function
 
 function fsTcBest(a as String, b as String, tc as Object) as String
@@ -247,8 +312,11 @@ function fsTcTrim(s as String) as String
     return Mid(s, first, last - first + 1)
 end function
 
-' "SPORTS" -> "Sports", "NFL GAME PASS" -> "NFL Game Pass". Only for plain-ASCII names with no small letters.
-function fsTcUntangle(s as String, tc as Object) as String
+' Tidies a SHOUTING name: "CBS 9 LOS ANGELES CA (KCAL)" -> "CBS 9 Los Angeles CA (KCAL)", "UK| SPORTS" -> "Sports".
+' Acronyms, other two-letter words and anything in brackets stay in capitals. Names with any small letter, or any
+' letter beyond ASCII, are left as they are.
+function fsFixCaps(s as String) as String
+    tc = fsTitleCleaner()
     hasUpper = false
     for i = 1 to Len(s)
         a = Asc(Mid(s, i, 1))
@@ -259,16 +327,37 @@ function fsTcUntangle(s as String, tc as Object) as String
 
     out = ""
     word = ""
+    depth = 0
+    previous = ""
     for i = 1 to Len(s) + 1
         c = Mid(s, i, 1)
         a = 0
         if c <> "" then a = Asc(c)
         if a >= 65 and a <= 90 then
+            if word = "" and i > 1 then previous = Mid(s, i - 1, 1)
+            if word = "" and i = 1 then previous = ""
             word = word + c
         else
-            if Len(word) >= 4 and not tc.keepUpper.DoesExist(word) then word = Left(word, 1) + LCase(Mid(word, 2))
-            out = out + word + c
-            word = ""
+            if word <> "" then
+                if depth > 0 then
+                    out = out + word
+                else if previous = "'" then
+                    out = out + LCase(word) ' DON'T -> Don't
+                else if tc.spellings.DoesExist(word) then
+                    out = out + tc.spellings[word]
+                else if (Len(word) <= 2 and not tc.shortWords.DoesExist(word)) or tc.acronyms.DoesExist(word) then
+                    out = out + word
+                else
+                    out = out + Left(word, 1) + LCase(Mid(word, 2))
+                end if
+                word = ""
+            end if
+            if c = "(" then
+                depth = depth + 1
+            else if c = ")" and depth > 0 then
+                depth = depth - 1
+            end if
+            out = out + c
         end if
     end for
     return out

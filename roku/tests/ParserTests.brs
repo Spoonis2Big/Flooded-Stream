@@ -24,6 +24,7 @@ sub Main()
     testTitleCleanerCases()
     testTitleCleanerGroupsAndEpisodes()
     testTitleCleanerInPlaylists()
+    testFixCaps()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -340,4 +341,23 @@ sub testTitleCleanerInPlaylists()
     check("xtream live name", live[0].name, "Big News FHD")
     check("xtream live raw name", live[0].rawName, "EN: Big News FHD")
     check("xtream categories keep countries", live[0].group, "EN " + Chr(183) + " Action")
+end sub
+
+sub testFixCaps()
+    cases = [["CBS 9 LOS ANGELES CA (KCAL)", "CBS 9 Los Angeles CA (KCAL)"], ["LIVE EVENT 20 - NO EVENT", "Live Event 20 - No Event"], ["KF SOPOTI VS. KS BURRELI", "KF Sopoti vs. KS Burreli"], ["BEIN SPORT 8 4K", "beIN Sport 8 4K"], ["NETFLIX SCI-FI", "Netflix Sci-Fi"], ["DON'T STOP", "Don't Stop"], ["ABC30 FRESNO", "ABC30 Fresno"], ["HBO Max", "HBO Max"], [Chr(&h627) + Chr(&h644), Chr(&h627) + Chr(&h644)]]
+    for each c in cases
+        check("fix caps [" + c[0] + "]", fsFixCaps(c[0]), c[1])
+    end for
+
+    q = Chr(34)
+    text = "#EXTM3U" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "US| SPORTS" + q + ",US| NBC SPORTS CHICAGO" + Chr(10) + "http://h/u/p/1" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "UK| SPORTS" + q + ",UK| SKY SPORTS F1 FHD" + Chr(10) + "http://h/u/p/2" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|EN| ACTION/THRILLER" + q + ",EN - The November Man (2014)" + Chr(10) + "http://h/movie/u/p/3.mkv" + Chr(10)
+    channels = fsParseM3u(text)
+    check("live caps fixed", channels[0].name, "NBC Sports Chicago")
+    check("live groups keep countries", channels[0].group, "US " + Chr(183) + " Sports")
+    check("live groups keep countries (UK)", channels[1].group, "UK " + Chr(183) + " Sports")
+    check("movie name", channels[2].name, "The November Man")
+    check("movie group judged on its own", channels[2].group, "Action/Thriller")
 end sub

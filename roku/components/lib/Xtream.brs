@@ -142,7 +142,7 @@ function fsXtreamLiveChannels(streams as Dynamic, categoriesJson as Dynamic, acc
             id = fsFirst(s, ["stream_id"])
             if id <> "" then
                 rawName = fsFirst(s, ["name"])
-                name = fsCleanName(rawName).display
+                name = fsFixCaps(fsCleanName(rawName).display)
                 if name = "" then name = "Untitled"
                 if rawName = name then rawName = ""
                 categoryId = fsFirst(s, ["category_id"])

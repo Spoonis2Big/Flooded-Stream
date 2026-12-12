@@ -29,12 +29,20 @@ object M3uParser {
         return tidy(channels)
     }
 
-    /** Clean channel and group names (see [TitleCleaner]); the original name is kept for guide matching. */
+    /**
+     * Clean channel and group names (see [TitleCleaner]); the original name is kept for guide matching.
+     * Live TV, movies and series are tidied separately, so that "|EN|" movie groups lose their prefix even when
+     * live TV mixes US and UK groups. Live channel names in capitals are tidied too ("FOX NEWS" → "FOX News").
+     */
     fun tidy(channels: List<Channel>): List<Channel> {
-        val groups = TitleCleaner.cleanGroups(channels.map { it.group })
+        val groups = channels.groupBy { PlaylistLibrary.classify(it.streamUrl) }
+            .mapValues { (_, list) -> TitleCleaner.cleanGroups(list.map { it.group }) }
         return channels.map { c ->
-            val name = TitleCleaner.clean(c.name).display.ifEmpty { c.name }
-            c.copy(name = name, rawName = if (name == c.name) null else c.name, group = c.group?.let { groups[it] })
+            val kind = PlaylistLibrary.classify(c.streamUrl)
+            var name = TitleCleaner.clean(c.name).display
+            if (kind == null) name = TitleCleaner.fixCaps(name)
+            if (name.isEmpty()) name = c.name
+            c.copy(name = name, rawName = if (name == c.name) null else c.name, group = c.group?.let { groups.getValue(kind)[it] })
         }
     }
 

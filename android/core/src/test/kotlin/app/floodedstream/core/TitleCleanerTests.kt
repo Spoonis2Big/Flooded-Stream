@@ -50,6 +50,40 @@ class TitleCleanerTests {
     }
 
     @Test
+    fun `fixes shouting`() {
+        val cases = mapOf(
+            "CBS 9 LOS ANGELES CA (KCAL)" to "CBS 9 Los Angeles CA (KCAL)",
+            "LIVE EVENT 20 - NO EVENT" to "Live Event 20 - No Event",
+            "KF SOPOTI VS. KS BURRELI" to "KF Sopoti vs. KS Burreli",
+            "BEIN SPORT 8 4K" to "beIN Sport 8 4K",
+            "NETFLIX SCI-FI" to "Netflix Sci-Fi",
+            "DON'T STOP" to "Don't Stop",
+            "ABC30 FRESNO" to "ABC30 Fresno",
+            "HBO Max" to "HBO Max",
+            "القناة" to "القناة",
+        )
+        for ((name, expected) in cases) assertEquals(expected, TitleCleaner.fixCaps(name), name)
+    }
+
+    @Test
+    fun `live tv movies and series groups are tidied separately`() {
+        val channels = M3uParser.parse(
+            """
+            #EXTM3U
+            #EXTINF:-1 group-title="US| SPORTS",US| NBC SPORTS CHICAGO
+            http://h/u/p/1
+            #EXTINF:-1 group-title="UK| SPORTS",UK| SKY SPORTS F1 FHD
+            http://h/u/p/2
+            #EXTINF:-1 group-title="|EN| ACTION/THRILLER",EN - The November Man (2014)
+            http://h/movie/u/p/3.mkv
+            """.trimIndent(),
+        )
+        assertEquals("NBC Sports Chicago" to "US · Sports", channels[0].name to channels[0].group)
+        assertEquals("Sky Sports F1 FHD" to "UK · Sports", channels[1].name to channels[1].group)
+        assertEquals("The November Man" to "Action/Thriller", channels[2].name to channels[2].group)
+    }
+
+    @Test
     fun `episode titles lose the show name`() {
         assertEquals("Pilot", TitleCleaner.episodeTitle("Great Show - S01E02 - Pilot", 2))
         assertEquals("Episode 3", TitleCleaner.episodeTitle("EN - Great Show S01E03", 3))

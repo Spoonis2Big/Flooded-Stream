@@ -26,7 +26,7 @@ public static partial class TitleCleaner
         "AR", "ARA", "ARAB", "EN", "ENG", "FR", "FRA", "DE", "GER", "ES", "ESP", "SP", "IT", "ITA", "PT", "POR", "BR",
         "BRA", "NL", "NED", "BE", "CH", "AT", "PL", "POL", "RO", "HU", "CZ", "SK", "GR", "TR", "TUR", "RU", "RUS",
         "UA", "SE", "SW", "SWE", "NO", "NOR", "DK", "DEN", "FI", "FIN", "IL", "IR", "IQ", "SA", "AE", "UAE", "EG",
-        "MA", "DZ", "TN", "LB", "SY", "JO", "KW", "QA", "NG", "ZA", "KE", "GH", "MX", "MEX", "LAT", "LATAM", "LATINO",
+        "MA", "DZ", "TN", "LB", "SY", "JO", "KW", "QA", "NG", "ZA", "KE", "GH", "MX", "MEX", "LAT", "LATAM", "LATINO", "NA",
         "CO", "CL", "PE", "VE", "AL", "ALB", "BG", "HR", "RS", "SRB", "BA", "MK", "SI", "EX-YU", "EXYU", "YU", "PH",
         "ID", "MY", "TH", "VN", "CN", "JP", "KR", "KOR", "HK", "TW", "CARIB", "AFR", "ASIA", "EU", "INT", "KU", "KUR",
         "PER", "SO", "SOM", "ET", "SN", "CM", "CI",
@@ -37,7 +37,7 @@ public static partial class TitleCleaner
     {
         "VIP", "PREMIUM", "BACKUP", "ALT", "MULTI", "MULTISUB", "MULTI-SUB", "SUB", "SUBS", "DUB", "DUBBED", "NEW",
         "RAW", "VOD", "LIVE", "HEVC", "H265", "H.265", "H264", "H.264", "X265", "X264", "HDR", "HDR10", "HQ", "LQ",
-        "50FPS", "60FPS", "FPS", "NF", "AMZ", "DSNP", "ATVP", "HMAX", // the last ones: streaming-service labels
+        "50FPS", "60FPS", "FPS", "EXCLUSIVE", "NF", "AMZ", "DSNP", "ATVP", "HMAX", // the last ones: streaming-service labels
     };
 
     /// <summary>Quality tags, upper-cased, and the label shown for each. HEVC and frame rates are in <see cref="Noise"/>.</summary>
@@ -52,12 +52,31 @@ public static partial class TitleCleaner
 
     private static readonly string[] QualityRank = ["SD", "HD", "FHD", "4K", "8K"];
 
-    /// <summary>Words of 4+ capitals that stay in capitals when a SHOUTING group name is tidied.</summary>
-    private static readonly HashSet<string> KeepUpper = new(StringComparer.Ordinal)
+    /// <summary>Capitalised words that stay in capitals when a SHOUTING name is tidied ("CBS 9 LOS ANGELES" → "CBS 9 Los Angeles").</summary>
+    private static readonly HashSet<string> Acronyms = new(StringComparer.Ordinal)
     {
-        "ESPN", "CNBC", "MSNBC", "HGTV", "NBCSN", "BEIN", "DAZN", "UEFA", "FIFA", "NCAA", "NASCAR", "WNBA", "CBBC",
-        "TVNZ", "AFCON", "CONCACAF", "LALIGA", "MOTOGP",
+        "FHD", "UHD", "HDR", "HEVC", "PPV", "VIP", "ABC", "CBS", "NBC", "PBS", "FOX", "CNN", "BBC", "BBCI", "ITV", "STV",
+        "RTE", "HBO", "AMC", "TNT", "TBS", "TLC", "MTV", "BET", "CMT", "GSN", "QVC", "HSN", "TCM", "IFC", "FXX", "USA",
+        "NFL", "NBA", "MLB", "NHL", "MLS", "NCAA", "NCAAF", "NCAAB", "UFC", "WWE", "AEW", "PGA", "ATP", "WTA", "ESPN",
+        "ESPNU", "CNBC", "MSNBC", "HGTV", "DIY", "EPIX", "DAZN", "UEFA", "FIFA", "EFL", "EPL", "SPL", "GAA", "IMDB",
+        "MXGP", "ALLBLK", "TVNZ", "SBS", "CBC", "CTV", "TSN", "RDS", "NHK", "CCTV", "RAI", "ZDF", "ARD", "ORF", "TVP",
+        "TVE", "RTL", "SVT", "NRK", "TRT", "MBC", "OSN", "TMZ", "AXS", "OWN", "NASA", "NASCAR", "WNBA", "CBBC", "AFC",
+        "NFC", "SEC", "ACC", "XFL", "UFL", "PFL", "AFCON", "CONCACAF",
     };
+
+    /// <summary>Two-letter words that are not acronyms ("NO EVENT" → "No Event"); other short words stay as they are.</summary>
+    private static readonly HashSet<string> ShortWords = new(StringComparer.Ordinal)
+    {
+        "NO", "OF", "ON", "TO", "AT", "GO", "UP", "BY", "AN", "AS", "SO", "DO", "WE", "BE", "FI",
+    };
+
+    /// <summary>Brands written their own way.</summary>
+    private static readonly Dictionary<string, string> Spellings = new(StringComparer.Ordinal)
+    {
+        ["VS"] = "vs", ["BEIN"] = "beIN", ["MOTOGP"] = "MotoGP", ["LALIGA"] = "LaLiga",
+    };
+
+    private static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     // The same patterns are used on Android and Roku, so they stay plain: no named groups, no lookbehind.
 
@@ -69,13 +88,36 @@ public static partial class TitleCleaner
     [GeneratedRegex(@"^\s*[\|\[\(\{]\s*([^\|\[\]\(\)\{\}]{1,12}?)\s*[\|\]\)\}]\s*")]
     private static partial Regex WrappedPrefixRegex();
 
-    // A capitalised tag then ":" or "|" at the start: "US: ", "UK| ", "4K : ".
-    [GeneratedRegex(@"^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s*[:\|]\s*")]
+    // A capitalised tag then ":" or "|" at the start: "US: ", "UK| ", "4K : ", "UK-NOWTV| ".
+    [GeneratedRegex(@"^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z0-9+]{2,6})?)\s*([:\|])\s*")]
     private static partial Regex CodePrefixRegex();
 
-    // A capitalised tag then " - " at the start: "EN - ".
-    [GeneratedRegex(@"^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)\s+-\s+")]
+    // A capitalised tag then a dash at the start: "EN - ", "EN- ", "EN -".
+    [GeneratedRegex(@"^\s*([A-Z0-9][A-Z0-9+.]{1,5}(-[A-Z]{2,4})?)(\s+-\s*|\s*-\s+)")]
     private static partial Regex DashPrefixRegex();
+
+    // A country and a provider's slot at the start of an event: "US (Peacock 077) | ", "US (P+) ".
+    [GeneratedRegex(@"^\s*([A-Z]{2,3})\s*\(([^()]{1,20})\)\s*\|?\s*")]
+    private static partial Regex EventPrefixRegex();
+
+    // An event's date and time: "(2026-12-12 10:50:00)".
+    [GeneratedRegex(@"\(\s*(19|20)\d\d-(\d\d)-(\d\d)[ T](\d\d?):(\d\d)(:\d\d)?\s*\)")]
+    private static partial Regex EventDateRegex();
+
+    // A year, or years, in brackets with anything after it: "Glory 4K (1989) DENZEL WASHINGTON", "Friends (1994–2004) S02 E17".
+    [GeneratedRegex(@"^(.*?\S)\s*[\(\[]((19|20)\d\d)(\s*[-–]\s*((19|20)\d\d)?)?\s*[\)\]](.*)$")]
+    private static partial Regex YearAndNotesRegex();
+
+    // A country in brackets: "(US)".
+    [GeneratedRegex(@"[\(\[]\s*([A-Z]{2,3})\s*[\)\]]")]
+    private static partial Regex CountryBracketRegex();
+
+    // An episode number and whatever follows it: "S02 E17 The Title".
+    [GeneratedRegex(@"\bS\d{1,2}\s*E\d{1,3}\b.*$", RegexOptions.IgnoreCase)]
+    private static partial Regex EpisodeTailRegex();
+
+    [GeneratedRegex(@"[A-Za-z0-9]+")]
+    private static partial Regex WordRegex();
 
     // The last word: "ESPN HD" → "HD".
     [GeneratedRegex(@"[\s\|\-:]+([A-Za-z0-9.+]+)\s*$")]
@@ -93,9 +135,6 @@ public static partial class TitleCleaner
     [GeneratedRegex(@"\s+")]
     private static partial Regex SpacesRegex();
 
-    [GeneratedRegex(@"[A-Z]+")]
-    private static partial Regex CapitalsRegex();
-
     private const string TrimChars = " |-:_,/";
 
     public static CleanName Clean(string? raw)
@@ -107,7 +146,28 @@ public static partial class TitleCleaner
         int? year = null;
         string? country = null;
 
-        var s = Decorations(original);
+        var s = Decorations(original.Replace('`', '\''));
+
+        // Event times: "(2026-12-12 10:50:00)" → "· Dec 12 10:50".
+        s = EventDateRegex().Replace(s, m =>
+            $" · {Months[int.Parse(m.Groups[2].Value) - 1]} {int.Parse(m.Groups[3].Value)} {int.Parse(m.Groups[4].Value):00}:{m.Groups[5].Value}");
+
+        // A year in brackets ends the title: what follows is the provider's notes ("(FRENCH ENG-SUB)", "VAN DAMME"),
+        // except an episode number, a country in brackets ("Shameless (US)") and a quality.
+        var notes = YearAndNotesRegex().Match(s);
+        if (notes.Success)
+        {
+            year = int.Parse(notes.Groups[2].Value);
+            var rest = notes.Groups[7].Value;
+            var episode = EpisodeTailRegex().Match(rest);
+            var before = episode.Success ? rest[..episode.Index] : rest;
+            var kept = notes.Groups[1].Value;
+            foreach (Match c in CountryBracketRegex().Matches(before))
+                if (Codes.Contains(c.Groups[1].Value)) kept += $" ({c.Groups[1].Value})";
+            foreach (Match w in WordRegex().Matches(before))
+                if (Qualities.TryGetValue(w.Value.ToUpperInvariant(), out var q)) quality = Best(quality, q);
+            s = episode.Success ? $"{kept} {episode.Value}" : kept;
+        }
 
         // Bracketed years, quality and provider tags, anywhere.
         s = BracketRegex().Replace(s, m =>
@@ -121,23 +181,41 @@ public static partial class TitleCleaner
             return IsTagList(tag, ref quality) ? " " : m.Value;
         });
 
-        // Prefixes, possibly several: "|EN| VIP | The Matrix".
+        // Prefixes, possibly several: "|EN| VIP | The Matrix", "PRIME| ", "US (Peacock 077) | ".
         for (var i = 0; i < 4; i++)
         {
             var m = WrappedPrefixRegex().Match(s);
-            if (m.Success && TryPrefixTag(m.Groups[1].Value.Trim(), wrapped: true, ref quality, ref country))
+            if (m.Success && TryPrefixTag(m.Groups[1].Value.Trim(), label: true, ref quality, ref country))
             {
                 s = s[m.Length..];
                 continue;
             }
+            m = EventPrefixRegex().Match(s);
+            if (m.Success && Codes.Contains(m.Groups[1].Value))
+            {
+                country ??= m.Groups[1].Value;
+                s = s[m.Length..];
+                continue;
+            }
             m = CodePrefixRegex().Match(s);
+            var label = m.Success && m.Groups[3].Value == "|"; // "PRIME| ": before a bar, any short tag is a label
             if (!m.Success) m = DashPrefixRegex().Match(s);
-            if (m.Success && TryPrefixTag(m.Groups[1].Value, wrapped: false, ref quality, ref country))
+            if (m.Success && TryPrefixTag(m.Groups[1].Value, label, ref quality, ref country))
             {
                 s = s[m.Length..];
                 continue;
             }
             break;
+        }
+
+        // Parts between bars that are only tags: "… | 8K EXCLUSIVE | …" (marketing, so not taken as the quality).
+        if (s.Contains('|'))
+        {
+            var parts = s.Split('|').Select(p => p.Trim()).ToList();
+            string? ignored = null;
+            for (var i = parts.Count - 1; i >= 0; i--)
+                if (parts[i].Length > 0 && IsTagList(parts[i], ref ignored)) parts.RemoveAt(i);
+            s = string.Join(" | ", parts);
         }
 
         // Quality words at the end: "ESPN FHD", "Movie 1080p".
@@ -169,7 +247,7 @@ public static partial class TitleCleaner
         return cleaned.ToDictionary(p => p.Key, p =>
         {
             var c = p.Value;
-            var name = Untangle(c.Display);
+            var name = FixCaps(c.Display);
             return several && c.Country is not null ? $"{c.Country} · {name}" : name;
         });
     }
@@ -183,12 +261,37 @@ public static partial class TitleCleaner
         return parsed.Title.Length > 0 ? parsed.Title : $"Episode {number}";
     }
 
-    /// <summary>"SPORTS" → "Sports", "NFL GAME PASS" → "NFL Game Pass". Only for names with no small letters.</summary>
-    private static string Untangle(string s)
+    /// <summary>
+    /// Tidies a SHOUTING name: "CBS 9 LOS ANGELES CA (KCAL)" → "CBS 9 Los Angeles CA (KCAL)", "UK| SPORTS" → "Sports".
+    /// Acronyms in <see cref="Acronyms"/>, other two-letter words and anything in brackets stay in capitals.
+    /// Names with any small letter, or any letter beyond ASCII, are left as they are.
+    /// </summary>
+    public static string FixCaps(string s)
     {
-        if (s.Any(c => c > 127 || char.IsLower(c)) || !s.Any(char.IsUpper)) return s;
-        return CapitalsRegex().Replace(s, m =>
-            m.Length < 4 || KeepUpper.Contains(m.Value) ? m.Value : m.Value[0] + m.Value[1..].ToLowerInvariant());
+        if (s.Any(c => c > 127 || char.IsAsciiLetterLower(c)) || !s.Any(char.IsAsciiLetterUpper)) return s;
+        var sb = new StringBuilder(s.Length);
+        var depth = 0;
+        for (var i = 0; i < s.Length;)
+        {
+            var c = s[i];
+            if (!char.IsAsciiLetterUpper(c))
+            {
+                if (c == '(') depth++;
+                else if (c == ')' && depth > 0) depth--;
+                sb.Append(c);
+                i++;
+                continue;
+            }
+            var start = i;
+            while (i < s.Length && char.IsAsciiLetterUpper(s[i])) i++;
+            var word = s[start..i];
+            if (depth > 0) sb.Append(word);
+            else if (start > 0 && s[start - 1] == '\'') sb.Append(word.ToLowerInvariant()); // DON'T → Don't
+            else if (Spellings.TryGetValue(word, out var spelled)) sb.Append(spelled);
+            else if (word.Length <= 2 && !ShortWords.Contains(word) || Acronyms.Contains(word)) sb.Append(word);
+            else sb.Append(word[0]).Append(word[1..].ToLowerInvariant());
+        }
+        return sb.ToString();
     }
 
     /// <summary>"[4K]", "(VIP)", "[HEVC 4K]": all words are tags. Records the best quality among them.</summary>
@@ -206,7 +309,11 @@ public static partial class TitleCleaner
         return true;
     }
 
-    private static bool TryPrefixTag(string tag, bool wrapped, ref string? quality, ref string? country)
+    /// <summary>
+    /// Whether a prefix is a tag: a country or language code, a quality, a provider tag, or, where
+    /// <paramref name="label"/> (between bars, or before one), any short capitalised word ("|NF|", "PRIME|").
+    /// </summary>
+    private static bool TryPrefixTag(string tag, bool label, ref string? quality, ref string? country)
     {
         if (Codes.Contains(tag))
         {
@@ -219,9 +326,12 @@ public static partial class TitleCleaner
             return true;
         }
         if (Noise.Contains(tag)) return true;
-        // Between bars any short capitalised tag is a provider's label: "|NF|", "[ARABIC]".
+        if (!label || tag.Length > 8) return false;
         // (Letters are judged as on Roku: a-z, A-Z, or anything beyond ASCII.)
-        return wrapped && tag.Length <= 6 && tag.Any(c => c > 127 || char.IsAsciiLetter(c)) && !tag.Any(char.IsAsciiLetterLower);
+        if (!tag.Any(c => c > 127 || char.IsAsciiLetter(c)) || tag.Any(char.IsAsciiLetterLower)) return false;
+        var dash = tag.IndexOf('-'); // "UK-NOWTV": a country, then the provider's label
+        if (dash > 0 && Codes.Contains(tag[..dash])) country ??= tag[..dash];
+        return true;
     }
 
     private static string? Best(string? a, string b) =>

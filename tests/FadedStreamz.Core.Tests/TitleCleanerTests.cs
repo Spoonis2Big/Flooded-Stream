@@ -50,6 +50,35 @@ public class TitleCleanerTests
     }
 
     [Theory]
+    [InlineData("CBS 9 LOS ANGELES CA (KCAL)", "CBS 9 Los Angeles CA (KCAL)")]
+    [InlineData("LIVE EVENT 20 - NO EVENT", "Live Event 20 - No Event")]
+    [InlineData("KF SOPOTI VS. KS BURRELI", "KF Sopoti vs. KS Burreli")]
+    [InlineData("BEIN SPORT 8 4K", "beIN Sport 8 4K")]
+    [InlineData("NETFLIX SCI-FI", "Netflix Sci-Fi")]
+    [InlineData("DON'T STOP", "Don't Stop")]
+    [InlineData("ABC30 FRESNO", "ABC30 Fresno")]
+    [InlineData("HBO Max", "HBO Max")] // has small letters: left alone
+    [InlineData("القناة", "القناة")]
+    public void Fixes_shouting(string name, string expected) => Assert.Equal(expected, TitleCleaner.FixCaps(name));
+
+    [Fact]
+    public void Live_tv_movies_and_series_groups_are_tidied_separately()
+    {
+        var channels = M3uParser.Parse("""
+            #EXTM3U
+            #EXTINF:-1 group-title="US| SPORTS",US| NBC SPORTS CHICAGO
+            http://h/u/p/1
+            #EXTINF:-1 group-title="UK| SPORTS",UK| SKY SPORTS F1 FHD
+            http://h/u/p/2
+            #EXTINF:-1 group-title="|EN| ACTION/THRILLER",EN - The November Man (2014)
+            http://h/movie/u/p/3.mkv
+            """);
+        Assert.Equal(("NBC Sports Chicago", "US · Sports"), (channels[0].Name, channels[0].Group));
+        Assert.Equal(("Sky Sports F1 FHD", "UK · Sports"), (channels[1].Name, channels[1].Group));
+        Assert.Equal(("The November Man", "Action/Thriller"), (channels[2].Name, channels[2].Group)); // movie names keep their case
+    }
+
+    [Theory]
     [InlineData("Great Show - S01E02 - Pilot", 2, "Pilot")]
     [InlineData("EN - Great Show S01E03", 3, "Episode 3")]
     [InlineData("The One Where It Ends", 4, "The One Where It Ends")]

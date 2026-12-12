@@ -35,19 +35,30 @@ function fsParseM3u(text as String) as Object
 end function
 
 ' Cleans channel and group names in place (see TitleCleaner.brs), keeping the provider's name in rawName.
+' Live TV, movies and series are tidied separately, so that "|EN|" movie groups lose their prefix even when live TV
+' mixes US and UK groups. Live channel names in capitals are tidied too ("FOX NEWS" -> "FOX News").
 sub fsTidyChannels(channels as Object)
-    groups = []
+    groupsByKind = { live: [], movie: [], series: [] }
+    kinds = []
     for each c in channels
-        groups.Push(c.group)
+        kind = fsClassifyUrl(c.url)
+        kinds.Push(kind)
+        groupsByKind[kind].Push(c.group)
     end for
-    names = fsCleanGroups(groups)
-    for each c in channels
+    names = {}
+    for each kind in groupsByKind
+        names[kind] = fsCleanGroups(groupsByKind[kind])
+    end for
+    for i = 0 to channels.Count() - 1
+        c = channels[i]
+        kind = kinds[i]
         clean = fsCleanName(c.name).display
+        if kind = "live" then clean = fsFixCaps(clean)
         if clean <> "" and clean <> c.name then
             c.rawName = c.name
             c.name = clean
         end if
-        if c.group <> "" then c.group = names[c.group]
+        if c.group <> "" then c.group = names[kind][c.group]
     end for
 end sub
 
