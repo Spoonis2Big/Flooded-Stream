@@ -139,6 +139,7 @@ fun DetailsScreen(state: DetailsState, vod: VodState, ctx: PhoneContext) {
                         state.loading -> CircularProgressIndicator(color = Brand.Secondary, modifier = Modifier.size(32.dp))
                         state.error != null -> Text("Couldn't load details: ${state.error}", style = Type.Subhead, color = Brand.Secondary, textAlign = TextAlign.Center)
                     }
+                    state.notice?.let { Text(it, style = Type.Footnote, color = Brand.Tertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp)) }
                     Spacer(Modifier.height(16.dp))
                     val favorite = vod.isFavorite(item)
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {

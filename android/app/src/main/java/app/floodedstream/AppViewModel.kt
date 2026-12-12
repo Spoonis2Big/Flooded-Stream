@@ -12,6 +12,9 @@ import app.floodedstream.core.Episode
 import app.floodedstream.core.Http
 import app.floodedstream.core.PlaylistLibrary
 import app.floodedstream.core.SourceLoader
+import app.floodedstream.core.TmdbClient
+import app.floodedstream.core.TmdbParser
+import app.floodedstream.core.findOrNull
 import app.floodedstream.core.VodCatalog
 import app.floodedstream.core.VodDetails
 import app.floodedstream.core.VodItem
@@ -22,7 +25,14 @@ import app.floodedstream.data.SettingsStore
 import app.floodedstream.data.SourceSettings
 import app.floodedstream.data.WatchProgress
 import kotlinx.coroutines.CancellationException
+import app.floodedstream.core.LogoDirectory
+import java.io.File
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +66,7 @@ data class LiveState(
 ) {
     /** Channels watched recently, newest first, for Continue Watching. */
     fun recentChannels(): List<Channel> {
-        val byUrl = catalog.channels.associateBy { it.streamUrl }
+        val byUrl = catalog.channels.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
         return recentChannelUrls.mapNotNull { byUrl[it] }
     }
 
@@ -82,10 +92,32 @@ data class VodSection(val loading: Boolean = false, val catalog: VodCatalog? = n
         catalog?.items.orEmpty().filter { it.added != null }.sortedByDescending { it.added }.take(limit)
 }
 
-data class DetailsState(val item: VodItem, val loading: Boolean = true, val details: VodDetails = VodDetails.None, val error: String? = null)
+data class DetailsState(
+    val item: VodItem,
+    val loading: Boolean = true,
+    val details: VodDetails = VodDetails.None,
+    val error: String? = null,
+    /** Why TMDB couldn't fill in the blanks (a rejected key, no connection), shown under the details. */
+    val notice: String? = null,
+)
 
 /** A movie or episode being played. [record] is saved as the position moves. */
-data class VodPlayback(val record: WatchProgress, val startMs: Long, val next: (() -> Unit)? = null)
+data class VodPlayback(
+    val record: WatchProgress,
+    val startMs: Long,
+    val next: (() -> Unit)? = null,
+    /** Other versions of the movie or episode, tried in order if [record]'s stream fails. */
+    val alternates: List<String> = emptyList(),
+) {
+    val streamUrls: List<String> get() = listOf(record.streamUrl) + alternates
+}
+
+/** Movies and series by category; a merged item listed in several categories appears in each. */
+fun List<VodItem>.byCategory(): Map<String?, List<VodItem>> {
+    val map = LinkedHashMap<String?, MutableList<VodItem>>()
+    for (item in this) for (id in listOf(item.categoryId) + item.moreCategoryIds) map.getOrPut(id) { ArrayList() } += item
+    return map
+}
 
 data class VodState(
     /** Movies / Series exist for this source (an Xtream login, or VOD entries in the playlist). */
@@ -221,6 +253,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
                 val (live, playlistLibrary) = PlaylistLibrary.split(loader.loadPlaylist(s.playlistSource))
                 vodLibrary = s.account?.let { XtreamLibrary(http, it) } ?: playlistLibrary.takeUnless { it.isEmpty }
                 _vod.update { it.copy(available = vodLibrary != null, movies = VodSection(), series = VodSection()) }
+                liveChannels = live
+                logoDirectory = null
                 _state.update { it.copy(loading = false, catalog = ChannelCatalog(live), epg = EpgIndex.Empty) }
             } catch (e: CancellationException) {
                 throw e
@@ -229,17 +263,53 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
                 return@launch
             }
 
+            // Logos from iptv-org load alongside the guide; neither is needed to watch, so failures aren't fatal.
+            if (s.iptvOrgLogos) launch {
+                try {
+                    logoDirectory = LogoDirectory.load(File(getApplication<Application>().cacheDir, "iptv-org-logos.tsv")) { http.open(it) }
+                    refreshLogos()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // No logos this time; the channels have their initials.
+                }
+            }
+
             // The guide comes second: channels are usable while it loads, and a guide failure isn't fatal.
             val guide = s.guideSource ?: return@launch
             try {
                 val now = Instant.now()
                 val epg = loader.loadGuide(guide, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(24)))
                 _state.update { it.copy(epg = epg) }
+                refreshLogos()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(guideError = "TV guide couldn't be loaded: ${e.message ?: e.javaClass.simpleName}") }
             }
+        }
+    }
+
+    private var liveChannels: List<Channel> = emptyList()
+    private var logoDirectory: LogoDirectory? = null
+    private val logoLock = Mutex()
+
+    /**
+     * Channels the playlist gives no logo get the guide's, else iptv-org's. Runs after each of the two loads; the
+     * lock makes the later run see both.
+     */
+    private suspend fun refreshLogos() = logoLock.withLock {
+        val base = liveChannels
+        val epg = _state.value.epg
+        val directory = logoDirectory
+        val filled = withContext(Dispatchers.Default) {
+            base.map { c ->
+                if (c.logoUrl != null) c
+                else (epg.logoFor(c) ?: directory?.logoFor(c))?.let { c.copy(logoUrl = it) } ?: c
+            }
+        }
+        if (base === liveChannels && filled.indices.any { filled[it] !== base[it] }) {
+            _state.update { it.copy(catalog = ChannelCatalog(filled)) }
         }
     }
 
@@ -250,7 +320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     override fun setQuery(q: String) = _state.update { it.copy(query = q) }
 
     override fun toggleFavorite(c: Channel) {
-        viewModelScope.launch { store.toggleFavorite(c.streamUrl) }
+        viewModelScope.launch { store.toggleFavorite(c.streamUrls) }
     }
 
     override fun play(channels: List<Channel>, index: Int) {
@@ -296,16 +366,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         _vod.update { it.copy(details = DetailsState(item, loading = library != null)) }
         detailsJob?.cancel()
         if (library == null) return
+        val tmdb = tmdbClient()
         detailsJob = viewModelScope.launch {
             try {
-                val d = library.details(item)
-                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, d)) else v }
+                var notice: String? = null
+                val lookup = async { tmdb.findOrNull(item) { notice = it } }
+                val d = TmdbParser.fill(library.details(item), lookup.await())
+                // TMDB's poster, year and rating show wherever the item does, when the provider has none.
+                val shown = item.copy(posterUrl = item.posterUrl ?: d.posterUrl, year = item.year ?: d.year, rating = item.rating ?: d.rating)
+                _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(shown, false, d, notice = notice)) else v }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _vod.update { v -> if (v.details?.item == item) v.copy(details = DetailsState(item, false, error = e.message)) else v }
             }
         }
+    }
+
+    private var tmdb: TmdbClient? = null
+
+    /** A client for the key in settings, or null when there is none. Kept while the key stays the same. */
+    private fun tmdbClient(): TmdbClient? {
+        val key = settings.value?.tmdbKey?.trim().orEmpty()
+        if (key.isEmpty()) return null
+        if (tmdb?.key != key) tmdb = TmdbClient(http, key, java.util.Locale.getDefault().toLanguageTag())
+        return tmdb
     }
 
     override fun closeDetails() {
@@ -320,7 +405,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             url, VodKind.Movie, item.id, item.name, item.year?.toString(), item.posterUrl,
             saved?.positionMs ?: 0, saved?.durationMs ?: 0, System.currentTimeMillis(),
         )
-        start(record, fromStart)
+        start(record, fromStart, alternates = item.alternates)
     }
 
     override fun playEpisode(series: VodItem, episode: Episode, fromStart: Boolean) {
@@ -333,14 +418,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         val seasons = _vod.value.details?.takeIf { it.item.id == series.id }?.details?.seasons.orEmpty()
         val all = seasons.flatMap { it.episodes }
         val next = all.getOrNull(all.indexOfFirst { it.streamUrl == episode.streamUrl } + 1)
-        start(record, fromStart, next?.let { { playEpisode(series, it, fromStart = true) } })
+        start(record, fromStart, next?.let { { playEpisode(series, it, fromStart = true) } }, episode.alternates)
     }
 
     override fun resume(progress: WatchProgress) = start(progress.copy(updatedAt = System.currentTimeMillis()), fromStart = false)
 
-    private fun start(record: WatchProgress, fromStart: Boolean, next: (() -> Unit)? = null) {
+    private fun start(record: WatchProgress, fromStart: Boolean, next: (() -> Unit)? = null, alternates: List<String> = emptyList()) {
         val startMs = if (!fromStart && record.resumable) record.positionMs else 0
-        _vod.update { it.copy(playback = VodPlayback(record, startMs, next)) }
+        _vod.update { it.copy(playback = VodPlayback(record, startMs, next, alternates)) }
     }
 
     override fun saveProgress(positionMs: Long, durationMs: Long) {

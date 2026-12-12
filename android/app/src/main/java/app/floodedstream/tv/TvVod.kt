@@ -49,6 +49,7 @@ import androidx.tv.material3.Text
 import app.floodedstream.DetailsState
 import app.floodedstream.VodActions
 import app.floodedstream.VodState
+import app.floodedstream.byCategory
 import app.floodedstream.core.Episode
 import app.floodedstream.core.VodItem
 import app.floodedstream.core.VodKind
@@ -65,7 +66,7 @@ fun TvBrowse(kind: VodKind, vod: VodState, actions: VodActions, focusContent: Bo
     val section = vod.section(kind)
     val catalog = section.catalog
     val progress = vod.continueWatching(kind)
-    val byCategory = remember(catalog) { catalog?.items.orEmpty().groupBy { it.categoryId } }
+    val byCategory = remember(catalog) { catalog?.items.orEmpty().byCategory() }
     val favorites = remember(catalog, vod.favorites) { catalog?.items.orEmpty().filter { vod.isFavorite(it) } }
     var featured by remember(kind) { mutableStateOf<Featured?>(null) }
     val first = remember { FocusRequester() }
@@ -182,6 +183,7 @@ fun TvDetails(state: DetailsState, vod: VodState, actions: VodActions) {
                             if (item.kind == VodKind.Series && seasons.isEmpty() && !state.loading) Modifier.focusRequester(play) else Modifier)
                     }
                     state.error?.let { Text("Couldn't load details: $it", style = Type.Footnote, color = Brand.Secondary, modifier = Modifier.padding(top = 10.dp)) }
+                    state.notice?.let { Text(it, style = Type.Footnote, color = Brand.Tertiary, modifier = Modifier.padding(top = 10.dp)) }
                 }
             }
             if (seasons.isNotEmpty()) {

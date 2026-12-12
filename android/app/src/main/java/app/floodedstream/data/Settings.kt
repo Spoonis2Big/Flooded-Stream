@@ -2,6 +2,7 @@ package app.floodedstream.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -18,6 +19,10 @@ data class SourceSettings(
     val password: String = "",
     val playlistUrl: String = "",
     val guideUrl: String = "",
+    /** The user's own TMDB API key or read access token, for movie and series details. Empty: not used. */
+    val tmdbKey: String = "",
+    /** Fill missing channel logos from the iptv-org channel database (downloaded weekly, about 14 MB). */
+    val iptvOrgLogos: Boolean = false,
 ) {
     enum class Mode { Xtream, Playlist }
 
@@ -57,6 +62,8 @@ class SettingsStore(private val context: Context) {
         val password = stringPreferencesKey("password")
         val playlistUrl = stringPreferencesKey("playlist_url")
         val guideUrl = stringPreferencesKey("guide_url")
+        val tmdbKey = stringPreferencesKey("tmdb_key")
+        val iptvOrgLogos = booleanPreferencesKey("iptv_org_logos")
         val favorites = stringSetPreferencesKey("favorites")
         val lastChannel = stringPreferencesKey("last_channel")
         val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
@@ -83,14 +90,19 @@ class SettingsStore(private val context: Context) {
             it[Keys.password] = s.password
             it[Keys.playlistUrl] = s.playlistUrl.trim()
             it[Keys.guideUrl] = s.guideUrl.trim()
+            it[Keys.tmdbKey] = s.tmdbKey.trim()
+            it[Keys.iptvOrgLogos] = s.iptvOrgLogos
         }
     }
 
-    /** Favorites are keyed by stream URL, like the other apps. */
-    suspend fun toggleFavorite(streamUrl: String) {
+    /**
+     * Favorites are keyed by stream URL, like the other apps. [streamUrls] are every version of the channel, the
+     * preferred one first: a favorite saved under any of them is removed; otherwise the first is added.
+     */
+    suspend fun toggleFavorite(streamUrls: List<String>) {
         context.dataStore.edit {
             val current = it[Keys.favorites].orEmpty()
-            it[Keys.favorites] = if (streamUrl in current) current - streamUrl else current + streamUrl
+            it[Keys.favorites] = if (streamUrls.any { u -> u in current }) current - streamUrls.toSet() else current + streamUrls.first()
         }
     }
 
@@ -125,5 +137,7 @@ class SettingsStore(private val context: Context) {
         password = this[Keys.password].orEmpty(),
         playlistUrl = this[Keys.playlistUrl].orEmpty(),
         guideUrl = this[Keys.guideUrl].orEmpty(),
+        tmdbKey = this[Keys.tmdbKey].orEmpty(),
+        iptvOrgLogos = this[Keys.iptvOrgLogos] ?: false,
     )
 }

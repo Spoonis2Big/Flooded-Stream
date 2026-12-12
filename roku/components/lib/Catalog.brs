@@ -9,6 +9,7 @@
 ' Channel nodes are ContentNodes ready for the Video node (title, url, streamFormat, HDPosterUrl, live) plus:
 '   number    position in All channels, from 1
 '   streamId  Xtream stream id ("" for plain M3U playlists), used for guide data
+'   alternates other versions' URLs, tried in order when url fails (see Duplicates.brs)
 '   info      ContentNode with isFavorite, epgState ("" | "queued" | "loading" | "done" | "failed"),
 '             programmes (see Epg.brs) and streamId
 
@@ -30,11 +31,17 @@ function fsBuildCatalog(channels as Object, favoriteUrls as Object) as Object
     for each c in channels
         number = number + 1
         info = CreateObject("roSGNode", "ContentNode")
-        info.AddFields({ isFavorite: favorites.DoesExist(c.url), epgState: "", programmes: [], streamId: c.streamId })
+        alternates = c.alternates
+        if alternates = invalid then alternates = []
+        isFavorite = favorites.DoesExist(c.url)
+        for each url in alternates ' saved under another version of the channel
+            if favorites.DoesExist(url) then isFavorite = true
+        end for
+        info.AddFields({ isFavorite: isFavorite, epgState: "", programmes: [], streamId: c.streamId })
 
         node = all.CreateChild("ContentNode")
         node.SetFields({ title: c.name, url: c.url, streamFormat: fsStreamFormat(c.url), HDPosterUrl: c.logo, SDPosterUrl: c.logo, live: true })
-        node.AddFields({ number: number, streamId: c.streamId, tvgId: c.tvgId, info: info })
+        node.AddFields({ number: number, streamId: c.streamId, tvgId: c.tvgId, info: info, alternates: alternates })
 
         group = c.group
         if group = "" then group = "Uncategorized"

@@ -68,7 +68,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun VodPlayerScreen(playback: VodPlayback, actions: VodActions, controlsInitiallyVisible: Boolean = true) {
     val record = playback.record
-    val player = rememberLivePlayer(record.streamUrl, playback.startMs)
+    val player = rememberLivePlayer(playback.streamUrls, playback.startMs)
     var controls by remember { mutableStateOf(controlsInitiallyVisible) }
     var interactions by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf<Float?>(null) }

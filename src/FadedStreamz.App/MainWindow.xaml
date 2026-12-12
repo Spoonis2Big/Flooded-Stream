@@ -155,6 +155,32 @@
                             <Button Content="Sign in and load" Margin="0,10,0,0" Click="Xtream_Click"/>
                         </StackPanel>
                     </Expander>
+
+                    <Expander Header="Movie and series details from TMDB" Margin="0,8,0,0"
+                              Foreground="{StaticResource Muted}">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12">
+                                Fills in posters, plots, cast and ratings your provider leaves out. Get a free key at
+                                themoviedb.org: sign up, then Settings › API. Either the API key or the read access token works.
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Label}" Text="TMDB API KEY (OPTIONAL)"/>
+                            <TextBox Text="{Binding TmdbKey, UpdateSourceTrigger=LostFocus}"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0"
+                                       Text="This product uses the TMDB API but is not endorsed or certified by TMDB."/>
+                        </StackPanel>
+                    </Expander>
+
+                    <Expander Header="Channel logos from iptv-org" Margin="0,8,0,0"
+                              Foreground="{StaticResource Muted}">
+                        <StackPanel Margin="0,4,0,0">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12">
+                                Gives channels with no logo one from the public iptv-org channel database, matched by guide id,
+                                call sign or name in the channel's own country. Downloads about 14 MB once a week.
+                            </TextBlock>
+                            <CheckBox Content="Fill missing channel logos" IsChecked="{Binding IptvOrgLogos}" Margin="0,8,0,0"
+                                      Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 
@@ -391,6 +417,7 @@
                                     <Run Text="{Binding PlayingChannel.NowTime, Mode=OneWay}"/>
                                     <Run Text="  "/>
                                     <Run Text="{Binding PlayingChannel.NowTitle, Mode=OneWay}"/>
+                                    <Run Text="{Binding PlayingChannel.NowExtra, Mode=OneWay, StringFormat={}  ·  {0}, TargetNullValue=''}"/>
                                 </TextBlock>
                                 <TextBlock Text="{Binding PlayingChannel.NextTitle}" Foreground="{StaticResource Muted}"
                                            FontSize="12" TextTrimming="CharacterEllipsis"/>
@@ -450,6 +477,7 @@
                                     <Run Text="{Binding SelectedBlock.Channel.Name, Mode=OneWay}"/>
                                     <Run Text=" · "/>
                                     <Run Text="{Binding SelectedBlock.TimeText, Mode=OneWay}"/>
+                                    <Run Text="{Binding SelectedBlock.Extra, Mode=OneWay, StringFormat={} · {0}, TargetNullValue=''}"/>
                                 </TextBlock>
                                 <TextBlock Text="{Binding SelectedBlock.Description}" Foreground="{StaticResource Text}"
                                            Opacity="0.85" TextWrapping="Wrap" MaxHeight="54" TextTrimming="WordEllipsis"
@@ -842,14 +870,14 @@
                                     <Border CornerRadius="14">
                                         <Border.Background>
                                             <ImageBrush Stretch="UniformToFill"
-                                                        ImageSource="{Binding SelectedVod.PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=440}"/>
+                                                        ImageSource="{Binding DetailsPosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=440}"/>
                                         </Border.Background>
                                     </Border>
                                 </Border>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="{Binding SelectedVod.Name}" FontSize="32" FontWeight="Bold" TextWrapping="Wrap"/>
                                     <TextBlock Foreground="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap">
-                                        <Run Text="{Binding SelectedVod.Subtitle, Mode=OneWay}"/>
+                                        <Run Text="{Binding DetailsSubtitle, Mode=OneWay}"/>
                                         <Run Text="{Binding VodDetails.Genre, Mode=OneWay, StringFormat={}   ·   {0}, TargetNullValue=''}"/>
                                         <Run Text="{Binding VodDetails.Duration, Mode=OneWay, StringFormat={}   ·   {0}, TargetNullValue=''}"/>
                                     </TextBlock>

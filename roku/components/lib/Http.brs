@@ -1,6 +1,6 @@
 ' HTTP GET for Task threads (roUrlTransfer isn't allowed on the render thread).
 ' Returns { ok, code, body, error }.
-function fsHttpGet(url as String, timeoutMs = 30000 as Integer) as Object
+function fsHttpGet(url as String, timeoutMs = 30000 as Integer, headers = invalid as Dynamic) as Object
     port = CreateObject("roMessagePort")
     xfer = CreateObject("roUrlTransfer")
     xfer.SetMessagePort(port)
@@ -10,6 +10,11 @@ function fsHttpGet(url as String, timeoutMs = 30000 as Integer) as Object
     xfer.EnableEncodings(true) ' accept gzip-compressed responses
     xfer.RetainBodyOnError(true)
     xfer.AddHeader("User-Agent", "FloodedStream-Roku/0.3")
+    if headers <> invalid then
+        for each name in headers
+            xfer.AddHeader(name, headers[name])
+        end for
+    end if
 
     if not xfer.AsyncGetToString() then return { ok: false, code: 0, body: "", error: "Could not start the download." }
 

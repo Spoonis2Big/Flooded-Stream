@@ -56,6 +56,11 @@ sub onItemChange()
     m.task.kind = item.kind
     m.task.mode = "details"
     m.task.param = item.itemId
+    m.task.title = item.title
+    m.task.year = item.ReleaseDate
+    if item.kind = "series" and item.alternates <> invalid and item.alternates.Count() > 0 then
+        m.task.param = item.itemId + "," + item.alternates.Join(",") ' other versions to try
+    end if
     m.task.ObserveField("finished", "onDetailsLoaded")
     m.task.control = "RUN"
 
@@ -75,6 +80,21 @@ sub onDetailsLoaded(event as Object)
 
     d = task.details
     m.plot.text = d.plot
+    ' TMDB's poster, year and rating, when the provider has none.
+    if m.top.item.HDPosterUrl = "" and fsStr(d.poster) <> "" then
+        m.poster.uri = d.poster
+        if d.backdrop = "" then m.backdrop.uri = d.poster
+    end if
+    if m.year = "" then m.year = fsStr(d.year)
+    if m.ratingLabel.text = "" and fsStr(d.rating) <> "" then
+        m.ratingLabel.text = fsRatingNumber(d.rating)
+        m.ratingPill.visible = true
+        m.facts.translation = [580, 184]
+    end if
+    if fsStr(d.notice) <> "" then
+        m.status.text = d.notice
+        m.status.visible = true
+    end if
     if d.backdrop <> "" then
         m.backdrop.uri = d.backdrop
         m.backdrop.opacity = 0.9
@@ -133,6 +153,7 @@ sub onActionSelected()
     item = m.top.item
     movie = CreateObject("roSGNode", "ContentNode")
     movie.SetFields({ title: item.title, url: item.url, streamFormat: item.streamFormat, HDPosterUrl: item.HDPosterUrl })
+    if item.alternates <> invalid then movie.AddFields({ alternates: item.alternates }) ' other versions, tried if this one fails
     list = CreateObject("roSGNode", "ContentNode")
     list.AppendChild(movie)
     m.top.playRequest = { list: list, index: 0, fromStart: m.actions.itemSelected = 1 }

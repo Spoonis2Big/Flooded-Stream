@@ -138,7 +138,7 @@ sub playLastChannel()
     list = m.live.callFunc("categoryNamed", { title: last.category })
     if list = invalid then return
     for i = 0 to list.GetChildCount() - 1
-        if list.GetChild(i).url = last.url then
+        if fsIsVersionOf(list.GetChild(i), last.url) then
             m.live.callFunc("reveal", { list: list, index: i })
             playLive(list, i, "live")
             return
@@ -150,6 +150,7 @@ sub onSetupDone()
     done = m.setup.done
     m.settings = done.settings
     fsSaveSettings(m.settings)
+    m.details.settings = m.settings ' the TMDB key is used without reloading
     if done.reload then loadSource()
 end sub
 
@@ -195,13 +196,13 @@ sub playLive(list as Object, index as Integer, origin as String)
         m.previous = { list: m.play.list, index: m.play.index }
     end if
     if m.play <> invalid and m.play.mode = "live" then origin = m.play.origin
-    m.play = { mode: "live", list: list, index: index, origin: origin }
+    m.play = { mode: "live", list: list, index: index, origin: origin, version: 0, played: false }
     m.retries = 0
 
     channel = list.GetChild(index)
     m.global.playingUrl = channel.url
     fsSaveLastChannel(channel.url, list.title)
-    startVideo(channel)
+    startVersion(channel)
 
     m.banner.status = ""
     m.banner.channel = channel
@@ -214,16 +215,50 @@ end sub
 
 sub playVod(list as Object, index as Integer, fromStart as Boolean)
     if index < 0 or index >= list.GetChildCount() then return
-    m.play = { mode: "vod", list: list, index: index, origin: "details" }
+    m.play = { mode: "vod", list: list, index: index, origin: "details", version: 0, played: false }
     item = list.GetChild(index)
     start = 0
     if not fromStart then start = fsResumePosition(item.url)
     item.PlayStart = start
     m.lastSaved = start
     m.banner.visible = false
-    startVideo(item)
+    startVersion(item)
     if start > 0 then showToast("Resuming from " + fsDurationText(start))
 end sub
+
+' Plays version m.play.version of a channel, movie or episode: 0 is its own url, then its alternates.
+sub startVersion(content as Object)
+    version = m.play.version
+    if version > 0 then
+        content = content.Clone(false)
+        content.url = content.alternates[version - 1]
+        content.streamFormat = fsStreamFormat(content.url)
+    end if
+    startVideo(content)
+end sub
+
+' After a failure: the next version that hasn't been tried, when this one never played. False if there is none.
+function tryNextVersion() as Boolean
+    if m.play.played then return false
+    item = m.play.list.GetChild(m.play.index)
+    if item = invalid or item.alternates = invalid or m.play.version >= item.alternates.Count() then return false
+    m.play.version = m.play.version + 1
+    m.retries = 0
+    left = item.alternates.Count() - m.play.version
+    showToast("That version didn't play. Trying another (" + left.ToStr() + " more after this)...")
+    startVersion(item)
+    return true
+end function
+
+function fsIsVersionOf(node as Object, url as String) as Boolean
+    if node.url = url then return true
+    if node.alternates <> invalid then
+        for each u in node.alternates
+            if u = url then return true
+        end for
+    end if
+    return false
+end function
 
 sub startVideo(content as Object)
     m.player.control = "stop"
@@ -277,7 +312,12 @@ sub onPlayerState()
 
     if state = "playing" then
         m.retries = 0
+        m.play.played = true
         if m.play.mode = "live" and m.banner.status <> "" then m.banner.status = ""
+        return
+    end if
+
+    if (state = "error" or state = "finished" and m.play.mode = "live") and tryNextVersion() then
         return
     end if
 
@@ -315,7 +355,7 @@ end sub
 
 sub retryLive()
     if m.play = invalid or m.play.mode <> "live" then return
-    startVideo(m.play.list.GetChild(m.play.index))
+    startVersion(m.play.list.GetChild(m.play.index))
 end sub
 
 ' ---------- overlays ----------

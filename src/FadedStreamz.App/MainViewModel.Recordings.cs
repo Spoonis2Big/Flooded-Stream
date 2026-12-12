@@ -279,7 +279,7 @@ public partial class MainViewModel
             return;
         }
 
-        PlayOnDemand(item.Model.FilePath, $"{item.Title} (recording)");
+        PlayOnDemand([item.Model.FilePath], $"{item.Title} (recording)");
     }
 
     [RelayCommand]

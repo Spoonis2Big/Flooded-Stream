@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using FadedStreamz.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,6 +21,7 @@ public partial class MainViewModel
     private List<VodItem> _libraryItems = [];
     private HashSet<VodItem> _recentlyAdded = [];
     private CancellationTokenSource? _detailsCts;
+    private TmdbClient? _tmdb;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLiveSection), nameof(IsMoviesSection), nameof(IsSeriesSection), nameof(IsVodSection))]
@@ -44,7 +46,7 @@ public partial class MainViewModel
 
     [ObservableProperty] private string? _libraryMessage;
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedIsMovie), nameof(SelectedIsSeries))]
+    [NotifyPropertyChangedFor(nameof(SelectedIsMovie), nameof(SelectedIsSeries), nameof(DetailsPosterUrl), nameof(DetailsSubtitle))]
     private VodItem? _selectedVod;
 
     public bool SelectedIsMovie => SelectedVod?.Kind == VodKind.Movie;
@@ -164,7 +166,8 @@ public partial class MainViewModel
         if (_recentlyAdded.Count > 0)
             VodCategories.Add(new CategoryItem(CategoryKind.Favorites, "Recently added", "✦") { Count = _recentlyAdded.Count });
 
-        var counts = _libraryItems.Where(i => i.CategoryId is not null).GroupBy(i => i.CategoryId!).ToDictionary(g => g.Key, g => g.Count());
+        var counts = _libraryItems.SelectMany(i => (IEnumerable<string?>)[i.CategoryId, .. i.MoreCategoryIds ?? []]).OfType<string>()
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
         foreach (var c in catalog.Categories)
             if (counts.TryGetValue(c.Id, out var n))
                 VodCategories.Add(new CategoryItem(CategoryKind.Group, c.Name, Initial(c.Name), c.Id) { Count = n });
@@ -186,7 +189,7 @@ public partial class MainViewModel
         {
             null or CategoryKind.All => true,
             CategoryKind.Favorites => _recentlyAdded.Contains(item), // "Recently added"
-            _ => item.CategoryId == ActiveVodCategory.Group,
+            _ => ActiveVodCategory.Group is { } id && item.InCategory(id),
         };
         return inCategory && (string.IsNullOrWhiteSpace(SearchText)
                               || item.Name.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase));
@@ -219,7 +222,9 @@ public partial class MainViewModel
         IsLoadingDetails = true;
         try
         {
+            var lookup = FindOnTmdbAsync(item, cts.Token);
             var details = _library is null ? VodDetails.None : await _library.GetDetailsAsync(item, cts.Token);
+            details = TmdbParser.Fill(details, await lookup);
             if (cts.IsCancellationRequested) return;
             VodDetails = details;
             SelectedSeason = details.Seasons?.FirstOrDefault();
@@ -239,6 +244,78 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>TMDB's details for an item, when the user has set a key. Failures are shown, never thrown.</summary>
+    private async Task<TmdbInfo?> FindOnTmdbAsync(VodItem item, CancellationToken ct)
+    {
+        var key = TmdbKey.Trim();
+        if (key.Length == 0) return null;
+        if (_tmdb?.Key != key) _tmdb = new TmdbClient(_http, key, CultureInfo.CurrentUICulture.Name is { Length: > 0 } lang ? lang : "en-US");
+        try
+        {
+            return await _tmdb.FindAsync(item.Kind, item.Name, item.Year, ct);
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested) Status = ex is TmdbKeyException ? ex.Message : $"Couldn't reach TMDB: {ex.Message}";
+            return null;
+        }
+    }
+
+    private LogoDirectory? _logoDirectory;
+
+    private static readonly string LogoCacheFile = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flooded Stream", "iptv-org-logos.tsv");
+
+    partial void OnIptvOrgLogosChanged(bool value)
+    {
+        _settings.IptvOrgLogos = value;
+        _settings.Save();
+        if (value) _ = FillDirectoryLogosAsync(_channels);
+        else foreach (var c in _channels) c.DirectoryLogoUrl = null;
+    }
+
+    /// <summary>Gives channels without a logo one from the iptv-org directory, when that's turned on.</summary>
+    private async Task FillDirectoryLogosAsync(IReadOnlyList<ChannelItem> channels)
+    {
+        if (!IptvOrgLogos || channels.Count == 0) return;
+        try
+        {
+            _logoDirectory ??= await LogoDirectory.LoadAsync(_http, LogoCacheFile);
+            var directory = _logoDirectory;
+            var found = await Task.Run(() => channels
+                .Where(c => c.Channel.LogoUrl is null)
+                .Select(c => (Item: c, Url: directory.LogoFor(c.Channel)))
+                .Where(x => x.Url is not null)
+                .ToList());
+            if (!IptvOrgLogos) return; // turned off while loading
+            foreach (var (item, url) in found) item.DirectoryLogoUrl = url;
+        }
+        catch (Exception ex)
+        {
+            Status = $"Couldn't get channel logos from iptv-org: {ex.Message}";
+        }
+    }
+
+    partial void OnTmdbKeyChanged(string value)
+    {
+        _settings.TmdbKey = value.Trim();
+        _settings.Save();
+    }
+
+    /// <summary>The poster on the details page: the provider's, or TMDB's when the provider has none.</summary>
+    public string? DetailsPosterUrl => SelectedVod?.PosterUrl ?? VodDetails?.PosterUrl;
+
+    /// <summary>Year and rating on the details page, with TMDB filling the provider's blanks.</summary>
+    public string? DetailsSubtitle => SelectedVod is null ? null
+        : (SelectedVod with { Year = SelectedVod.Year ?? VodDetails?.Year, Rating = SelectedVod.Rating ?? VodDetails?.Rating }).Subtitle;
+
+    partial void OnVodDetailsChanged(VodDetails? value)
+    {
+        OnPropertyChanged(nameof(DetailsPosterUrl));
+        OnPropertyChanged(nameof(DetailsSubtitle));
+    }
+
     private void UpdatePlayButton()
     {
         PlayButtonText = SelectedVod?.StreamUrl is { } url && _settings.WatchPositions.TryGetValue(url, out var ms)
@@ -252,7 +329,7 @@ public partial class MainViewModel
     [RelayCommand]
     private void PlayMovie()
     {
-        if (SelectedVod is { StreamUrl: { } url } movie) PlayOnDemand(url, movie.Name);
+        if (SelectedVod is { StreamUrl: not null } movie) PlayOnDemand(movie.StreamUrls, movie.Name);
     }
 
     [RelayCommand]
@@ -260,6 +337,6 @@ public partial class MainViewModel
     {
         if (episode is null) return;
         var show = SelectedVod?.Name;
-        PlayOnDemand(episode.StreamUrl, show is null ? episode.Title : $"{show} · {episode.Label} {episode.Title}");
+        PlayOnDemand(episode.StreamUrls, show is null ? episode.Title : $"{show} · {episode.Label} {episode.Title}");
     }
 }

@@ -101,7 +101,7 @@ fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: B
 @Composable
 fun TvChannelRow(channel: Channel, number: Int, state: LiveState, now: Instant, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
     val programme = state.epg.now(channel, now)
-    val favorite = channel.streamUrl in state.favorites
+    val favorite = channel.isIn(state.favorites)
     FocusPill(onClick, modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), idle = Brand.Cell, onFocus = onFocus, onLongClick = onLongClick, focusedScale = 1.02f) {
         val content = LocalContentColor.current
         val dark = content == Color.Black

@@ -59,7 +59,7 @@ import java.time.Instant
 fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
     val playing = state.playing ?: return
     val channel = playing.channel
-    val player = rememberLivePlayer(channel.streamUrl)
+    val player = rememberLivePlayer(channel.streamUrls)
     val focus = remember { FocusRequester() }
     var showBanner by remember { mutableStateOf(true) }
 
@@ -123,6 +123,7 @@ fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(programme?.title ?: channel.name, style = Type.Title1, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        programme?.extra?.let { Text(it, style = Type.Callout, color = Brand.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         if (programme != null) {
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {

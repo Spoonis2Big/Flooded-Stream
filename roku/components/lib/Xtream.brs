@@ -105,17 +105,23 @@ function fsXtreamLoginProblem(info as Dynamic) as String
     return ""
 end function
 
-' [{ id, name }] from get_live_categories / get_vod_categories / get_series_categories.
+' [{ id, name }] from get_live_categories / get_vod_categories / get_series_categories, names tidied (TitleCleaner.brs).
 function fsXtreamCategories(json as Dynamic) as Object
     categories = []
     if type(json) <> "roArray" then return categories
+    names = []
     for each c in json
         id = fsFirst(c, ["category_id"])
         if id <> "" then
             name = fsFirst(c, ["category_name"])
             if name = "" then name = "Other"
             categories.Push({ id: id, name: name })
+            names.Push(name)
         end if
+    end for
+    clean = fsCleanGroups(names)
+    for each c in categories
+        c.name = clean[c.name]
     end for
     return categories
 end function
@@ -135,8 +141,10 @@ function fsXtreamLiveChannels(streams as Dynamic, categoriesJson as Dynamic, acc
         for each s in streams
             id = fsFirst(s, ["stream_id"])
             if id <> "" then
-                name = fsFirst(s, ["name"])
+                rawName = fsFirst(s, ["name"])
+                name = fsFixCaps(fsCleanName(rawName).display)
                 if name = "" then name = "Untitled"
+                if rawName = name then rawName = ""
                 categoryId = fsFirst(s, ["category_id"])
                 group = ""
                 if names.DoesExist(categoryId) then group = names[categoryId]
@@ -147,7 +155,8 @@ function fsXtreamLiveChannels(streams as Dynamic, categoriesJson as Dynamic, acc
                     logo: fsUrlOrEmpty(fsFirst(s, ["stream_icon"])),
                     tvgId: fsFirst(s, ["epg_channel_id"]),
                     tvgName: "",
-                    streamId: id
+                    streamId: id,
+                    rawName: rawName
                 }
                 if names.DoesExist(categoryId) then
                     if not byCategory.DoesExist(categoryId) then byCategory[categoryId] = []

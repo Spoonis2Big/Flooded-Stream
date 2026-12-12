@@ -21,6 +21,13 @@ sub Main()
     testVodRecentAndSearch()
     testVodDetails()
     testTheme()
+    testTitleCleanerCases()
+    testTitleCleanerGroupsAndEpisodes()
+    testTitleCleanerInPlaylists()
+    testFixCaps()
+    testMergeChannels()
+    testMergeVod()
+    testTmdb()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -216,6 +223,7 @@ sub testVodItems()
     account = fsXtreamAccount("http://h", "u", "p")
     movies = fsXtreamVodItems(ParseJson("[{""stream_id"":7,""name"":""Paper Moons (2011)"",""stream_icon"":""http://i/7.png"",""rating"":""6.86"",""added"":""1700000000"",""category_id"":""2"",""container_extension"":""mkv""},{""name"":""no id""}]"), "movie", account)
     check("movies count", movies.Count(), 1)
+    check("movie title without year", movies[0].title, "Paper Moons")
     check("movie url", movies[0].url, "http://h/movie/u/p/7.mkv")
     check("movie year from title", movies[0].year, "2011")
     check("movie rating", movies[0].rating, "6.9 / 10")
@@ -284,4 +292,159 @@ sub testTheme()
     check("initials with number", fsInitials("Channel 4"), "C4")
     check("initials one word", fsInitials("Discovery"), "DI")
     check("rating number", fsRatingNumber("7.5 / 10"), "7.5")
+end sub
+
+' The cases in samples/title-cleaner-cases.tsv (shared with the Windows and Android tests); scripts/test.js turns
+' them into titleCleanerCases().
+sub testTitleCleanerCases()
+    cases = titleCleanerCases()
+    check("title cases loaded", cases.Count() > 30, true)
+    for each c in cases
+        clean = fsCleanName(c[0])
+        check("clean [" + c[0] + "]", [clean.title, clean.quality, clean.year, clean.country].Join("|"), [c[1], c[2], c[3], c[4]].Join("|"))
+    end for
+    check("display keeps quality", fsCleanName("|US| ESPN " + Chr(&h1D34) + Chr(&h1D30)).display, "ESPN HD")
+    check("display without quality", fsCleanName("US: ESPN").display, "ESPN")
+    check("best quality wins", fsCleanName("Sky Cinema [HD] 4K").display, "Sky Cinema 4K")
+end sub
+
+sub testTitleCleanerGroupsAndEpisodes()
+    one = fsCleanGroups(["|US| SPORTS " + Chr(&h1D34) + Chr(&h1D30), "US: NEWS", "US| NFL GAME PASS", "Kids & Family", ""])
+    check("one country: prefix dropped", one["|US| SPORTS " + Chr(&h1D34) + Chr(&h1D30)], "Sports HD")
+    check("one country: news", one["US: NEWS"], "News")
+    check("acronyms stay", one["US| NFL GAME PASS"], "NFL Game Pass")
+    check("mixed case untouched", one["Kids & Family"], "Kids & Family")
+
+    several = fsCleanGroups(["|US| SPORTS", "|UK| SPORTS", "ESPN+ EVENTS", "|AR|"])
+    check("several countries: US", several["|US| SPORTS"], "US " + Chr(183) + " Sports")
+    check("several countries: UK", several["|UK| SPORTS"], "UK " + Chr(183) + " Sports")
+    check("keep-upper word", several["ESPN+ EVENTS"], "ESPN+ Events")
+    check("only a code", several["|AR|"], "AR")
+
+    check("episode title", fsCleanEpisodeTitle("Great Show - S01E02 - Pilot", 2), "Pilot")
+    check("episode without title", fsCleanEpisodeTitle("EN - Great Show S01E03", 3), "Episode 3")
+    check("episode plain title", fsCleanEpisodeTitle("The One Where It Ends", 4), "The One Where It Ends")
+    check("episode no title", fsCleanEpisodeTitle(invalid, 5), "Episode 5")
+end sub
+
+sub testTitleCleanerInPlaylists()
+    q = Chr(34)
+    text = "#EXTM3U" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|US| NEWS" + q + ",|US| CNN " + Chr(&h1D34) + Chr(&h1D30) + Chr(10) + "http://h/live/u/p/1.ts" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|US| NEWS" + q + ",BBC One" + Chr(10) + "http://h/live/u/p/2.ts" + Chr(10)
+    channels = fsParseM3u(text)
+    check("playlist name cleaned", channels[0].name, "CNN HD")
+    check("playlist raw name kept", channels[0].rawName, "|US| CNN " + Chr(&h1D34) + Chr(&h1D30))
+    check("playlist group cleaned", channels[0].group, "News")
+    check("clean name: no raw name", channels[1].rawName, "")
+
+    categories = ParseJson("[{""category_id"":""1"",""category_name"":""|EN| ACTION""},{""category_id"":""2"",""category_name"":""|FR| ACTION""}]")
+    streams = ParseJson("[{""stream_id"":1,""name"":""EN: Big News FHD"",""category_id"":""1""}]")
+    live = fsXtreamLiveChannels(streams, categories, fsXtreamAccount("http://h", "u", "p"))
+    check("xtream live name", live[0].name, "Big News FHD")
+    check("xtream live raw name", live[0].rawName, "EN: Big News FHD")
+    check("xtream categories keep countries", live[0].group, "EN " + Chr(183) + " Action")
+end sub
+
+sub testFixCaps()
+    cases = [["CBS 9 LOS ANGELES CA (KCAL)", "CBS 9 Los Angeles CA (KCAL)"], ["LIVE EVENT 20 - NO EVENT", "Live Event 20 - No Event"], ["KF SOPOTI VS. KS BURRELI", "KF Sopoti vs. KS Burreli"], ["BEIN SPORT 8 4K", "beIN Sport 8 4K"], ["NETFLIX SCI-FI", "Netflix Sci-Fi"], ["DON'T STOP", "Don't Stop"], ["ABC30 FRESNO", "ABC30 Fresno"], ["HBO Max", "HBO Max"], [Chr(&h627) + Chr(&h644), Chr(&h627) + Chr(&h644)]]
+    for each c in cases
+        check("fix caps [" + c[0] + "]", fsFixCaps(c[0]), c[1])
+    end for
+
+    q = Chr(34)
+    text = "#EXTM3U" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "US| SPORTS" + q + ",US| NBC SPORTS CHICAGO" + Chr(10) + "http://h/u/p/1" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "UK| SPORTS" + q + ",UK| SKY SPORTS F1 FHD" + Chr(10) + "http://h/u/p/2" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|EN| ACTION/THRILLER" + q + ",EN - The November Man (2014)" + Chr(10) + "http://h/movie/u/p/3.mkv" + Chr(10)
+    channels = fsParseM3u(text)
+    check("live caps fixed", channels[0].name, "NBC Sports Chicago")
+    check("live groups keep countries", channels[0].group, "US " + Chr(183) + " Sports")
+    check("live groups keep countries (UK)", channels[1].group, "UK " + Chr(183) + " Sports")
+    check("movie name", channels[2].name, "The November Man")
+    check("movie group judged on its own", channels[2].group, "Action/Thriller")
+end sub
+
+function dupCh(name as String, url as String, group = "Sports" as String, tvgId = "" as String) as Object
+    return { name: name, url: url, group: group, logo: "", tvgId: tvgId, tvgName: "", streamId: "", rawName: "" }
+end function
+
+function dupUrls(c as Object) as String
+    urls = [c.url]
+    urls.Append(c.alternates)
+    return urls.Join(",")
+end function
+
+sub testMergeChannels()
+    merged = fsMergeChannels([dupCh("ESPN 4K", "u1"), dupCh("ESPN HD", "u2"), dupCh("Fox Sports", "u3"), dupCh("ESPN FHD", "u4", "Sports", "espn.us"), dupCh("ESPN", "u5")])
+    check("merged count", merged.Count(), 2)
+    check("merged prefers FHD", merged[0].name, "ESPN FHD")
+    check("merged versions", dupUrls(merged[0]), "u4,u2,u5,u1")
+    check("merged guide id", merged[0].tvgId, "espn.us")
+    check("unmerged has no alternates", merged[1].alternates.Count(), 0)
+
+    merged = fsMergeChannels([dupCh("Sky Atlantic SD", "sd"), dupCh("Sky Atlantic HEVC HD", "hevc"), dupCh("Sky Atlantic HD", "hd")])
+    check("hevc and sd are backups", dupUrls(merged[0]), "hd,hevc,sd")
+
+    merged = fsMergeChannels([dupCh("Channel 4", "a"), dupCh("Channel 4 +1", "b"), dupCh("ESPN", "c", "US · Sports"), dupCh("ESPN", "d", "UK · Sports"), dupCh("FOX", "e", "Sports", "kdfw"), dupCh("FOX", "f", "Sports", "kttv"), dupCh("No Event Streaming", "g"), dupCh("No Event Streaming", "h")])
+    check("different channels stay apart", merged.Count(), 8)
+
+    merged = fsMergeChannels([dupCh("Sky Atlantic HD", "a", "UK · Entertainment"), dupCh("Sky Atlantic HEVC", "b", "UK · Entertainment HEVC"), dupCh("Gold HEVC", "c", "UK · Entertainment HEVC"), dupCh("Relax", "d", "4K Relax")])
+    check("quality groups fold", merged[0].group + "|" + merged[1].group + "|" + merged[2].group, "UK · Entertainment|UK · Entertainment|4K Relax")
+    check("folded versions", dupUrls(merged[0]), "a,b")
+
+    check("key", fsDupKey("Sky Sports F1 [FHD] (H.265)"), "skysportsf1")
+    check("key keeps +1", fsDupKey("E4 +1 HD"), "e4+1")
+end sub
+
+function dupVod(kind as String, id as String, title as String, year as String, url = "" as String, poster = "" as String) as Object
+    return { kind: kind, id: id, title: title, poster: poster, categoryId: "", rating: "", year: year, added: 0, url: url }
+end function
+
+sub testMergeVod()
+    merged = fsMergeVodItems([dupVod("movie", "1", "Glory 4K", "1989", "g4k"), dupVod("movie", "2", "Glory", "1989", "g", "p"), dupVod("movie", "3", "Glory", "", "g2"), dupVod("movie", "4", "Dune", "1984", "d84"), dupVod("movie", "5", "Dune", "2021", "d21"), dupVod("movie", "6", "Dune", "", "d")])
+    check("movies merged", merged.Count(), 4)
+    check("movie title", merged[0].title, "Glory")
+    check("movie poster", merged[0].poster, "p")
+    check("movie versions", dupUrls(merged[0]), "g,g2,g4k")
+
+    merged = fsMergeVodItems([dupVod("series", "10", "The Office", "2005"), dupVod("series", "11", "The Office HD", "2005")])
+    check("series id", merged[0].id, "11")
+    check("series other ids", merged[0].alternates.Join(","), "10")
+end sub
+
+sub testTmdb()
+    search = tmdbSample("search-movie.json")
+    check("tmdb match 1984", fsTmdbBestMatch(search, "Dune", "1984"), "841")
+    check("tmdb match 2021", fsTmdbBestMatch(search, "Dune", "2021"), "438631")
+    check("tmdb match no year", fsTmdbBestMatch(search, "Dune", ""), "438631")
+    check("tmdb wrong year", fsTmdbBestMatch(search, "Dune", "2000"), "")
+    check("tmdb part two", fsTmdbBestMatch(search, "Dune Part Two", "2024"), "693134")
+    check("tmdb nothing alike", fsTmdbBestMatch(search, "Arrival", "2016"), "")
+
+    check("tmdb query", fsTmdbQuery("EN - The Office (US) HD"), "The Office")
+    check("tmdb query year", fsTmdbQuery("Dune (1984) 4K"), "Dune")
+    check("tmdb query brackets", fsTmdbQuery("|EN| Glory [1989]"), "Glory")
+
+    info = fsTmdbDetails(tmdbSample("movie.json"), "movie")
+    check("tmdb id", info.id, "841")
+    check("tmdb plot", Left(info.plot, 18), "In the year 10,191")
+    check("tmdb genre", info.genre, "Action, Science Fiction")
+    check("tmdb cast", info.cast, "Kyle MacLachlan, Francesca Annis, Brad Dourif, Jos" + Chr(233) + " Ferrer, Linda Hunt, Freddie Jones")
+    check("tmdb director", info.director, "David Lynch")
+    check("tmdb duration", info.duration, "2h 17m")
+    check("tmdb poster", info.poster, "https://image.tmdb.org/t/p/w500/a3nDwAnKAl0jsSmsGaO.jpg")
+    check("tmdb backdrop", info.backdrop, "https://image.tmdb.org/t/p/w1280/pCHV6BntWLO2H6wQOj4LwzAWqpa.jpg")
+    check("tmdb rating", info.rating, "6.2 / 10")
+    check("tmdb year", info.year, "1984")
+
+    tv = fsTmdbDetails(tmdbSample("tv.json"), "series")
+    check("tmdb tv", tv.genre + "|" + tv.duration + "|" + tv.year + "|" + tv.cast, "Comedy|22m|2005|Steve Carell, Rainn Wilson")
+    check("tmdb tv no director, rating or backdrop", tv.director + tv.rating + tv.backdrop, "")
+
+    filled = fsTmdbFill({ plot: "The provider's plot", genre: "", cast: "", director: "", duration: "", releaseDate: "", backdrop: "", seasons: [] }, info)
+    check("tmdb provider wins", filled.plot, "The provider's plot")
+    check("tmdb fills blanks", filled.director + "|" + filled.poster, "David Lynch|" + info.poster)
+    check("tmdb read token", fsTmdbIsReadToken("eyJhbGciOiJIUzI1NiJ9." + String(60, "x")), true)
+    check("tmdb api key", fsTmdbIsReadToken("0123456789abcdef0123456789abcdef"), false)
 end sub

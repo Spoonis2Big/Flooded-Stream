@@ -42,7 +42,7 @@ public class XtreamParserTests
 
         Assert.Equal(2, movies.Count);
         var m = movies[0];
-        Assert.Equal(("101", "Big Movie (2019)", "http://img/1.jpg", "7", 7.4, 2019),
+        Assert.Equal(("101", "Big Movie", "http://img/1.jpg", "7", 7.4, 2019),
                      (m.Id, m.Name, m.PosterUrl, m.CategoryId, m.Rating, m.Year));
         Assert.Equal("http://h/movie/u/p/101.mkv", m.StreamUrl);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), m.Added);

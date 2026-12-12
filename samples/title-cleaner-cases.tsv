@@ -1,0 +1,64 @@
+# Shared test cases for TitleCleaner on Windows, Android and Roku. Tab-separated:
+# provider name, clean title, quality, year, country (empty when none)
+|US| ESPN ᴴᴰ	ESPN	HD		US
+US: CNN HD	CNN	HD		US
+UK | BBC One FHD	BBC One	FHD		UK
+[UK] Sky Sports Main Event 4K	Sky Sports Main Event	4K		UK
+FR - TF1 ★	TF1			FR
+|EN| VIP | The Matrix (1999) [4K]	The Matrix	4K	1999	EN
+EN - The Matrix (1999)	The Matrix		1999	EN
+Blade Runner 2049 (2017) 1080p	Blade Runner 2049	FHD	2017	
+1917 (2019)	1917		2019	
+(500) Days of Summer (2009)	(500) Days of Summer		2009	
+Space: 1999	Space: 1999			
+Mission: Impossible - Fallout	Mission: Impossible - Fallout			
+It: Chapter Two (2019)	It: Chapter Two		2019	
+The Office (US)	The Office (US)			
+WWE RAW	WWE RAW			
+Fox Sports 1	Fox Sports 1			
+BBC: News at Six	BBC: News at Six			
+NBA: Lakers vs Celtics	NBA: Lakers vs Celtics			
+ESPNᶠᴴᴰ	ESPN	FHD		
+beIN Sports 1 ᴿᴬᵂ	beIN Sports 1			
+Sky Cinema ⁴ᴷ ⁶⁰ᶠᵖˢ	Sky Cinema	4K		
+Discovery ʜᴅ	Discovery	HD		
+🔴 LIVE: Champions League	Champions League			
+● AR ┃ MBC 1	MBC 1			AR
+4K: Planet Earth II	Planet Earth II	4K		
+Planet Earth [HEVC 4K]	Planet Earth	4K		
+Dune Part Two (2024) [MULTI-SUB]	Dune Part Two		2024	
+|NF| Stranger Things	Stranger Things			
+NF - Wednesday S01E03 Friend or Woe	Wednesday S01E03 Friend or Woe			
+US| NBA TV ᵁᴴᴰ ⁵⁰ᶠᵖˢ	NBA TV	4K		US
+Show Name S01E02 Pilot HD	Show Name S01E02 Pilot	HD		
+EN - Great Show (2019) S02E05	Great Show S02E05		2019	EN
+##### SPORTS #####	##### SPORTS #####			
+|US|	US			
+HD	HD			
+Channel 4 HD	Channel 4	HD		
+Канал 1 HD	Канал 1	HD		
+الجزيرة HD	الجزيرة	HD		
+Amélie (2001)	Amélie		2001	
+Ocean's Eleven [VIP]	Ocean's Eleven			
+Plain Channel	Plain Channel			
+http://example.com/live/1.ts	http://example.com/live/1.ts			
+PRIME| ABC30 FRESNO ᴿᴬᵂ	ABC30 FRESNO			
+UK-NOWTV| TNT SPORT (UHD/4K)	TNT SPORT	4K		UK
+UK-BBCI| BBC RADIO NAN GAIDHEAL	BBC RADIO NAN GAIDHEAL			UK
+CHAMP | Stoke City	Stoke City			
+HBO Max | Event 26	HBO Max | Event 26			
+US (Peacock 077) | Bulls vs. Pacers (2027-01-04 18:30:05)	Bulls vs. Pacers · Jan 4 18:30			US
+US (P+) UEFA Champions League 11	UEFA Champions League 11			US
+US (ESPN+ 248) | NBA: Knicks vs. Heat (2026-12-12 20:00:20)	NBA: Knicks vs. Heat · Dec 12 20:00			US
+NO EVENT STREAMING NOW - | 8K EXCLUSIVE | GB: DAZN PPV 3	NO EVENT STREAMING NOW - | GB: DAZN PPV 3			
+NCAA Men`s Basketball	NCAA Men's Basketball			
+EN - Legionnaire (1998) VAN DAMME	Legionnaire		1998	EN
+EN - Love Me (2000) (FRENCH ENG-SUB)	Love Me		2000	EN
+EN - Glory 4K (1989) DENZEL WASHINGTON	Glory	4K	1989	EN
+EN - TMNT (2007) Teenage Mutant Ninja Turtles	TMNT		2007	EN
+EN - Friends 4K (1994–2004) S02 E17	Friends 4K S02 E17		1994	EN
+EN - Happy Endings (2011-2020) S02 E21	Happy Endings S02 E21		2011	EN
+EN - Trumpton (1967) (GB) S01 E01	Trumpton (GB) S01 E01		1967	EN
+EN - Man vs Baby (2025) MR BEAN S01 E04	Man vs Baby S01 E04		2025	EN
+EN- Into the Night (2020) S01 E01	Into the Night S01 E01		2020	EN
+EN -A Little Something Extra (2024)	A Little Something Extra		2024	EN

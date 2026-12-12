@@ -19,9 +19,9 @@ public sealed class XtreamLibrary(HttpClient http, XtreamAccount account) : IVod
 
         return new VodCatalog(
             XtreamParser.Categories(categories.RootElement),
-            kind == VodKind.Movie
+            Duplicates.MergeVod(kind == VodKind.Movie
                 ? XtreamParser.Movies(items.RootElement, account)
-                : XtreamParser.Series(items.RootElement));
+                : XtreamParser.Series(items.RootElement)));
     }
 
     public async Task<VodDetails> GetDetailsAsync(VodItem item, CancellationToken ct = default)
@@ -32,8 +32,20 @@ public sealed class XtreamLibrary(HttpClient http, XtreamAccount account) : IVod
             return XtreamParser.MovieDetails(doc.RootElement);
         }
 
-        using var series = await GetJsonAsync(account.ApiUrl("get_series_info", $"&series_id={Uri.EscapeDataString(item.Id)}"), ct);
-        return XtreamParser.SeriesDetails(series.RootElement, account);
+        // A merged series lists its other versions' ids: use the first one that has episodes.
+        VodDetails? first = null;
+        foreach (var id in (IEnumerable<string>)[item.Id, .. item.Alternates ?? []])
+        {
+            try
+            {
+                using var series = await GetJsonAsync(account.ApiUrl("get_series_info", $"&series_id={Uri.EscapeDataString(id)}"), ct);
+                var details = XtreamParser.SeriesDetails(series.RootElement, account);
+                if (details.Seasons is { Count: > 0 }) return details;
+                first ??= details;
+            }
+            catch (Exception) when (id != item.Id && !ct.IsCancellationRequested) { } // a backup version failed: keep what we have
+        }
+        return first ?? VodDetails.None;
     }
 
     private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
@@ -49,12 +61,15 @@ public sealed class XtreamLibrary(HttpClient http, XtreamAccount account) : IVod
 /// </summary>
 public static class XtreamParser
 {
-    public static List<VodCategory> Categories(JsonElement root) =>
-        Array(root)
-            .Select(c => (Id: Str(c, "category_id"), Name: Str(c, "category_name")))
+    public static List<VodCategory> Categories(JsonElement root)
+    {
+        var categories = Array(root)
+            .Select(c => (Id: Str(c, "category_id"), Name: Str(c, "category_name") ?? "Other"))
             .Where(c => c.Id is not null)
-            .Select(c => new VodCategory(c.Id!, c.Name ?? "Other"))
             .ToList();
+        var names = TitleCleaner.CleanGroups(categories.Select(c => c.Name));
+        return categories.Select(c => new VodCategory(c.Id!, names[c.Name])).ToList();
+    }
 
     public static List<VodItem> Movies(JsonElement root, XtreamAccount account) =>
         Array(root)
@@ -63,11 +78,12 @@ public static class XtreamParser
                 var id = Str(m, "stream_id");
                 if (id is null) return null;
                 var name = Str(m, "name") ?? "Untitled";
-                return new VodItem(VodKind.Movie, id, name,
+                var clean = TitleCleaner.Clean(name);
+                return new VodItem(VodKind.Movie, id, clean.Display,
                     PosterUrl: Url(Str(m, "stream_icon", "cover")),
                     CategoryId: Str(m, "category_id"),
                     Rating: Num(m, "rating"),
-                    Year: VodText.Year(name, Str(m, "year", "releaseDate", "releasedate")),
+                    Year: VodText.Year(name, Str(m, "year", "releaseDate", "releasedate")) ?? clean.Year,
                     Added: Unix(m, "added"),
                     StreamUrl: account.MovieUrl(id, Str(m, "container_extension")));
             })
@@ -81,11 +97,12 @@ public static class XtreamParser
                 var id = Str(s, "series_id");
                 if (id is null) return null;
                 var name = Str(s, "name") ?? "Untitled";
-                return new VodItem(VodKind.Series, id, name,
+                var clean = TitleCleaner.Clean(name);
+                return new VodItem(VodKind.Series, id, clean.Display,
                     PosterUrl: Url(Str(s, "cover", "stream_icon")),
                     CategoryId: Str(s, "category_id"),
                     Rating: Num(s, "rating"),
-                    Year: VodText.Year(name, Str(s, "releaseDate", "release_date", "year")),
+                    Year: VodText.Year(name, Str(s, "releaseDate", "release_date", "year")) ?? clean.Year,
                     Added: Unix(s, "last_modified", "added"));
             })
             .OfType<VodItem>()
@@ -130,7 +147,7 @@ public static class XtreamParser
             var season = (int)(Num(e, "season") ?? 1);
             var number = (int)(Num(e, "episode_num") ?? 0);
             return new Episode(id, season, number,
-                Title: Str(e, "title") ?? $"Episode {number}",
+                Title: TitleCleaner.EpisodeTitle(Str(e, "title"), number),
                 StreamUrl: account.EpisodeUrl(id, Str(e, "container_extension")),
                 Plot: epInfo is { } p1 ? Str(p1, "plot") : null,
                 Duration: epInfo is { } p2 ? Str(p2, "duration") : null,

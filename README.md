@@ -22,8 +22,25 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 ## Features
 
 - M3U / M3U8 playlists from a URL or a local file (`tvg-id`, `tvg-logo`, `group-title`, `#EXTGRP`)
+- **Tidy names** (all three apps): provider clutter is removed from channel, movie, series, episode and group names.
+  `|US| ESPN ᴴᴰ ★` shows as `ESPN HD`, `EN - The Matrix (1999) [4K]` as `The Matrix 4K` (with 1999 as its year), and
+  the group `|UK| SPORTS` as `Sports`. Country prefixes on groups are kept (`US · Sports`) only when the playlist
+  has several countries. The quality stays in the name so HD and 4K copies can be told apart; the provider's name
+  is still used to match the TV guide. The rules are in `TitleCleaner` (C#, Kotlin and BrightScript), and all three
+  are tested against `samples/title-cleaner-cases.tsv`; add a line there when a name comes out wrong.
+- **One entry per channel** (all three apps): a channel listed in several qualities ("ESPN FHD", "ESPN HD", "ESPN 4K") is shown once. It plays full HD first, and if that stream fails, the next version plays by itself. Movies and series listed more than once are merged the same way, and a movie listed in several categories appears in each of them.
+- **Movie and series details from TMDB** (all three apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
+- **Guide matching** (Windows and Android): channels whose guide id is missing or written differently still get
+  their guide, matched by name ("Sky Atlantic HD" → `SkyAtlantic.uk`), by a US station's call sign ("(KCAL)"), with the
+  country from the group or name deciding between look-alikes. When two guide channels fit equally, none is used.
+  Channels with no logo get the guide's. Episode details show with the programme: "New · S2 E5 · episode title ·
+  category". (Roku gets its guide from the provider for each channel, so it needs no matching.)
+- **Channel logos from iptv-org** (Windows and Android, off by default; turn on in settings): channels that neither
+  the playlist nor the guide gives a logo get one from the public [iptv-org](https://github.com/iptv-org/database)
+  channel database, matched by guide id, call sign or name, and only within the channel's own country. The lists
+  (about 14 MB) are downloaded at most once a week and kept as a small cache file; adult channels are left out.
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,
   a now-line, programme details on click, double-click a current programme or click a channel name to watch.
   Scroll time with **Shift+wheel**, **←/→** or the bottom scrollbar; **Now** jumps back to the current time.
