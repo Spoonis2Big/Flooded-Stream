@@ -67,19 +67,20 @@ public sealed partial class PlaylistLibrary : IVodLibrary
     private VodCatalog MovieCatalog()
     {
         var items = _movies.Select(m => new VodItem(VodKind.Movie, m.StreamUrl, m.Name, m.LogoUrl, m.Group,
-            Year: VodText.Year(m.Name), StreamUrl: m.StreamUrl)).ToList();
+            Year: TitleCleaner.Clean(m.OriginalName).Year ?? VodText.Year(m.OriginalName), StreamUrl: m.StreamUrl)).ToList();
         return new VodCatalog(CategoriesOf(_movies), items);
     }
 
     private VodCatalog SeriesCatalog()
     {
         var shows = _episodes
-            .GroupBy(e => ShowKey(e.Name))
+            .GroupBy(e => ShowKey(e))
             .Select(g =>
             {
                 var first = g.First();
-                return new VodItem(VodKind.Series, g.Key, ParseEpisode(first.Name).Show, first.LogoUrl, first.Group,
-                    Year: VodText.Year(first.Name));
+                var clean = TitleCleaner.Clean(first.OriginalName);
+                return new VodItem(VodKind.Series, g.Key, ParseEpisode(clean.Title).Show, first.LogoUrl, first.Group,
+                    Year: clean.Year ?? VodText.Year(first.OriginalName));
             })
             .ToList();
         return new VodCatalog(CategoriesOf(_episodes), shows);
@@ -88,9 +89,10 @@ public sealed partial class PlaylistLibrary : IVodLibrary
     private Dictionary<string, List<Episode>> EpisodesByShow() => _episodesByShow ??= _episodes
         .Select((c, index) =>
         {
-            var (show, season, number, title) = ParseEpisode(c.Name);
-            return (Key: ShowKey(c.Name), Episode: new Episode(c.StreamUrl, season, number == 0 ? index + 1 : number,
-                string.IsNullOrWhiteSpace(title) ? c.Name : title, c.StreamUrl, ImageUrl: c.LogoUrl));
+            var (show, season, number, title) = ParseEpisode(TitleCleaner.Clean(c.OriginalName).Title);
+            if (number == 0) (number, title) = (index + 1, show); // no "S01E02": a one-episode show, named as it is
+            return (Key: ShowKey(c), Episode: new Episode(c.StreamUrl, season, number,
+                string.IsNullOrWhiteSpace(title) ? $"Episode {number}" : title, c.StreamUrl, ImageUrl: c.LogoUrl));
         })
         .GroupBy(x => x.Key)
         .ToDictionary(g => g.Key, g => g.Select(x => x.Episode).ToList());
@@ -98,7 +100,9 @@ public sealed partial class PlaylistLibrary : IVodLibrary
     private static List<VodCategory> CategoriesOf(IEnumerable<Channel> entries) =>
         entries.Select(e => e.Group).OfType<string>().Distinct().Select(g => new VodCategory(g, g)).ToList();
 
-    private static string ShowKey(string name) => ParseEpisode(name).Show.ToLowerInvariant();
+    /// <summary>Episodes are grouped by the cleaned show name, so "EN - Show (2019) S01E01" and "Show S01E02" match.</summary>
+    private static string ShowKey(Channel episode) =>
+        ParseEpisode(TitleCleaner.Clean(episode.OriginalName).Title).Show.ToLowerInvariant();
 
     /// <summary>"Show Name S02 E05 Title" → ("Show Name", 2, 5, "Title"). Unmatched names are one-episode shows.</summary>
     public static (string Show, int Season, int Episode, string Title) ParseEpisode(string name)

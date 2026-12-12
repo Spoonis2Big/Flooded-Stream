@@ -19,7 +19,9 @@ function fsXtreamVodItems(json as Dynamic, kind as String, account as Object) as
             id = fsFirst(e, ["stream_id"])
         end if
         if id <> "" then
-            title = fsFirst(e, ["name", "title"])
+            rawTitle = fsFirst(e, ["name", "title"])
+            clean = fsCleanName(rawTitle)
+            title = clean.display
             if title = "" then title = "Untitled"
             item = {
                 kind: kind,
@@ -31,14 +33,15 @@ function fsXtreamVodItems(json as Dynamic, kind as String, account as Object) as
             }
             if kind = "series" then
                 item.poster = fsUrlOrEmpty(fsFirst(e, ["cover", "stream_icon"]))
-                item.year = fsVodYear(title, fsFirst(e, ["releaseDate", "release_date", "year"]))
+                item.year = fsVodYear(rawTitle, fsFirst(e, ["releaseDate", "release_date", "year"]))
                 item.added = fsToInt(fsFirst(e, ["last_modified", "added"]))
             else
                 item.poster = fsUrlOrEmpty(fsFirst(e, ["stream_icon", "cover"]))
-                item.year = fsVodYear(title, fsFirst(e, ["year", "releaseDate", "releasedate"]))
+                item.year = fsVodYear(rawTitle, fsFirst(e, ["year", "releaseDate", "releasedate"]))
                 item.added = fsToInt(fsFirst(e, ["added"]))
                 item.url = fsXtreamMovieUrl(account, id, fsFirst(e, ["container_extension"]))
             end if
+            if item.year = "" then item.year = clean.year
             items.Push(item)
         end if
     end for
@@ -198,8 +201,7 @@ function fsXtreamSeriesDetails(json as Dynamic, account as Object) as Object
                     season = fsToInt(fsFirst(e, ["season"]))
                     if season = 0 then season = 1
                     number = fsToInt(fsFirst(e, ["episode_num"]))
-                    title = fsFirst(e, ["title"])
-                    if title = "" then title = "Episode " + number.ToStr()
+                    title = fsCleanEpisodeTitle(fsFirst(e, ["title"]), number)
                     epInfo = e["info"]
                     episode = { id: id, season: season, number: number, title: title, url: fsXtreamEpisodeUrl(account, id, fsFirst(e, ["container_extension"])), plot: "", duration: "", image: "" }
                     if type(epInfo) = "roAssociativeArray" then

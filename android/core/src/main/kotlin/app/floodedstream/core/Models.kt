@@ -2,7 +2,10 @@ package app.floodedstream.core
 
 import java.time.Instant
 
-/** A single live channel from an M3U playlist. */
+/**
+ * A single live channel from an M3U playlist. [name] is the name shown, tidied by [TitleCleaner];
+ * [rawName] is the name as the provider sent it, when it differs.
+ */
 data class Channel(
     val name: String,
     val streamUrl: String,
@@ -10,9 +13,12 @@ data class Channel(
     val logoUrl: String? = null,
     val tvgId: String? = null,
     val tvgName: String? = null,
+    val rawName: String? = null,
 ) {
+    val originalName: String get() = rawName ?: name
+
     /** Key used to match this channel against XMLTV guide data. */
-    val epgKey: String get() = tvgId?.takeIf { it.isNotBlank() } ?: tvgName ?: name
+    val epgKey: String get() = tvgId?.takeIf { it.isNotBlank() } ?: tvgName ?: originalName
 }
 
 /** One programme (show) from XMLTV guide data. */

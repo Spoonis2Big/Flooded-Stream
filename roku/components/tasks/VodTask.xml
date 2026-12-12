@@ -17,6 +17,7 @@
     </interface>
     <script type="text/brightscript" uri="VodTask.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/TitleCleaner.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Http.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />

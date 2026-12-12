@@ -148,7 +148,7 @@ class XtreamParserTests {
 
         assertEquals(2, movies.size)
         val m = movies[0]
-        assertEquals(listOf<Any?>("101", "Big Movie (2019)", "http://img/1.jpg", "7", 7.4, 2019), listOf(m.id, m.name, m.posterUrl, m.categoryId, m.rating, m.year))
+        assertEquals(listOf<Any?>("101", "Big Movie", "http://img/1.jpg", "7", 7.4, 2019), listOf(m.id, m.name, m.posterUrl, m.categoryId, m.rating, m.year))
         assertEquals("http://h/movie/u/p/101.mkv", m.streamUrl)
         assertEquals(Instant.ofEpochSecond(1700000000), m.added)
         assertEquals("2019  ·  ★ 7.4", m.subtitle)

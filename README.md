@@ -22,6 +22,12 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 ## Features
 
 - M3U / M3U8 playlists from a URL or a local file (`tvg-id`, `tvg-logo`, `group-title`, `#EXTGRP`)
+- **Tidy names** (all three apps): provider clutter is removed from channel, movie, series, episode and group names.
+  `|US| ESPN ᴴᴰ ★` shows as `ESPN HD`, `EN - The Matrix (1999) [4K]` as `The Matrix 4K` (with 1999 as its year), and
+  the group `|UK| SPORTS` as `Sports`. Country prefixes on groups are kept (`US · Sports`) only when the playlist
+  has several countries. The quality stays in the name so HD and 4K copies can be told apart; the provider's name
+  is still used to match the TV guide. The rules are in `TitleCleaner` (C#, Kotlin and BrightScript), and all three
+  are tested against `samples/title-cleaner-cases.tsv`; add a line there when a name comes out wrong.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,

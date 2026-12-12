@@ -42,7 +42,23 @@ public static partial class M3uParser
             }
         }
 
-        return channels;
+        return Tidy(channels);
+    }
+
+    /// <summary>Clean channel and group names (see <see cref="TitleCleaner"/>); the original name is kept for guide matching.</summary>
+    public static List<Channel> Tidy(List<Channel> channels)
+    {
+        var groups = TitleCleaner.CleanGroups(channels.Select(c => c.Group));
+        return channels.Select(c =>
+        {
+            var name = TitleCleaner.Clean(c.Name).Display;
+            return c with
+            {
+                Name = name.Length > 0 ? name : c.Name,
+                RawName = name == c.Name ? null : c.Name,
+                Group = c.Group is null ? null : groups[c.Group],
+            };
+        }).ToList();
     }
 
     private static Channel BuildChannel(string? info, string? extGroup, string url)

@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared with the Android and Roku tests. -->
+    <None Include="..\..\samples\title-cleaner-cases.tsv" Link="title-cleaner-cases.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\FadedStreamz.Core\FadedStreamz.Core.csproj" />
   </ItemGroup>
 

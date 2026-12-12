@@ -46,20 +46,25 @@ object XtreamParser {
         JsonNull
     }
 
-    fun categories(root: JsonElement): List<VodCategory> = array(root).mapNotNull { c ->
-        val id = str(c, "category_id") ?: return@mapNotNull null
-        VodCategory(id, str(c, "category_name") ?: "Other")
+    fun categories(root: JsonElement): List<VodCategory> {
+        val categories = array(root).mapNotNull { c ->
+            val id = str(c, "category_id") ?: return@mapNotNull null
+            id to (str(c, "category_name") ?: "Other")
+        }
+        val names = TitleCleaner.cleanGroups(categories.map { it.second })
+        return categories.map { (id, name) -> VodCategory(id, names.getValue(name)) }
     }
 
     fun movies(root: JsonElement, account: XtreamAccount): List<VodItem> = array(root).mapNotNull { m ->
         val id = str(m, "stream_id") ?: return@mapNotNull null
         val name = str(m, "name") ?: "Untitled"
+        val clean = TitleCleaner.clean(name)
         VodItem(
-            VodKind.Movie, id, name,
+            VodKind.Movie, id, clean.display,
             posterUrl = url(str(m, "stream_icon", "cover")),
             categoryId = str(m, "category_id"),
             rating = num(m, "rating"),
-            year = VodText.year(name, str(m, "year", "releaseDate", "releasedate")),
+            year = VodText.year(name, str(m, "year", "releaseDate", "releasedate")) ?: clean.year,
             added = unix(m, "added"),
             streamUrl = account.movieUrl(id, str(m, "container_extension")),
         )
@@ -68,12 +73,13 @@ object XtreamParser {
     fun series(root: JsonElement): List<VodItem> = array(root).mapNotNull { s ->
         val id = str(s, "series_id") ?: return@mapNotNull null
         val name = str(s, "name") ?: "Untitled"
+        val clean = TitleCleaner.clean(name)
         VodItem(
-            VodKind.Series, id, name,
+            VodKind.Series, id, clean.display,
             posterUrl = url(str(s, "cover", "stream_icon")),
             categoryId = str(s, "category_id"),
             rating = num(s, "rating"),
-            year = VodText.year(name, str(s, "releaseDate", "release_date", "year")),
+            year = VodText.year(name, str(s, "releaseDate", "release_date", "year")) ?: clean.year,
             added = unix(s, "last_modified", "added"),
         )
     }
@@ -113,7 +119,7 @@ object XtreamParser {
                 id,
                 season = num(e, "season")?.toInt() ?: 1,
                 number = number,
-                title = str(e, "title") ?: "Episode $number",
+                title = TitleCleaner.episodeTitle(str(e, "title"), number),
                 streamUrl = account.episodeUrl(id, str(e, "container_extension")),
                 plot = epInfo?.let { str(it, "plot") },
                 duration = epInfo?.let { str(it, "duration") },

@@ -26,7 +26,16 @@ object M3uParser {
                 }
             }
         }
-        return channels
+        return tidy(channels)
+    }
+
+    /** Clean channel and group names (see [TitleCleaner]); the original name is kept for guide matching. */
+    fun tidy(channels: List<Channel>): List<Channel> {
+        val groups = TitleCleaner.cleanGroups(channels.map { it.group })
+        return channels.map { c ->
+            val name = TitleCleaner.clean(c.name).display.ifEmpty { c.name }
+            c.copy(name = name, rawName = if (name == c.name) null else c.name, group = c.group?.let { groups[it] })
+        }
     }
 
     private fun buildChannel(info: String?, extGroup: String?, url: String): Channel {

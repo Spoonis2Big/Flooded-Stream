@@ -1,7 +1,8 @@
 ' Parses extended M3U / M3U8 IPTV playlists. A BrightScript port of src/FadedStreamz.Core/M3uParser.cs.
 '
-' Returns an array of channels: { name, url, group, logo, tvgId, tvgName, streamId } (missing values are "";
-' streamId is only known for channels from the Xtream API).
+' Returns an array of channels: { name, url, group, logo, tvgId, tvgName, streamId, rawName } (missing values are "";
+' streamId is only known for channels from the Xtream API). Names and groups are tidied by fsCleanName (TitleCleaner.brs);
+' rawName is the provider's name when it differs.
 
 function fsParseM3u(text as String) as Object
     channels = []
@@ -29,11 +30,29 @@ function fsParseM3u(text as String) as Object
         end if
     end for
 
+    fsTidyChannels(channels)
     return channels
 end function
 
+' Cleans channel and group names in place (see TitleCleaner.brs), keeping the provider's name in rawName.
+sub fsTidyChannels(channels as Object)
+    groups = []
+    for each c in channels
+        groups.Push(c.group)
+    end for
+    names = fsCleanGroups(groups)
+    for each c in channels
+        clean = fsCleanName(c.name).display
+        if clean <> "" and clean <> c.name then
+            c.rawName = c.name
+            c.name = clean
+        end if
+        if c.group <> "" then c.group = names[c.group]
+    end for
+end sub
+
 function fsM3uChannel(info as String, extGroup as String, url as String) as Object
-    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "", streamId: "" }
+    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "", streamId: "", rawName: "" }
 
     comma = fsM3uTitleComma(info)
     header = info
@@ -59,7 +78,8 @@ function fsM3uChannel(info as String, extGroup as String, url as String) as Obje
         logo: fsStr(attrs["tvg-logo"]),
         tvgId: fsStr(attrs["tvg-id"]),
         tvgName: tvgName,
-        streamId: ""
+        streamId: "",
+        rawName: ""
     }
 end function
 

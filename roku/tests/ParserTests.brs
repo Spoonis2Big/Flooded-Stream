@@ -21,6 +21,9 @@ sub Main()
     testVodRecentAndSearch()
     testVodDetails()
     testTheme()
+    testTitleCleanerCases()
+    testTitleCleanerGroupsAndEpisodes()
+    testTitleCleanerInPlaylists()
 
     if m.failures = 0 then
         print "ALL PASSED (" + m.passes.ToStr() + " checks)"
@@ -216,6 +219,7 @@ sub testVodItems()
     account = fsXtreamAccount("http://h", "u", "p")
     movies = fsXtreamVodItems(ParseJson("[{""stream_id"":7,""name"":""Paper Moons (2011)"",""stream_icon"":""http://i/7.png"",""rating"":""6.86"",""added"":""1700000000"",""category_id"":""2"",""container_extension"":""mkv""},{""name"":""no id""}]"), "movie", account)
     check("movies count", movies.Count(), 1)
+    check("movie title without year", movies[0].title, "Paper Moons")
     check("movie url", movies[0].url, "http://h/movie/u/p/7.mkv")
     check("movie year from title", movies[0].year, "2011")
     check("movie rating", movies[0].rating, "6.9 / 10")
@@ -284,4 +288,56 @@ sub testTheme()
     check("initials with number", fsInitials("Channel 4"), "C4")
     check("initials one word", fsInitials("Discovery"), "DI")
     check("rating number", fsRatingNumber("7.5 / 10"), "7.5")
+end sub
+
+' The cases in samples/title-cleaner-cases.tsv (shared with the Windows and Android tests); scripts/test.js turns
+' them into titleCleanerCases().
+sub testTitleCleanerCases()
+    cases = titleCleanerCases()
+    check("title cases loaded", cases.Count() > 30, true)
+    for each c in cases
+        clean = fsCleanName(c[0])
+        check("clean [" + c[0] + "]", [clean.title, clean.quality, clean.year, clean.country].Join("|"), [c[1], c[2], c[3], c[4]].Join("|"))
+    end for
+    check("display keeps quality", fsCleanName("|US| ESPN " + Chr(&h1D34) + Chr(&h1D30)).display, "ESPN HD")
+    check("display without quality", fsCleanName("US: ESPN").display, "ESPN")
+    check("best quality wins", fsCleanName("Sky Cinema [HD] 4K").display, "Sky Cinema 4K")
+end sub
+
+sub testTitleCleanerGroupsAndEpisodes()
+    one = fsCleanGroups(["|US| SPORTS " + Chr(&h1D34) + Chr(&h1D30), "US: NEWS", "US| NFL GAME PASS", "Kids & Family", ""])
+    check("one country: prefix dropped", one["|US| SPORTS " + Chr(&h1D34) + Chr(&h1D30)], "Sports HD")
+    check("one country: news", one["US: NEWS"], "News")
+    check("acronyms stay", one["US| NFL GAME PASS"], "NFL Game Pass")
+    check("mixed case untouched", one["Kids & Family"], "Kids & Family")
+
+    several = fsCleanGroups(["|US| SPORTS", "|UK| SPORTS", "ESPN+ EVENTS", "|AR|"])
+    check("several countries: US", several["|US| SPORTS"], "US " + Chr(183) + " Sports")
+    check("several countries: UK", several["|UK| SPORTS"], "UK " + Chr(183) + " Sports")
+    check("keep-upper word", several["ESPN+ EVENTS"], "ESPN+ Events")
+    check("only a code", several["|AR|"], "AR")
+
+    check("episode title", fsCleanEpisodeTitle("Great Show - S01E02 - Pilot", 2), "Pilot")
+    check("episode without title", fsCleanEpisodeTitle("EN - Great Show S01E03", 3), "Episode 3")
+    check("episode plain title", fsCleanEpisodeTitle("The One Where It Ends", 4), "The One Where It Ends")
+    check("episode no title", fsCleanEpisodeTitle(invalid, 5), "Episode 5")
+end sub
+
+sub testTitleCleanerInPlaylists()
+    q = Chr(34)
+    text = "#EXTM3U" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|US| NEWS" + q + ",|US| CNN " + Chr(&h1D34) + Chr(&h1D30) + Chr(10) + "http://h/live/u/p/1.ts" + Chr(10)
+    text = text + "#EXTINF:-1 group-title=" + q + "|US| NEWS" + q + ",BBC One" + Chr(10) + "http://h/live/u/p/2.ts" + Chr(10)
+    channels = fsParseM3u(text)
+    check("playlist name cleaned", channels[0].name, "CNN HD")
+    check("playlist raw name kept", channels[0].rawName, "|US| CNN " + Chr(&h1D34) + Chr(&h1D30))
+    check("playlist group cleaned", channels[0].group, "News")
+    check("clean name: no raw name", channels[1].rawName, "")
+
+    categories = ParseJson("[{""category_id"":""1"",""category_name"":""|EN| ACTION""},{""category_id"":""2"",""category_name"":""|FR| ACTION""}]")
+    streams = ParseJson("[{""stream_id"":1,""name"":""EN: Big News FHD"",""category_id"":""1""}]")
+    live = fsXtreamLiveChannels(streams, categories, fsXtreamAccount("http://h", "u", "p"))
+    check("xtream live name", live[0].name, "Big News FHD")
+    check("xtream live raw name", live[0].rawName, "EN: Big News FHD")
+    check("xtream categories keep countries", live[0].group, "EN " + Chr(183) + " Action")
 end sub
