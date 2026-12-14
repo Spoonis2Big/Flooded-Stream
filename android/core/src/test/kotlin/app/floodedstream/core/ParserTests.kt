@@ -41,6 +41,21 @@ class M3uParserTests {
         val channels = M3uParser.parse("\uFEFF#EXTM3U\r\nhttp://a/1\r\n\r\n")
         assertEquals(listOf("http://a/1"), channels.map { it.name })
     }
+
+    @Test
+    fun `parses a stream and can skip movies and episodes`() {
+        val text = "\uFEFF#EXTM3U\r\n" +
+            "#EXTINF:-1 group-title=\"News\",News One\r\nhttp://p/live/u/p/1.ts\r\n" +
+            "#EXTINF:-1 group-title=\"Movies\",A Movie\r\nhttp://p/movie/u/p/2.mkv\r\n" +
+            "#EXTINF:-1 group-title=\"Shows\",A Show S01E01\r\nhttp://p/series/u/p/3.mkv\r\n" +
+            "#EXTINF:-1 group-title=\"News\",News Two\r\nhttp://p/live/u/p/4.ts\r\n"
+        val all = M3uParser.parse(text.byteInputStream())
+        assertEquals(M3uParser.parse(text), all)
+        assertEquals(4, all.size)
+        val live = M3uParser.parse(text.byteInputStream(), liveOnly = true)
+        assertEquals(listOf("News One", "News Two"), live.map { it.name })
+        assertEquals(listOf("News", "News"), live.map { it.group })
+    }
 }
 
 class XmltvParserTests {

@@ -250,7 +250,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, guideError = null) }
             try {
-                val (live, playlistLibrary) = PlaylistLibrary.split(loader.loadPlaylist(s.playlistSource))
+                // An Xtream login's movies and series come from its API, so its playlist is read for live TV only.
+                val playlist = loader.loadPlaylist(s.playlistSource, liveOnly = s.account != null)
+                val (live, playlistLibrary) = withContext(Dispatchers.Default) { PlaylistLibrary.split(playlist) }
                 vodLibrary = s.account?.let { XtreamLibrary(http, it) } ?: playlistLibrary.takeUnless { it.isEmpty }
                 _vod.update { it.copy(available = vodLibrary != null, movies = VodSection(), series = VodSection()) }
                 liveChannels = live
@@ -260,6 +262,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
+                return@launch
+            } catch (_: OutOfMemoryError) {
+                // Not an Exception: without this the app closes. What was loaded so far is garbage once we return.
+                _state.update { it.copy(loading = false, error = "This playlist is too large for this device's memory.") }
                 return@launch
             }
 

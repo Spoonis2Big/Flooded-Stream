@@ -1,16 +1,33 @@
 package app.floodedstream.core
 
+import java.io.InputStream
+
 /** Parses extended M3U / M3U8 IPTV playlists. Port of FadedStreamz.Core.M3uParser. */
 object M3uParser {
     private val attributeRegex = Regex("""([\w-]+)\s*=\s*"([^"]*)"""")
 
-    fun parse(text: String): List<Channel> {
+    fun parse(text: String): List<Channel> = parse(text.lineSequence())
+
+    /**
+     * Parses a playlist as it streams in, a line at a time: provider playlists run to tens of megabytes, and holding
+     * the whole file in memory (as bytes and again as text) is more than a phone or TV stick allows.
+     * With [liveOnly], movie and episode entries are skipped as they are read (for an Xtream login, whose movies and
+     * series come from its API instead).
+     */
+    fun parse(input: InputStream, liveOnly: Boolean = false): List<Channel> =
+        input.bufferedReader(Charsets.UTF_8).useLines { parse(it, liveOnly) }
+
+    private fun parse(lines: Sequence<String>, liveOnly: Boolean = false): List<Channel> {
         val channels = ArrayList<Channel>()
+        // The same group name is on thousands of entries: keep one copy of each.
+        val groupNames = HashMap<String, String>()
         var pendingInfo: String? = null
         var pendingGroup: String? = null
+        var first = true
 
-        for (raw in text.removePrefix("﻿").lineSequence()) {
-            val line = raw.trim()
+        for (raw in lines) {
+            val line = (if (first) raw.removePrefix("\uFEFF") else raw).trim()
+            first = false
             when {
                 line.isEmpty() -> Unit
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
@@ -20,7 +37,11 @@ object M3uParser {
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> pendingGroup = line.substring(8).trim()
                 line.startsWith("#") -> Unit // #EXTM3U header, #EXTVLCOPT, etc.
                 else -> {
-                    channels += buildChannel(pendingInfo, pendingGroup, line)
+                    if (!liveOnly || PlaylistLibrary.classify(line) == null) {
+                        val c = buildChannel(pendingInfo, pendingGroup, line)
+                        val group = c.group?.let { g -> groupNames.getOrPut(g) { g } }
+                        channels += if (group === c.group) c else c.copy(group = group)
+                    }
                     pendingInfo = null
                     pendingGroup = null
                 }
