@@ -33,8 +33,9 @@ final class PlayerController {
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var stallObserver: NSObjectProtocol?
 
-    init() {
-        player.allowsExternalPlayback = true
+    /// `tile`: a multiview tile, which never takes over AirPlay (four players would fight over it).
+    init(tile: Bool = false) {
+        player.allowsExternalPlayback = !tile
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time) }
         }
@@ -204,4 +205,9 @@ final class PlayerController {
     }
 
     func skip(_ seconds: Double) { seek(to: position + seconds) }
+
+    /// Multiview: only the tile being listened to has sound.
+    func setMuted(_ muted: Bool) {
+        if player.isMuted != muted { player.isMuted = muted }
+    }
 }

@@ -32,6 +32,11 @@ struct RootView: View {
                     .transition(.opacity)
                     .zIndex(2)
             }
+            if model.multiview != nil {
+                MultiviewView()
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
             if let playback = model.vodPlayback {
                 VodPlayerView(playback: playback)
                     .id(playback.id)
@@ -42,7 +47,8 @@ struct RootView: View {
         .animation(.spring(duration: 0.35), value: model.details?.item)
         .animation(.easeInOut(duration: 0.2), value: model.playing?.id)
         .animation(.easeInOut(duration: 0.2), value: model.vodPlayback?.id)
-        .onChange(of: model.playing != nil || model.vodPlayback != nil) { _, playing in
+        .animation(.easeInOut(duration: 0.2), value: model.multiview != nil)
+        .onChange(of: model.playing != nil || model.vodPlayback != nil || model.multiview != nil) { _, playing in
             Orientation.landscapeForPlayback(playing) // iPhone: players are full-screen landscape
         }
         .background(Color.black)
