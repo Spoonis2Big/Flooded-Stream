@@ -3,7 +3,7 @@ import Foundation
 public enum StreamURL {
     /// Playlist URLs usually carry the password: never put one in an error message as-is.
     public static func redact(_ url: String) -> String {
-        var s = replace(#"(?i)(password=)[^&]*"#, in: url, with: "$1***")
+        var s = replace(#"(?i)((?:password|api_key)=)[^&]*"#, in: url, with: "$1***")
         s = replace(#"(/(?:live|movie|series)/[^/]+/)[^/]+/"#, in: s, with: "$1***/")
         return s
     }

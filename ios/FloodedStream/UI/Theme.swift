@@ -70,6 +70,15 @@ enum Fmt {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// Providers send "01:31:00"; shown as "1h 31m", the same as TMDB's. Anything else is left as it is.
+    static func runtime(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let parts = text.split(separator: ":").map { Int($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 3, let h = parts[0], let m = parts[1], let s = parts[2] else { return text }
+        if h == 0 && m == 0 { return s > 0 ? "1m" : nil }
+        return h > 0 ? String(format: "%dh %02dm", h, m) : "\(m)m"
+    }
+
     static func remaining(_ p: WatchProgress) -> String? {
         guard p.duration > 0 else { return nil }
         let minutes = max(1, Int((p.duration - p.position) / 60))

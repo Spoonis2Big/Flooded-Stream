@@ -30,7 +30,29 @@ public enum M3UParser {
                 pendingGroup = nil
             }
         }
-        return channels
+        return tidy(channels)
+    }
+
+    /// Clean channel and group names (see `TitleCleaner`); the original name is kept for guide matching.
+    /// Live TV, movies and series are tidied separately, so that "|EN|" movie groups lose their prefix even when
+    /// live TV mixes US and UK groups. Live channel names in capitals are tidied too ("FOX NEWS" → "FOX News").
+    static func tidy(_ channels: [Channel]) -> [Channel] {
+        let kinds = channels.map { PlaylistLibrary.classify($0.streamUrl) }
+        var groups: [VodKind?: [String: String]] = [:]
+        for (kind, list) in Dictionary(grouping: channels.indices, by: { kinds[$0] }) {
+            groups[kind] = TitleCleaner.cleanGroups(list.map { channels[$0].group })
+        }
+        return zip(channels, kinds).map { channel, kind in
+            var c = channel
+            var name = TitleCleaner.clean(c.name).display
+            if kind == nil { name = TitleCleaner.fixCaps(name) }
+            if !name.isEmpty, name != c.name {
+                c.rawName = c.name
+                c.name = name
+            }
+            c.group = c.group.flatMap { groups[kind]?[$0] }
+            return c
+        }
     }
 
     private static func buildChannel(info: String?, extGroup: String?, url: String) -> Channel {

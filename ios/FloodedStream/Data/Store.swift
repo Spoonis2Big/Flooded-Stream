@@ -12,6 +12,25 @@ struct SourceSettings: Codable, Equatable {
     var password = ""
     var playlistUrl = ""
     var guideUrl = ""
+    /// The user's own TMDB API key or read access token, for movie and series details. Empty: not used.
+    var tmdbKey = ""
+    /// Fill missing channel logos from the iptv-org channel database (downloaded weekly, about 14 MB).
+    var iptvOrgLogos = false
+
+    init() {}
+
+    /// Settings saved by an earlier version lack the newer fields: keep the login rather than fail.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decodeIfPresent(Mode.self, forKey: .mode) ?? .xtream
+        server = try c.decodeIfPresent(String.self, forKey: .server) ?? ""
+        username = try c.decodeIfPresent(String.self, forKey: .username) ?? ""
+        password = try c.decodeIfPresent(String.self, forKey: .password) ?? ""
+        playlistUrl = try c.decodeIfPresent(String.self, forKey: .playlistUrl) ?? ""
+        guideUrl = try c.decodeIfPresent(String.self, forKey: .guideUrl) ?? ""
+        tmdbKey = try c.decodeIfPresent(String.self, forKey: .tmdbKey) ?? ""
+        iptvOrgLogos = try c.decodeIfPresent(Bool.self, forKey: .iptvOrgLogos) ?? false
+    }
 
     var isConfigured: Bool {
         switch mode {

@@ -24,8 +24,9 @@ public final class HTTP: @unchecked Sendable {
     }
 
     /// The whole response body.
-    public func data(_ url: String) async throws -> Data {
-        let request = try Self.request(url)
+    public func data(_ url: String, headers: [String: String] = [:]) async throws -> Data {
+        var request = try Self.request(url)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         let holder = TaskHolder()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in

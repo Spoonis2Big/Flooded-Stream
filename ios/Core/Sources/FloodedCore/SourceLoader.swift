@@ -18,9 +18,9 @@ public struct SourceLoader: Sendable {
         let file = try await fetch(source)
         defer { file.cleanup() }
         try Task.checkCancellation()
-        let programmes = XMLTVParser.parse(fileAt: file.url, from: from, until: until)
+        let guide = XMLTVParser.parseGuide(fileAt: file.url, from: from, until: until)
         try Task.checkCancellation()
-        return EPGIndex(programmes)
+        return EPGIndex(guide)
     }
 
     /// The source as a plain (decompressed) local file.

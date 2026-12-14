@@ -72,6 +72,22 @@ struct SettingsView: View {
             }
 
             Section {
+                field("TMDB key", "Optional", $draft.tmdbKey)
+            } header: {
+                Text("Movie & Series Details")
+            } footer: {
+                Text("Fills in posters, plots, cast and ratings your provider leaves out. Get a free key at themoviedb.org: sign up, then Settings › API. Either the API key or the read access token works. This product uses the TMDB API but is not endorsed or certified by TMDB.")
+            }
+
+            Section {
+                Toggle("Fill missing logos", isOn: $draft.iptvOrgLogos)
+            } header: {
+                Text("Channel Logos")
+            } footer: {
+                Text("Gives channels with no logo one from the public iptv-org channel database, matched by guide id, call sign or name in the channel's own country. Downloads about 14 MB once a week.")
+            }
+
+            Section {
                 Button {
                     model.save(draft)
                     if !firstRun { dismiss() }

@@ -11,7 +11,7 @@ struct VodHomeView: View {
         let m = Metrics(sizeClass)
         let section = model.section(kind)
         let items = section.catalog?.items ?? []
-        let byCategory = Dictionary(grouping: items, by: { $0.categoryId ?? "" })
+        let byCategory = section.itemsByCategory
         let rows = (section.catalog?.categories ?? []).compactMap { c -> CategoryRow? in
             guard let list = byCategory[c.id], !list.isEmpty else { return nil }
             return CategoryRow(category: c, items: list)
@@ -146,7 +146,7 @@ struct VodGridView: View {
         } else if categoryId == Self.recentId {
             items = section.recentlyAdded(200)
         } else if let categoryId {
-            items = (section.catalog?.items ?? []).filter { $0.categoryId == categoryId }
+            items = (section.catalog?.items ?? []).filter { $0.categoryIds.contains(categoryId) }
         } else {
             items = section.catalog?.items ?? []
         }
@@ -161,6 +161,7 @@ struct SearchView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
+    @State private var searching = false
 
     var body: some View {
         let m = Metrics(sizeClass)
@@ -205,7 +206,8 @@ struct SearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .darkNavigationBar()
         .toolbar(.visible, for: .navigationBar)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Channels, programmes, movies")
+        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Channels, programmes, movies")
+        .onAppear { if query.isEmpty { searching = true } } // ready to type
         .task {
             if model.vodAvailable {
                 model.loadVod(.movie)

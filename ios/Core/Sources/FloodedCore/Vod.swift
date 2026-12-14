@@ -26,9 +26,14 @@ public struct VodItem: Hashable, Sendable, Identifiable {
     public var added: Date?
     /// Movies only; series are played per episode.
     public var streamUrl: String?
+    /// Other versions: stream URLs of a movie, ids of a series.
+    public var alternates: [String]
+    /// Other categories a merged movie or series was listed in.
+    public var moreCategoryIds: [String]
 
     public init(kind: VodKind, id: String, name: String, posterUrl: String? = nil, categoryId: String? = nil,
-                rating: Double? = nil, year: Int? = nil, added: Date? = nil, streamUrl: String? = nil) {
+                rating: Double? = nil, year: Int? = nil, added: Date? = nil, streamUrl: String? = nil,
+                alternates: [String] = [], moreCategoryIds: [String] = []) {
         self.kind = kind
         self.id = id
         self.name = name
@@ -38,7 +43,15 @@ public struct VodItem: Hashable, Sendable, Identifiable {
         self.year = year
         self.added = added
         self.streamUrl = streamUrl
+        self.alternates = alternates
+        self.moreCategoryIds = moreCategoryIds
     }
+
+    /// Every category the item is listed in.
+    public var categoryIds: [String] { (categoryId.map { [$0] } ?? []) + moreCategoryIds }
+
+    /// A movie's preferred stream first, then its other versions.
+    public var streamUrls: [String] { streamUrl.map { [$0] + alternates } ?? [] }
 
     public var ratingText: String? {
         guard let rating, rating > 0 else { return nil }
@@ -70,9 +83,11 @@ public struct Episode: Hashable, Sendable, Identifiable {
     public var plot: String?
     public var duration: String?
     public var imageUrl: String?
+    /// Other versions of the same episode, tried in order when `streamUrl` fails.
+    public var alternates: [String]
 
     public init(id: String, season: Int, number: Int, title: String, streamUrl: String,
-                plot: String? = nil, duration: String? = nil, imageUrl: String? = nil) {
+                plot: String? = nil, duration: String? = nil, imageUrl: String? = nil, alternates: [String] = []) {
         self.id = id
         self.season = season
         self.number = number
@@ -81,7 +96,10 @@ public struct Episode: Hashable, Sendable, Identifiable {
         self.plot = plot
         self.duration = duration
         self.imageUrl = imageUrl
+        self.alternates = alternates
     }
+
+    public var streamUrls: [String] { [streamUrl] + alternates }
 
     public var label: String { String(format: "S%02dE%02d", season, number) }
 }
@@ -108,6 +126,10 @@ public struct VodDetails: Hashable, Sendable {
     public var releaseDate: String?
     public var backdropUrl: String?
     public var seasons: [Season]
+    /// From TMDB, when the provider has none.
+    public var posterUrl: String?
+    public var rating: Double?
+    public var year: Int?
 
     public init(plot: String? = nil, genre: String? = nil, cast: String? = nil, director: String? = nil, duration: String? = nil,
                 releaseDate: String? = nil, backdropUrl: String? = nil, seasons: [Season] = []) {

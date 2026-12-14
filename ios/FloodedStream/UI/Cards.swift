@@ -88,20 +88,25 @@ struct PosterCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Brand.glassStroke, lineWidth: 0.5))
                 .padding(.bottom, 6)
-            Text(item.name)
-                .foregroundStyle(.white)
-                .lineLimit(2, reservesSpace: false)
-                .padding(.horizontal, 4)
-            if let caption {
-                Text(caption.uppercased())
-                    .font(.subheadline)
-                    .foregroundStyle(Brand.sectionGrey)
-                    .lineLimit(1)
-                    .padding(.horizontal, 4)
+            // Room for two lines is always kept, so a long title never shrinks its poster or makes the row jump.
+            ZStack(alignment: .topLeading) {
+                texts("A\nA").hidden()
+                texts(item.name)
             }
+            .padding(.horizontal, 4)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: width)
         .contentShape(Rectangle())
+    }
+
+    private func texts(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundStyle(.white).lineLimit(2)
+            if let caption {
+                Text(caption.uppercased()).font(.subheadline).foregroundStyle(Brand.sectionGrey).lineLimit(1)
+            }
+        }
     }
 }
 
@@ -287,7 +292,7 @@ struct GradientCategoryCard: View {
             Spacer(minLength: 0)
             Text(name.uppercased()).font(.headline).foregroundStyle(.white).lineLimit(2)
             if count > 0 {
-                Text("\(count) channels").font(.footnote).foregroundStyle(.white.opacity(0.75))
+                Text(count == 1 ? "1 channel" : "\(count) channels").font(.footnote).foregroundStyle(.white.opacity(0.75))
             }
         }
         .padding(14)

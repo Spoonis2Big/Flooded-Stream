@@ -61,6 +61,9 @@ struct DetailsView: View {
                             episodes(item, seasons, selected)
                         }
                         cast(details)
+                        if let notice = state.notice {
+                            Text(notice).font(.footnote).foregroundStyle(Brand.tertiary).padding(.horizontal, 20).padding(.top, 20)
+                        }
                     }
                     .frame(maxWidth: 900, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +121,7 @@ struct DetailsView: View {
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
             }
-            let rest = [item.year.map(String.init), duration, genre].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: "  ·  ")
+            let rest = [item.year.map(String.init), Fmt.runtime(duration), genre].compactMap { $0 }.filter { !$0.isBlank }.joined(separator: "  ·  ")
             if !rest.isEmpty {
                 Text(rest).font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
             }
@@ -154,7 +157,8 @@ struct DetailsView: View {
                 Text("Couldn't load details: \(error)").font(.subheadline).foregroundStyle(Brand.secondary).multilineTextAlignment(.center)
             }
 
-            if let url = item.streamUrl ?? target?.episode?.streamUrl, !StreamURL.isPlayableByAVPlayer(url) {
+            let urls = target?.episode?.streamUrls ?? item.streamUrls
+            if let url = urls.first, !urls.contains(where: StreamURL.isPlayableByAVPlayer) {
                 Text("This video's format (\(URL(string: url)?.pathExtension.uppercased() ?? "?")) may not play on iPhone and iPad.")
                     .font(.footnote).foregroundStyle(Brand.tertiary).multilineTextAlignment(.center)
             }
@@ -279,7 +283,7 @@ private struct EpisodeRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(episode.number). \(episode.title)").fontWeight(.medium).foregroundStyle(.white).lineLimit(2)
-                let meta = [episode.label, episode.duration, progress.flatMap(Fmt.remaining)].compactMap { $0 }.filter { !$0.isBlank }
+                let meta = [episode.label, Fmt.runtime(episode.duration), progress.flatMap(Fmt.remaining)].compactMap { $0 }.filter { !$0.isBlank }
                 Text(meta.joined(separator: "  ·  ")).font(.footnote).foregroundStyle(Brand.sectionGrey).lineLimit(1)
                 if let plot = episode.plot, !plot.isBlank {
                     Text(plot).font(.footnote).foregroundStyle(Brand.secondary).lineLimit(2)

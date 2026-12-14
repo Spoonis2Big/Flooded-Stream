@@ -44,6 +44,10 @@ struct AirPlayButton: UIViewRepresentable {
 /// and controls that show on a tap and hide by themselves while playing.
 struct PlayerScaffold<Top: View, Center: View, Bottom: View>: View {
     var controller: PlayerController
+    /// Channel up / down, so a broken channel can be skipped from the error message.
+    var onStep: ((Int) -> Void)?
+    /// Keeps the controls up while the seek bar is being dragged.
+    var scrubbing = false
     @ViewBuilder var top: Top
     @ViewBuilder var center: Center
     @ViewBuilder var bottom: Bottom
@@ -56,7 +60,7 @@ struct PlayerScaffold<Top: View, Center: View, Bottom: View>: View {
             Color.black.ignoresSafeArea()
             VideoSurface(player: controller.player).ignoresSafeArea()
 
-            if controller.isBuffering && controller.error == nil {
+            if controller.isBuffering && controller.error == nil && !showControls {
                 ProgressView().controlSize(.large).tint(.white)
             }
 
@@ -78,8 +82,12 @@ struct PlayerScaffold<Top: View, Center: View, Bottom: View>: View {
                         VStack(spacing: 12) {
                             Image(systemName: "exclamationmark.triangle.fill").font(.largeTitle).foregroundStyle(Brand.star)
                             Text(error).multilineTextAlignment(.center).foregroundStyle(.white)
-                            Button("Try again") { controller.retry() }
-                                .buttonStyle(.borderedProminent)
+                            HStack(spacing: 20) {
+                                if let onStep { PlayerButton(systemImage: "backward.end.fill", label: "Previous channel", size: 44) { onStep(-1) } }
+                                Button("Try again") { controller.retry() }
+                                    .buttonStyle(.borderedProminent)
+                                if let onStep { PlayerButton(systemImage: "forward.end.fill", label: "Next channel", size: 44) { onStep(1) } }
+                            }
                         }
                         .padding(24)
                         .frame(maxWidth: 420)
@@ -101,6 +109,9 @@ struct PlayerScaffold<Top: View, Center: View, Bottom: View>: View {
         .persistentSystemOverlays(.hidden)
         .onAppear { scheduleHide() }
         .onDisappear { hideTask?.cancel() }
+        .onChange(of: scrubbing) { _, dragging in
+            if dragging { hideTask?.cancel() } else { scheduleHide() }
+        }
         .onChange(of: controller.isPlaying) { _, playing in
             if playing { scheduleHide() } else { withAnimation { showControls = true } }
         }
@@ -110,7 +121,7 @@ struct PlayerScaffold<Top: View, Center: View, Bottom: View>: View {
         hideTask?.cancel()
         hideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled, controller.isPlaying else { return }
+            guard !Task.isCancelled, controller.isPlaying, !scrubbing else { return }
             withAnimation(.easeInOut(duration: 0.3)) { showControls = false }
         }
     }
@@ -136,6 +147,21 @@ struct PlayerButton: View {
     }
 }
 
+/// Play / pause, or a spinner while the stream buffers.
+struct PlayPauseButton: View {
+    var controller: PlayerController
+
+    var body: some View {
+        if controller.isBuffering {
+            ProgressView().controlSize(.large).tint(.white).frame(width: 72, height: 72)
+        } else {
+            PlayerButton(systemImage: controller.isPlaying ? "pause.fill" : "play.fill", label: controller.isPlaying ? "Pause" : "Play", size: 72) {
+                controller.togglePlay()
+            }
+        }
+    }
+}
+
 // MARK: live TV
 
 /// Live channel: previous / next channel, what's on now with its progress, what's next.
@@ -151,10 +177,10 @@ struct LivePlayerView: View {
         }
         .onAppear {
             let c = PlayerController()
-            c.load(playing.channel.streamUrl, live: true)
+            c.load(playing.channel.streamUrls, live: true)
             controller = c
         }
-        .onChange(of: playing.id) { _, _ in controller?.load(playing.channel.streamUrl, live: true) }
+        .onChange(of: playing.id) { _, _ in controller?.load(playing.channel.streamUrls, live: true) }
         .onDisappear { controller?.tearDown() }
     }
 
@@ -164,7 +190,7 @@ struct LivePlayerView: View {
         let current = model.epg.now(channel, at: now)
         let next = model.epg.next(channel, at: now)
         let favorite = model.isFavorite(channel)
-        return PlayerScaffold(controller: controller) {
+        return PlayerScaffold(controller: controller, onStep: playing.channels.count > 1 ? { model.step($0) } : nil) {
             HStack(spacing: 12) {
                 GlassCircle(systemImage: "xmark", label: "Close") { model.stopPlaying() }
                 LogoArea(channel: channel, initialsSize: 14, padding: 4)
@@ -190,9 +216,7 @@ struct LivePlayerView: View {
                 if playing.channels.count > 1 {
                     PlayerButton(systemImage: "backward.end.fill", label: "Previous channel") { model.step(-1) }
                 }
-                PlayerButton(systemImage: controller.isPlaying ? "pause.fill" : "play.fill", label: controller.isPlaying ? "Pause" : "Play", size: 72) {
-                    controller.togglePlay()
-                }
+                PlayPauseButton(controller: controller)
                 if playing.channels.count > 1 {
                     PlayerButton(systemImage: "forward.end.fill", label: "Next channel") { model.step(1) }
                 }
@@ -207,6 +231,9 @@ struct LivePlayerView: View {
                         Text(Fmt.clock(current.stop)).font(.caption.monospacedDigit())
                     }
                     .foregroundStyle(Brand.secondary)
+                    if let extra = current.extra {
+                        Text(extra).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                    }
                     if let next {
                         Text("Next  \(Fmt.clock(next.start))  \(next.title)").font(.subheadline).foregroundStyle(Brand.secondary).lineLimit(1)
                     }
@@ -238,7 +265,7 @@ struct VodPlayerView: View {
         .onAppear {
             let c = PlayerController()
             c.onEnded = { finish(c, playNext: true) }
-            c.load(playback.record.streamUrl, live: false, start: playback.start)
+            c.load(playback.streamUrls, live: false, start: playback.start)
             controller = c
         }
         .onDisappear { controller?.tearDown() }
@@ -262,8 +289,8 @@ struct VodPlayerView: View {
     private func scaffold(_ controller: PlayerController) -> some View {
         let r = playback.record
         let shown = scrub ?? controller.position
-        let total = max(controller.duration, 1)
-        return PlayerScaffold(controller: controller) {
+        let total = max(controller.duration > 0 ? controller.duration : r.duration, 1) // the saved length until the video has loaded
+        return PlayerScaffold(controller: controller, scrubbing: scrub != nil) {
             HStack(spacing: 12) {
                 GlassCircle(systemImage: "xmark", label: "Close") { finish(controller, playNext: false) }
                 VStack(alignment: .leading, spacing: 2) {
@@ -276,9 +303,7 @@ struct VodPlayerView: View {
         } center: {
             HStack(spacing: 44) {
                 PlayerButton(systemImage: "gobackward.10", label: "Back 10 seconds") { controller.skip(-10) }
-                PlayerButton(systemImage: controller.isPlaying ? "pause.fill" : "play.fill", label: controller.isPlaying ? "Pause" : "Play", size: 72) {
-                    controller.togglePlay()
-                }
+                PlayPauseButton(controller: controller)
                 PlayerButton(systemImage: "goforward.10", label: "Forward 10 seconds") { controller.skip(10) }
             }
         } bottom: {

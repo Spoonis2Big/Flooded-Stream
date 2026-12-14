@@ -12,12 +12,15 @@ public struct PlaylistLibrary: VodLibrary {
         self.episodes = episodes
         var byShow: [String: [Episode]] = [:]
         for (index, c) in episodes.enumerated() {
-            let p = Self.parseEpisode(c.name)
-            let ep = Episode(id: c.streamUrl, season: p.season, number: p.episode == 0 ? index + 1 : p.episode,
-                             title: p.title.isBlank ? c.name : p.title, streamUrl: c.streamUrl, imageUrl: c.logoUrl)
-            byShow[Self.showKey(c.name), default: []].append(ep)
+            let p = Self.parseEpisode(TitleCleaner.clean(c.originalName).title)
+            // No "S01E02": a one-episode show, named as it is.
+            let number = p.episode == 0 ? index + 1 : p.episode
+            let title = p.episode == 0 ? p.show : p.title
+            let ep = Episode(id: c.streamUrl, season: p.season, number: number,
+                             title: title.isBlank ? "Episode \(number)" : title, streamUrl: c.streamUrl, imageUrl: c.logoUrl)
+            byShow[p.show.lowercased(), default: []].append(ep)
         }
-        episodesByShow = byShow
+        episodesByShow = byShow.mapValues(Duplicates.mergeEpisodes)
     }
 
     public var isEmpty: Bool { movies.isEmpty && episodes.isEmpty }
@@ -37,20 +40,22 @@ public struct PlaylistLibrary: VodLibrary {
     private func movieCatalog() -> VodCatalog {
         VodCatalog(
             categories: Self.categories(of: movies),
-            items: movies.map {
+            items: Duplicates.mergeVod(movies.map {
                 VodItem(kind: .movie, id: $0.streamUrl, name: $0.name, posterUrl: $0.logoUrl, categoryId: $0.group,
-                        year: VodText.year(name: $0.name), streamUrl: $0.streamUrl)
-            }
+                        year: TitleCleaner.clean($0.originalName).year ?? VodText.year(name: $0.originalName), streamUrl: $0.streamUrl)
+            })
         )
     }
 
     private func seriesCatalog() -> VodCatalog {
         VodCatalog(
             categories: Self.categories(of: episodes),
-            items: episodes.orderedGroups(by: { Self.showKey($0.name) }).map { key, group in
+            items: episodes.orderedGroups(by: Self.showKey).map { key, group in
                 let first = group[0]
-                return VodItem(kind: .series, id: key, name: Self.parseEpisode(first.name).show, posterUrl: first.logoUrl,
-                               categoryId: first.group, year: VodText.year(name: first.name))
+                let clean = TitleCleaner.clean(first.originalName)
+                return VodItem(kind: .series, id: key, name: Self.parseEpisode(clean.title).show, posterUrl: first.logoUrl,
+                               categoryId: first.group, year: clean.year ?? VodText.year(name: first.originalName),
+                               moreCategoryIds: group.compactMap(\.group).uniqued().filter { $0 != first.group })
             }
         )
     }
@@ -66,7 +71,7 @@ public struct PlaylistLibrary: VodLibrary {
     private static let episodePattern = try! NSRegularExpression(
         pattern: #"^(.+?)[\s._\-:]*S(\d{1,2})[\s._\-]*E(\d{1,3})\b[\s._\-:]*(.*)$"#, options: [.caseInsensitive])
 
-    /// Splits a playlist into live channels and on-demand entries.
+    /// Splits a playlist into live channels and on-demand entries. Live channels listed twice are merged.
     public static func split(_ channels: [Channel]) -> (live: [Channel], library: PlaylistLibrary) {
         var live: [Channel] = []
         var movies: [Channel] = []
@@ -78,7 +83,7 @@ public struct PlaylistLibrary: VodLibrary {
             case nil: live.append(c)
             }
         }
-        return (live, PlaylistLibrary(movies: movies, episodes: episodes))
+        return (Duplicates.mergeChannels(live), PlaylistLibrary(movies: movies, episodes: episodes))
     }
 
     public static func classify(_ url: String) -> VodKind? {
@@ -105,11 +110,13 @@ public struct PlaylistLibrary: VodLibrary {
         )
     }
 
-    private static func showKey(_ name: String) -> String { parseEpisode(name).show.lowercased() }
+    /// Episodes are grouped by the cleaned show name, so "EN - Show (2019) S01E01" and "Show S01E02" match.
+    private static func showKey(_ episode: Channel) -> String {
+        parseEpisode(TitleCleaner.clean(episode.originalName).title).show.lowercased()
+    }
 
     private static func categories(of entries: [Channel]) -> [VodCategory] {
-        var seen = Set<String>()
-        return entries.compactMap(\.group).filter { seen.insert($0).inserted }.map { VodCategory(id: $0, name: $0) }
+        entries.compactMap(\.group).uniqued().map { VodCategory(id: $0, name: $0) }
     }
 }
 

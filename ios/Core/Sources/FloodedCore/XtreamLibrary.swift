@@ -17,16 +17,29 @@ public struct XtreamLibrary: VodLibrary {
         let itemsJson = XtreamParser.parse(try await items)
         return VodCatalog(
             categories: XtreamParser.categories(XtreamParser.parse(try await cats)),
-            items: kind == .movie ? XtreamParser.movies(itemsJson, account: account) : XtreamParser.series(itemsJson)
+            items: Duplicates.mergeVod(kind == .movie ? XtreamParser.movies(itemsJson, account: account) : XtreamParser.series(itemsJson))
         )
     }
 
     public func details(_ item: VodItem) async throws -> VodDetails {
-        let id = XtreamAccount.escape(item.id)
         if item.kind == .movie {
-            return XtreamParser.movieDetails(XtreamParser.parse(try await http.data(account.apiUrl("get_vod_info", extra: "&vod_id=\(id)"))))
+            return XtreamParser.movieDetails(XtreamParser.parse(try await http.data(account.apiUrl("get_vod_info", extra: "&vod_id=\(XtreamAccount.escape(item.id))"))))
         }
-        return XtreamParser.seriesDetails(XtreamParser.parse(try await http.data(account.apiUrl("get_series_info", extra: "&series_id=\(id)"))), account: account)
+        // A merged series lists its other versions' ids: use the first one that has episodes.
+        var first: VodDetails?
+        for id in [item.id] + item.alternates {
+            let details: VodDetails
+            do {
+                let data = try await http.data(account.apiUrl("get_series_info", extra: "&series_id=\(XtreamAccount.escape(id))"))
+                details = XtreamParser.seriesDetails(XtreamParser.parse(data), account: account)
+            } catch {
+                if error is CancellationError || id == item.id { throw error }
+                continue // a backup version failed: keep what we have
+            }
+            if !details.seasons.isEmpty { return details }
+            first = first ?? details
+        }
+        return first ?? .none
     }
 }
 
@@ -40,22 +53,24 @@ public enum XtreamParser {
     public static func parse(_ text: String) -> Any? { parse(Data(text.utf8)) }
 
     public static func categories(_ root: Any?) -> [VodCategory] {
-        array(root).compactMap { c in
-            guard let id = str(c, "category_id") else { return nil }
-            return VodCategory(id: id, name: str(c, "category_name") ?? "Other")
+        let categories = array(root).compactMap { c in
+            str(c, "category_id").map { VodCategory(id: $0, name: str(c, "category_name") ?? "Other") }
         }
+        let names = TitleCleaner.cleanGroups(categories.map(\.name))
+        return categories.map { VodCategory(id: $0.id, name: names[$0.name] ?? $0.name) }
     }
 
     public static func movies(_ root: Any?, account: XtreamAccount) -> [VodItem] {
         array(root).compactMap { m in
             guard let id = str(m, "stream_id") else { return nil }
             let name = str(m, "name") ?? "Untitled"
+            let clean = TitleCleaner.clean(name)
             return VodItem(
-                kind: .movie, id: id, name: name,
+                kind: .movie, id: id, name: clean.display,
                 posterUrl: url(str(m, "stream_icon", "cover")),
                 categoryId: str(m, "category_id"),
                 rating: num(m, "rating"),
-                year: VodText.year(name: name, releaseDate: str(m, "year", "releaseDate", "releasedate")),
+                year: VodText.year(name: name, releaseDate: str(m, "year", "releaseDate", "releasedate")) ?? clean.year,
                 added: unix(m, "added"),
                 streamUrl: account.movieUrl(id, ext: str(m, "container_extension"))
             )
@@ -66,12 +81,13 @@ public enum XtreamParser {
         array(root).compactMap { s in
             guard let id = str(s, "series_id") else { return nil }
             let name = str(s, "name") ?? "Untitled"
+            let clean = TitleCleaner.clean(name)
             return VodItem(
-                kind: .series, id: id, name: name,
+                kind: .series, id: id, name: clean.display,
                 posterUrl: url(str(s, "cover", "stream_icon")),
                 categoryId: str(s, "category_id"),
                 rating: num(s, "rating"),
-                year: VodText.year(name: name, releaseDate: str(s, "releaseDate", "release_date", "year")),
+                year: VodText.year(name: name, releaseDate: str(s, "releaseDate", "release_date", "year")) ?? clean.year,
                 added: unix(s, "last_modified", "added")
             )
         }
@@ -115,7 +131,7 @@ public enum XtreamParser {
                 id: id,
                 season: num(e, "season").map { Int($0) } ?? 1,
                 number: number,
-                title: str(e, "title") ?? "Episode \(number)",
+                title: TitleCleaner.episodeTitle(str(e, "title"), number: number),
                 streamUrl: account.episodeUrl(id, ext: str(e, "container_extension")),
                 plot: epInfo.flatMap { str($0, "plot") },
                 duration: epInfo.flatMap { str($0, "duration") },

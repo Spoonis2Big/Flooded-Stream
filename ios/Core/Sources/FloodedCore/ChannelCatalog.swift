@@ -35,14 +35,14 @@ public struct ChannelCatalog: Sendable {
 
     public func categories(favorites: Set<String>) -> [ChannelCategory] {
         [ChannelCategory(id: ChannelCategory.all, name: "All channels", count: channels.count),
-         ChannelCategory(id: ChannelCategory.favorites, name: "Favorites", count: channels.filter { favorites.contains($0.streamUrl) }.count)]
+         ChannelCategory(id: ChannelCategory.favorites, name: "Favorites", count: channels.filter { $0.isIn(favorites) }.count)]
             + groupOrder.map { ChannelCategory(id: $0, name: $0, count: byGroup[$0]?.count ?? 0) }
     }
 
     public func channels(in categoryId: String, favorites: Set<String>) -> [Channel] {
         switch categoryId {
         case ChannelCategory.all: return channels
-        case ChannelCategory.favorites: return channels.filter { favorites.contains($0.streamUrl) }
+        case ChannelCategory.favorites: return channels.filter { $0.isIn(favorites) }
         default: return byGroup[categoryId] ?? []
         }
     }

@@ -4,8 +4,10 @@ A native SwiftUI app for **iPhone and iPad** (iOS / iPadOS 17 or later): one app
 same screens and design as the [Android phone and tablet app](../android/README.md): Home, Live TV, TV Guide,
 Movies, Series, details pages, search and full-screen players.
 
-**Status: builds in CI, not yet tried on a device.** The shared core (playlist, guide and Xtream parsing) is ported
-from the Android app and passes the same unit tests. The app itself has only been compiled, not run.
+**Status: runs in the iPhone and iPad simulators, not yet tried on a real device.** Every tab, the guide, search,
+settings, live TV and movies have been tried against a mock provider (iOS 26.3). Not tried yet: a real provider, TMDB
+with a real key, picture in picture and AirPlay. The shared core is ported from the Android app and is tested against
+the same sample files.
 
 ## What it does
 
@@ -22,13 +24,19 @@ from the Android app and passes the same unit tests. The app itself has only bee
   - **Details**: full-bleed artwork, rating, year, length, genre, **Play** / **Resume from 41:12** / **Play Season 1:
     Episode 4**, play from the beginning, My list, plot, director, seasons and episodes with progress, cast.
   - **Search** across channels, what's on now, movies and series.
-- **Players** are full screen (landscape on iPhone). Live: previous / next channel, programme progress and what's
-  next, favorite. Movies and episodes: seek bar, 10-second skips, the position saved every 10 s and on exit, and the
+- **Players** are full screen (landscape on iPhone). Live: previous / next channel (also from the
+  error message when a channel won't play), programme progress and what's next, favorite. Movies and episodes: seek bar, 10-second skips, the position saved every 10 s and on exit, and the
   next episode starting by itself. **AirPlay**, background audio and **picture in picture** (it starts when you
   leave the app while something plays).
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL (plain or `.gz`).
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps. The login is kept in the
-  **Keychain**.
+  **Keychain**. Also here: a TMDB key and "Fill missing logos" (both optional, see below).
+- **The same tidying as the other apps** (rules and examples in the [main README](../README.md)): provider clutter
+  is removed from names; a channel, movie or episode listed in several qualities is shown once, and when its stream
+  won't play the next version is tried (versions AVPlayer can't open go last); channels with a missing or different
+  guide id are matched to the guide by name or call sign; episode details show with the programme; missing logos come
+  from the guide, or from iptv-org when turned on; and **TMDB**, with your own free key, fills in the posters, plots,
+  cast and ratings your provider leaves out.
 - Pull down on Home or Live TV to reload.
 
 ### Streams and formats
@@ -43,7 +51,7 @@ VLCKit (MobileVLCKit), which would be the next step if your provider uses MKV a 
 
 | Path | Contents |
 |---|---|
-| `Core/` | Swift package `FloodedCore`, shared logic with no UI: `M3UParser`, `XMLTVParser` (streams large guides from disk), `EPGIndex`, `ChannelCatalog`, `XtreamAccount`, `XtreamLibrary` / `XtreamParser`, `PlaylistLibrary`, `Vod` models, `SourceLoader`, `HTTP`, `Gzip`, `StreamURL`. Unit-tested; builds on macOS and Linux. |
+| `Core/` | Swift package `FloodedCore`, shared logic with no UI: `M3UParser`, `XMLTVParser` (streams large guides from disk), `EPGIndex`, `ChannelCatalog`, `XtreamAccount`, `XtreamLibrary` / `XtreamParser`, `PlaylistLibrary`, `Vod` models, `SourceLoader`, `HTTP`, `Gzip`, `StreamURL`, and the rules shared with the other apps: `TitleCleaner`, `Duplicates`, `ChannelMatcher`, `LogoDirectory`, `TMDBClient` (tested against the same files in `samples/`). Unit-tested; builds on macOS and Linux. |
 | `FloodedStream/App/` | App entry point, `AppModel` (state shared by every screen: channels, guide, favorites, recent channels, movies and series, resume points, what's playing), orientation handling |
 | `FloodedStream/Data/` | Settings (Keychain), favorites, recent channels and resume points (UserDefaults) |
 | `FloodedStream/UI/` | Theme, frosted buttons and pills, cards, guide rows |
@@ -85,7 +93,7 @@ touches `ios/`.
 
 ## Next steps
 
-1. Run it on an iPhone and an iPad, especially the players, rotation and picture in picture.
+1. Run it on a real iPhone and iPad with a real provider, especially picture in picture, AirPlay and background audio.
 2. MKV and other containers through VLCKit.
 3. Local playlist files through the Files app (`SourceLoader` already reads local files).
 4. Top Shelf / Apple TV (tvOS) version: the core package already builds for tvOS.

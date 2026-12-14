@@ -106,7 +106,7 @@ struct GuideView: View {
                     .accessibilityLabel("Later")
             }
             .foregroundStyle(.white)
-            .frame(width: logoWidth + 22, alignment: .leading)
+            .frame(width: logoWidth + 8, alignment: .leading) // with the padding, the same width as a row's logo
             .padding(.leading, 14)
 
             GeometryReader { geo in
@@ -220,6 +220,9 @@ struct ProgrammePreview: View {
             Text(channel.name.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Text(programme.title).font(.title3.bold())
             Text("\(Fmt.range(programme.start, programme.stop))").font(.subheadline).foregroundStyle(.secondary)
+            if let extra = programme.extra {
+                Text(extra).font(.subheadline.weight(.medium))
+            }
             if let d = programme.description, !d.isBlank {
                 Text(d).font(.body)
             }

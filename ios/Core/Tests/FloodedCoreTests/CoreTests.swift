@@ -74,7 +74,7 @@ final class XMLTVParserTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".xml")
         try Data(xml.utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        XCTAssertEqual(XMLTVParser.parse(fileAt: url).count, 3)
+        XCTAssertEqual(XMLTVParser.parseGuide(fileAt: url).programmes.count, 3)
     }
 
     func testParseTimeReadsOffset() {
@@ -146,7 +146,7 @@ final class XtreamParserTests: XCTestCase {
         XCTAssertEqual(movies.count, 2)
         let m = movies[0]
         XCTAssertEqual(m.id, "101")
-        XCTAssertEqual(m.name, "Big Movie (2019)")
+        XCTAssertEqual(m.name, "Big Movie")
         XCTAssertEqual(m.posterUrl, "http://img/1.jpg")
         XCTAssertEqual(m.categoryId, "7")
         XCTAssertEqual(m.rating, 7.4)
@@ -275,7 +275,7 @@ final class GzipTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: src); try? FileManager.default.removeItem(at: dst) }
             XCTAssertTrue(Gzip.isGzip(fileAt: src))
             try Gzip.decompress(fileAt: src, to: dst)
-            XCTAssertEqual(XMLTVParser.parse(fileAt: dst).map(\.title), ["One", "Two"])
+            XCTAssertEqual(XMLTVParser.parseGuide(fileAt: dst).programmes.map(\.title), ["One", "Two"])
         }
     }
 }

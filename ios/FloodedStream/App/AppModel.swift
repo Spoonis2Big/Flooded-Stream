@@ -21,6 +21,13 @@ struct VodSection {
         return catalog?.categories.first { $0.id == id }?.name
     }
 
+    /// A merged item listed in several categories appears in each.
+    var itemsByCategory: [String: [VodItem]] {
+        var map: [String: [VodItem]] = [:]
+        for item in catalog?.items ?? [] { for id in item.categoryIds { map[id, default: []].append(item) } }
+        return map
+    }
+
     /// Newest first; only items with a date.
     func recentlyAdded(_ limit: Int = 20) -> [VodItem] {
         Array((catalog?.items ?? []).filter { $0.added != nil }.sorted { $0.added! > $1.added! }.prefix(limit))
@@ -32,6 +39,8 @@ struct DetailsState {
     var loading = true
     var details = VodDetails.none
     var error: String?
+    /// Why TMDB couldn't fill in the blanks (a rejected key, no connection), shown under the details.
+    var notice: String?
 }
 
 /// A movie or episode being played. `record` is saved as the position moves.
@@ -40,6 +49,9 @@ struct VodPlayback: Identifiable {
     var record: WatchProgress
     var start: Double
     var next: (() -> Void)?
+    /// Other versions of the movie or episode, tried in order if `record`'s stream fails.
+    var alternates: [String] = []
+    var streamUrls: [String] { [record.streamUrl] + alternates }
 }
 
 enum MainTab: Hashable { case home, live, series, movies }
@@ -78,6 +90,10 @@ final class AppModel {
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var vodTasks: [VodKind: Task<Void, Never>] = [:]
     @ObservationIgnored private var detailsTask: Task<Void, Never>?
+    /// The channels as the playlist has them, before logos from elsewhere are filled in.
+    @ObservationIgnored private var liveChannels: [Channel] = []
+    @ObservationIgnored private var logoDirectory: LogoDirectory?
+    @ObservationIgnored private var tmdb: (key: String, client: TMDBClient)?
 
     init(preview: Bool = false) {
         let http = HTTP()
@@ -119,7 +135,10 @@ final class AppModel {
             error = nil
             guideError = nil
             do {
-                let (live, playlistLibrary) = PlaylistLibrary.split(try await loader.loadPlaylist(s.playlistSource))
+                let channels = try await loader.loadPlaylist(s.playlistSource)
+                // Merging duplicates in a big playlist takes a moment: not on the main thread.
+                let (live, playlistLibrary) = await Task.detached(priority: .userInitiated) { PlaylistLibrary.split(channels) }.value
+                try Task.checkCancellation()
                 if let account = s.account {
                     vodLibrary = XtreamLibrary(http: http, account: account)
                 } else if !playlistLibrary.isEmpty {
@@ -130,6 +149,8 @@ final class AppModel {
                 vodAvailable = vodLibrary != nil
                 movies = VodSection()
                 series = VodSection()
+                liveChannels = live
+                logoDirectory = nil
                 catalog = ChannelCatalog(live)
                 epg = .empty
                 loading = false
@@ -142,16 +163,59 @@ final class AppModel {
                 return
             }
 
-            // The guide comes second: channels are usable while it loads, and a guide failure isn't fatal.
-            guard let guide = s.guideSource else { return }
-            do {
-                let start = Date()
-                epg = try await loader.loadGuide(guide, from: start.addingTimeInterval(-2 * 3600), until: start.addingTimeInterval(24 * 3600))
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled { guideError = "TV guide couldn't be loaded: \(error.localizedDescription)" }
-            }
+            // The guide and the iptv-org logos come second, side by side: channels are usable while they load, and
+            // neither failing is fatal.
+            async let logos: Void = loadLogos(s)
+            async let guide: Void = loadGuide(s)
+            _ = await (logos, guide)
         }
+    }
+
+    private func loadGuide(_ s: SourceSettings) async {
+        guard let source = s.guideSource else { return }
+        do {
+            let start = Date()
+            let guide = try await loader.loadGuide(source, from: start.addingTimeInterval(-2 * 3600), until: start.addingTimeInterval(24 * 3600))
+            // Match every channel now, in the background, so that scrolling never waits for it.
+            let channels = liveChannels
+            await Task.detached(priority: .userInitiated) { for c in channels { _ = guide.guideId(c) } }.value
+            guard !Task.isCancelled else { return }
+            epg = guide
+            await fillLogos()
+        } catch is CancellationError {
+        } catch {
+            if !Task.isCancelled { guideError = "TV guide couldn't be loaded: \(error.localizedDescription)" }
+        }
+    }
+
+    private func loadLogos(_ s: SourceSettings) async {
+        guard s.iptvOrgLogos else { return }
+        let cache = URL.cachesDirectory.appending(path: "iptv-org-logos.tsv")
+        let http = http
+        // On failure there are no logos this time; the channels have their initials.
+        let directory = try? await Task.detached(priority: .utility) {
+            try await LogoDirectory.load(cacheFile: cache) { try await http.data($0) }
+        }.value
+        guard let directory, !Task.isCancelled else { return }
+        logoDirectory = directory
+        await fillLogos()
+    }
+
+    /// Channels the playlist gives no logo get the guide's, else iptv-org's. Runs after each of the two loads, always
+    /// from the playlist's own channels, so the guide's logo wins whichever finishes first.
+    private func fillLogos() async {
+        let (base, guide, directory) = (liveChannels, epg, logoDirectory)
+        let filled = await Task.detached(priority: .userInitiated) {
+            base.map { channel in
+                guard channel.logoUrl == nil, let logo = guide.logo(for: channel) ?? directory?.logo(for: channel) else { return channel }
+                var c = channel
+                c.logoUrl = logo
+                return c
+            }
+        }.value
+        // The other load finished meanwhile: its own run sees both.
+        guard !Task.isCancelled, guide.channelCount == epg.channelCount, directory?.count == logoDirectory?.count else { return }
+        if filled != base { catalog = ChannelCatalog(filled) }
     }
 
     // MARK: live TV
@@ -162,16 +226,19 @@ final class AppModel {
 
     /// Channels watched recently, newest first, for Continue Watching.
     var recentChannels: [Channel] {
-        let byUrl = Dictionary(catalog.channels.map { ($0.streamUrl, $0) }, uniquingKeysWith: { a, _ in a })
-        return recentChannelUrls.compactMap { byUrl[$0] }
+        let wanted = Set(recentChannelUrls)
+        var byUrl: [String: Channel] = [:]
+        for c in catalog.channels { for url in c.streamUrls where wanted.contains(url) { byUrl[url] = c } }
+        return uniqueChannels(recentChannelUrls.compactMap { byUrl[$0] })
     }
 
     var favoriteChannels: [Channel] { catalog.channels(in: ChannelCategory.favorites, favorites: favorites) }
 
-    func isFavorite(_ c: Channel) -> Bool { favorites.contains(c.streamUrl) }
+    func isFavorite(_ c: Channel) -> Bool { c.isIn(favorites) }
 
+    /// A favorite saved under any version of the channel is removed; otherwise the preferred one is added.
     func toggleFavorite(_ c: Channel) {
-        if favorites.contains(c.streamUrl) { favorites.remove(c.streamUrl) } else { favorites.insert(c.streamUrl) }
+        if c.isIn(favorites) { favorites.subtract(c.streamUrls) } else { favorites.insert(c.streamUrl) }
         Store.favorites = favorites
     }
 
@@ -220,14 +287,44 @@ final class AppModel {
         detailsTask?.cancel()
         details = DetailsState(item: item, loading: vodLibrary != nil)
         guard let library = vodLibrary else { return }
+        let tmdb = tmdbClient()
         detailsTask = Task { [weak self] in
             do {
-                let d = try await library.details(item)
-                if self?.details?.item == item { self?.details = DetailsState(item: item, loading: false, details: d) }
+                async let lookup = Self.lookUp(item, tmdb)
+                let own = try await library.details(item)
+                let (info, notice) = await lookup
+                let d = TMDBParser.fill(own, from: info)
+                // TMDB's poster, year and rating show wherever the item does, when the provider has none.
+                var shown = item
+                shown.posterUrl = item.posterUrl ?? d.posterUrl
+                shown.year = item.year ?? d.year
+                shown.rating = item.rating ?? d.rating
+                if self?.details?.item == item { self?.details = DetailsState(item: shown, loading: false, details: d, notice: notice) }
             } catch is CancellationError {
             } catch {
                 if self?.details?.item == item { self?.details = DetailsState(item: item, loading: false, error: error.localizedDescription) }
             }
+        }
+    }
+
+    /// A client for the key in settings, or nil when there is none. Kept, with what it has found, while the key stays the same.
+    private func tmdbClient() -> TMDBClient? {
+        let key = settings.tmdbKey.trimmed
+        if key.isEmpty { return nil }
+        if let tmdb, tmdb.key == key { return tmdb.client }
+        let client = TMDBClient(http: http, key: key, language: Locale.preferredLanguages.first ?? "en-US")
+        tmdb = (key, client)
+        return client
+    }
+
+    /// TMDB's details for an item, or why there are none.
+    nonisolated private static func lookUp(_ item: VodItem, _ tmdb: TMDBClient?) async -> (TMDBInfo?, String?) {
+        do {
+            return (try await tmdb?.find(item.kind, name: item.name, year: item.year), nil)
+        } catch let error as TMDBKeyError {
+            return (nil, error.localizedDescription)
+        } catch {
+            return (nil, "Couldn't reach TMDB: \(error.localizedDescription)")
         }
     }
 
@@ -270,7 +367,7 @@ final class AppModel {
         let record = WatchProgress(streamUrl: url, kind: .movie, itemId: item.id, title: item.name, subtitle: item.year.map(String.init),
                                    posterUrl: item.posterUrl, position: saved?.position ?? 0, duration: saved?.duration ?? 0,
                                    updatedAt: Date())
-        start(record, fromStart: fromStart)
+        start(record, fromStart: fromStart, alternates: item.alternates)
     }
 
     func playEpisode(_ series: VodItem, _ episode: Episode, fromStart: Bool = false) {
@@ -286,7 +383,7 @@ final class AppModel {
             let n = all[i + 1]
             next = { [weak self] in self?.playEpisode(series, n, fromStart: true) }
         }
-        start(record, fromStart: fromStart, next: next)
+        start(record, fromStart: fromStart, next: next, alternates: episode.alternates)
     }
 
     func resume(_ p: WatchProgress) {
@@ -295,8 +392,8 @@ final class AppModel {
         start(r, fromStart: false)
     }
 
-    private func start(_ record: WatchProgress, fromStart: Bool, next: (() -> Void)? = nil) {
-        vodPlayback = VodPlayback(record: record, start: !fromStart && record.resumable ? record.position : 0, next: next)
+    private func start(_ record: WatchProgress, fromStart: Bool, next: (() -> Void)? = nil, alternates: [String] = []) {
+        vodPlayback = VodPlayback(record: record, start: !fromStart && record.resumable ? record.position : 0, next: next, alternates: alternates)
     }
 
     func saveProgress(position: Double, duration: Double) {
