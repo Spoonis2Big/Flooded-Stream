@@ -93,7 +93,7 @@ private fun ResultRow(title: String, items: List<VodItem>, ctx: PhoneContext) {
 }
 
 @Composable
-private fun ChannelResult(channel: Channel, state: LiveState, now: Instant, onClick: () -> Unit) {
+internal fun ChannelResult(channel: Channel, state: LiveState, now: Instant, onClick: () -> Unit) {
     val programme = state.epg.now(channel, now)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         ChannelLogo(channel, 52.dp)

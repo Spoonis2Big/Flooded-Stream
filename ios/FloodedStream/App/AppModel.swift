@@ -10,6 +10,34 @@ struct Playing: Identifiable, Equatable {
     var id: String { channel.streamUrl }
 }
 
+/// Up to four channels on screen at once. `tiles` always has `slots` entries; nil is an empty slot.
+/// Only the `audio` slot is heard. `expanded` fills the screen with one slot while the others keep playing, muted.
+/// `picking` is the slot whose channel is being chosen. `returnTo` is the player multiview was opened from.
+struct Multiview: Equatable {
+    static let slots = 4
+    var tiles: [Channel?] = Array(repeating: nil, count: Multiview.slots)
+    var audio = 0
+    var expanded: Int?
+    var picking: Int?
+    var returnTo: Playing?
+
+    var count: Int { tiles.compactMap { $0 }.count }
+
+    /// Sound moves to a channel just added; when the heard one is removed, to the first left.
+    func withTile(_ slot: Int, _ channel: Channel?) -> Multiview {
+        var m = self
+        m.tiles[slot] = channel
+        if channel != nil {
+            m.audio = slot
+        } else if slot == audio {
+            m.audio = m.tiles.firstIndex { $0 != nil } ?? 0
+        }
+        if let e = m.expanded, m.tiles[e] == nil { m.expanded = nil }
+        m.picking = nil
+        return m
+    }
+}
+
 /// One of Movies / Series, loaded when first shown.
 struct VodSection {
     var loading = false
@@ -70,6 +98,7 @@ final class AppModel {
     var favorites: Set<String>
     var recentChannelUrls: [String]
     var playing: Playing?
+    var multiview: Multiview?
 
     /// Movies / Series exist for this source (an Xtream login, or VOD entries in the playlist).
     var vodAvailable = false
@@ -258,6 +287,29 @@ final class AppModel {
     }
 
     func stopPlaying() { playing = nil }
+
+    // MARK: multiview
+
+    /// Opens multiview with the channel playing (if any) in the first slot.
+    func startMultiview() {
+        var m = Multiview(returnTo: playing).withTile(0, playing?.channel)
+        if playing == nil { m.picking = 0 }
+        playing = nil
+        multiview = m
+    }
+
+    /// Back to the single player, on the channel that was heard.
+    func exitMultiview() {
+        guard let m = multiview else { return }
+        multiview = nil
+        guard let heard = m.tiles[m.audio] else { playing = nil; return }
+        if let back = m.returnTo, back.channel == heard {
+            playing = back
+        } else {
+            let shown = m.tiles.compactMap { $0 }
+            playing = Playing(channels: shown, index: shown.firstIndex(of: heard) ?? 0)
+        }
+    }
 
     // MARK: movies and series
 

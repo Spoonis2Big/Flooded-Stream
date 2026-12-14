@@ -21,11 +21,39 @@ public partial class MainWindow : Window
         {
             // VideoView needs its MediaPlayer after it has been loaded into the visual tree.
             VideoView.MediaPlayer = _vm.Player;
+            _tileViews = [TileView0, TileView1, TileView2, TileView3];
+            for (var i = 0; i < _tileViews.Length; i++) _tileViews[i].MediaPlayer = _vm.Tiles[i].Player;
             await _vm.StartAsync(Environment.GetCommandLineArgs().Skip(1).ToList());
         };
         Closed += (_, _) => _vm.Dispose();
         PreviewKeyDown += OnPreviewKeyDown;
         GuideViewport.SizeChanged += (_, e) => _vm.SetGuideViewportWidth(e.NewSize.Width);
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.ExpandedTile)) LayOutTiles();
+        };
+    }
+
+    private LibVLCSharp.WPF.VideoView[] _tileViews = [];
+
+    /// <summary>
+    /// Multiview: a 2×2 grid, or one tile filling the player. The others are hidden, not stopped: a hidden VideoView
+    /// keeps playing (muted), so going back to the grid is instant.
+    /// </summary>
+    private void LayOutTiles()
+    {
+        var expanded = _vm.ExpandedTile;
+        for (var i = 0; i < _tileViews.Length; i++)
+        {
+            var view = _tileViews[i];
+            var full = expanded == i;
+            view.Visibility = expanded is null || full ? Visibility.Visible : Visibility.Collapsed;
+            Grid.SetRow(view, full ? 0 : i / 2);
+            Grid.SetColumn(view, full ? 0 : i % 2);
+            Grid.SetRowSpan(view, full ? 2 : 1);
+            Grid.SetColumnSpan(view, full ? 2 : 1);
+            view.Margin = full ? new Thickness(0) : new Thickness(i % 2 == 0 ? 0 : 1, i / 2 == 0 ? 0 : 1, i % 2 == 0 ? 1 : 0, i / 2 == 0 ? 1 : 0);
+        }
     }
 
     private void About_Click(object sender, RoutedEventArgs e) => ShowAbout();
@@ -59,6 +87,12 @@ public partial class MainWindow : Window
                 ToggleFullscreen(); e.Handled = true; break;
             case Key.Escape when _isFullscreen:
                 ToggleFullscreen(); e.Handled = true; break;
+            case Key.Escape when _vm.IsMultiviewVisible:
+                _vm.MultiviewBack(); e.Handled = true; break;
+            case Key.V when !typing && Keyboard.Modifiers == ModifierKeys.None && _vm.IsLiveSection:
+                if (_vm.IsMultiview) _vm.ExitMultiviewCommand.Execute(null);
+                else _vm.StartMultiviewCommand.Execute(null);
+                e.Handled = true; break;
             case Key.Escape when _vm.IsLibraryVisible && _vm.SelectedVod is not null:
                 _vm.SelectedVod = null; e.Handled = true; break;
             case Key.Escape when _vm.IsPlayerVisible && _vm.IsVodSection:

@@ -28,6 +28,12 @@ the same sample files.
   error message when a channel won't play), programme progress and what's next, favorite. Movies and episodes: seek bar, 10-second skips, the position saved every 10 s and on exit, and the
   next episode starting by itself. **AirPlay**, background audio and **picture in picture** (it starts when you
   leave the app while something plays).
+- **Multiview**: up to four live channels at once in a 2×2 grid; the grid button in the live player opens it with
+  the current channel. Tap a tile to hear it and show its buttons (full screen, change channel, remove); double-tap
+  for full screen and back; **+** adds a channel from a picker with search and categories. Only one tile has sound,
+  each keeps its own backup streams, and the tiles take no part in AirPlay or picture in picture. The number of tiles
+  isn't capped by the provider's connection limit: most providers allow only one or two streams at once, so extra
+  tiles may be refused. Close returns to the player on the channel being heard.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL (plain or `.gz`).
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps. The login is kept in the
   **Keychain**. Also here: a TMDB key and "Fill missing logos" (both optional, see below).

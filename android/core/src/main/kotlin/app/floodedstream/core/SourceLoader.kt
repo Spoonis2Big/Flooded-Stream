@@ -16,8 +16,9 @@ class SourceLoader(
     private val http: Http,
     private val openLocal: (String) -> InputStream = { File(it).inputStream() },
 ) {
-    suspend fun loadPlaylist(source: String): List<Channel> = withContext(Dispatchers.IO) {
-        open(source).use { M3uParser.parse(it.readBytes().toString(Charsets.UTF_8)) }
+    /** With [liveOnly], movies and episodes in the playlist are skipped (see [M3uParser.parse]). */
+    suspend fun loadPlaylist(source: String, liveOnly: Boolean = false): List<Channel> = withContext(Dispatchers.IO) {
+        open(source).use { M3uParser.parse(it, liveOnly) }
     }
 
     suspend fun loadGuide(source: String, from: Instant? = null, until: Instant? = null): EpgIndex = withContext(Dispatchers.IO) {

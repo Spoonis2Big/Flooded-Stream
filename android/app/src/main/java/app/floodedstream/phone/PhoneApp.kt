@@ -145,6 +145,7 @@ fun PhoneShell(
 
                 vod.details?.let { DetailsScreen(it, vod, ctx) }
                 if (state.playing != null) PlayerScreen(state, now, live)
+                if (state.multiview != null) MultiviewScreen(state, now, live, ctx.wide)
                 vod.playback?.let { VodPlayerScreen(it, vodActions) }
             }
         }

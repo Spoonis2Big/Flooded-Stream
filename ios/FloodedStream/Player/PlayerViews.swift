@@ -5,6 +5,8 @@ import FloodedCore
 /// The video itself: an AVPlayerLayer, with picture in picture starting by itself when the user leaves the app.
 struct VideoSurface: UIViewRepresentable {
     let player: AVPlayer
+    /// Off for multiview tiles: only one video can go picture in picture.
+    var pictureInPicture = true
 
     final class LayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -17,7 +19,7 @@ struct VideoSurface: UIViewRepresentable {
         view.backgroundColor = .black
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
-        if AVPictureInPictureController.isPictureInPictureSupported() {
+        if pictureInPicture, AVPictureInPictureController.isPictureInPictureSupported() {
             view.pip = AVPictureInPictureController(playerLayer: view.playerLayer)
             view.pip?.canStartPictureInPictureAutomaticallyFromInline = true
         }
@@ -206,6 +208,7 @@ struct LivePlayerView: View {
                     }
                 }
                 Spacer()
+                GlassCircle(systemImage: "rectangle.grid.2x2", label: "Multiview: up to four channels at once") { model.startMultiview() }
                 GlassCircle(systemImage: favorite ? "star.fill" : "star", label: favorite ? "Remove from favorites" : "Add to favorites") {
                     model.toggleFavorite(channel)
                 }

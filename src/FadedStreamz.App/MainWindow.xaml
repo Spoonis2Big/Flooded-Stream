@@ -70,6 +70,47 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        <!-- Drawn over a multiview tile's video. The near-transparent background catches clicks: VideoView shows its
+             content in a layered window, where fully transparent pixels let the mouse through to the video. -->
+        <DataTemplate x:Key="TileOverlay" DataType="{x:Type local:MultiviewTile}">
+            <Grid Background="#01000000" TextElement.Foreground="{StaticResource Text}" Cursor="Hand">
+                <Grid.InputBindings>
+                    <MouseBinding Gesture="LeftClick" Command="{Binding SelectCommand}"/>
+                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding ExpandCommand}"/>
+                </Grid.InputBindings>
+                <Border BorderBrush="White" BorderThickness="2" IsHitTestVisible="False"
+                        Visibility="{Binding IsTarget, Converter={StaticResource BoolToVis}}"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="+" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
+                    <TextBlock Text="Click here, then pick a channel in the list" Foreground="{StaticResource Muted}"/>
+                </StackPanel>
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Padding="14,10" CornerRadius="12"
+                        Background="{StaticResource Glass}" MaxWidth="360" IsHitTestVisible="False"
+                        Visibility="{Binding Problem, Converter={StaticResource NullToVis}}">
+                    <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </Border>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10" Padding="10,6" CornerRadius="8"
+                        Background="{StaticResource Glass}" IsHitTestVisible="False"
+                        Visibility="{Binding Channel, Converter={StaticResource NullToVis}}">
+                    <StackPanel MaxWidth="340">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🔊  " Visibility="{Binding IsHeard, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="{Binding Channel.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Channel.NowTitle}" Foreground="{StaticResource Muted}" FontSize="12"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
+                            Visibility="{Binding Channel, Converter={StaticResource NullToVis}}">
+                    <Button Style="{StaticResource IconButton}" Content="⛶" Command="{Binding ExpandCommand}"
+                            ToolTip="Fill the player with this channel, and back (double-click)"/>
+                    <Button Style="{StaticResource IconButton}" Content="✕" Command="{Binding RemoveCommand}"
+                            ToolTip="Remove from multiview"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -402,6 +443,9 @@
                                 </Button>
                                 <Slider Width="110" Minimum="0" Maximum="100" VerticalAlignment="Center"
                                         Value="{Binding Volume}" IsMoveToPointEnabled="True" Margin="4,0,8,0"/>
+                                <Button Style="{StaticResource IconButton}" Content="▦" Command="{Binding StartMultiviewCommand}"
+                                        ToolTip="Multiview: up to four channels at once (V)"
+                                        Visibility="{Binding IsOnDemand, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
                                 <Button Style="{StaticResource IconButton}" Content="⛶" ToolTip="Full screen (F11)" Click="Fullscreen_Click"/>
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center">
@@ -427,6 +471,48 @@
                     </Border>
                 </Grid>
             </vlc:VideoView>
+
+            <!-- ================= Multiview: four players in a 2×2 grid ================= -->
+            <Grid x:Name="MultiviewPanel" Background="Black"
+                  Visibility="{Binding IsMultiviewVisible, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Background="{StaticResource Bg}" TextElement.Foreground="{StaticResource Text}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="⛶" ToolTip="Full screen (F11)"
+                            Click="Fullscreen_Click" Margin="0,4,8,4"/>
+                    <Button DockPanel.Dock="Right" Content="Leave multiview" ToolTip="Back to one channel: the one you hear (Esc)"
+                            Command="{Binding ExitMultiviewCommand}" Margin="0,4,4,4"/>
+                    <TextBlock VerticalAlignment="Center" Margin="14,0" TextTrimming="CharacterEllipsis">
+                        <Run Text="Multiview" FontWeight="SemiBold" FontSize="15"/>
+                        <Run Text="   Click a tile, then a channel in the list · double-click a tile to fill the player · Esc to leave"
+                             Foreground="{StaticResource Muted}"/>
+                    </TextBlock>
+                </DockPanel>
+                <Grid x:Name="TileGrid" Grid.Row="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <vlc:VideoView x:Name="TileView0" Grid.Row="0" Grid.Column="0" Margin="0,0,1,1">
+                        <ContentControl Content="{Binding Tiles[0]}" ContentTemplate="{StaticResource TileOverlay}"/>
+                    </vlc:VideoView>
+                    <vlc:VideoView x:Name="TileView1" Grid.Row="0" Grid.Column="1" Margin="1,0,0,1">
+                        <ContentControl Content="{Binding Tiles[1]}" ContentTemplate="{StaticResource TileOverlay}"/>
+                    </vlc:VideoView>
+                    <vlc:VideoView x:Name="TileView2" Grid.Row="1" Grid.Column="0" Margin="0,1,1,0">
+                        <ContentControl Content="{Binding Tiles[2]}" ContentTemplate="{StaticResource TileOverlay}"/>
+                    </vlc:VideoView>
+                    <vlc:VideoView x:Name="TileView3" Grid.Row="1" Grid.Column="1" Margin="1,1,0,0">
+                        <ContentControl Content="{Binding Tiles[3]}" ContentTemplate="{StaticResource TileOverlay}"/>
+                    </vlc:VideoView>
+                </Grid>
+            </Grid>
 
             <!-- ================= TV guide grid ================= -->
             <Grid x:Name="GuidePanel" Background="{StaticResource Bg}"

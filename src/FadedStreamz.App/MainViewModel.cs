@@ -65,7 +65,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool _isGuideVisible;
 
     /// <summary>The video area shows when neither the guide nor the Recordings page is open.</summary>
-    public bool IsPlayerVisible => !IsGuideVisible && !IsRecordingsVisible && !IsLibraryVisible;
+    public bool IsPlayerVisible => !IsMultiview && !IsGuideVisible && !IsRecordingsVisible && !IsLibraryVisible;
     [ObservableProperty] private GuideLayout _guideLayout = GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute);
     [ObservableProperty] private IReadOnlyList<TimeTick> _guideTicks = [];
     [ObservableProperty] private double _guideScrollMax;
@@ -104,6 +104,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         InitRecordings();
         InitPlayback();
+        InitMultiview();
     }
 
     /// <summary>Called once the window is shown: reloads the saved playlist.</summary>
@@ -371,7 +372,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedChannelChanged(ChannelItem? value)
     {
-        if (value is not null) Play(value);
+        if (value is null) return;
+        if (IsMultiview) PutInHeardTile(value);
+        else Play(value);
     }
 
     private void Play(ChannelItem item)
@@ -401,12 +404,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Mute() => IsMuted = !IsMuted;
 
-    partial void OnIsMutedChanged(bool value) => Player.Mute = value;
+    partial void OnIsMutedChanged(bool value)
+    {
+        Player.Mute = value;
+        ApplyTileSound();
+    }
 
     partial void OnVolumeChanged(int value)
     {
         Player.Volume = value;
         _settings.Volume = value;
+        ApplyTileSound();
     }
 
     /// <summary>Moves to the previous/next channel in the current (filtered) list.</summary>
@@ -426,6 +434,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         BeforeMediaChange(onDemandUrl: null); // remembers where a movie/episode was stopped
         ShutdownRecordings();
         _settings.Save();
+        DisposeMultiview();
         Player.Stop();
         Player.Dispose();
         _libVlc.Dispose();

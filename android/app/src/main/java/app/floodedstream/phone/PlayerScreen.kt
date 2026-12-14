@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -127,6 +128,8 @@ fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsI
                             Text(channel.name, style = Type.Headline, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${playing.index + 1} of ${playing.channels.size}", style = Type.Footnote, color = Color.White.copy(alpha = 0.7f))
                         }
+                        GlassButton(Icons.Rounded.GridView, "Multiview: up to four channels at once", 40.dp) { actions.startMultiview() }
+                        Spacer(Modifier.width(10.dp))
                         GlassButton(if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite", 40.dp,
                             tint = if (favorite) app.floodedstream.ui.Brand.Star else Color.White) { touch { actions.toggleFavorite(channel) } }
                     }

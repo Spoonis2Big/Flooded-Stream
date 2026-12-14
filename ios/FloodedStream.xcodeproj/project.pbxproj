@@ -59,6 +59,10 @@
 			fileRef = 656EA265CC752BAE731CF919;
 			isa = PBXBuildFile;
 		};
+		B9FF1852749A524882B30814 = {
+			fileRef = 80FFF660582D9C709ADEB835;
+			isa = PBXBuildFile;
+		};
 		BD3FB435D682250BFD5C8A5C = {
 			fileRef = 0E26B24DF24D0F1251E2F6EB;
 			isa = PBXBuildFile;
@@ -148,6 +152,12 @@
 			isa = PBXFileReference;
 			path = FloodedStream.app;
 			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		80FFF660582D9C709ADEB835 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = MultiviewView.swift;
+			sourceTree = "<group>";
 		};
 		845E6B2CDEB12B9394B73788 = {
 			isa = PBXFileReference;
@@ -255,6 +265,7 @@
 		};
 		55A6C17DEA413A50E89924CF = {
 			children = (
+				80FFF660582D9C709ADEB835,
 				09D4CE42D648EE66C619BF90,
 				D41C22974C7EFF7E2C0429A4,
 			);
@@ -393,6 +404,7 @@
 				FD8FFC9B6E08D086440CCEAF,
 				50D69F2A928DB7057C1941FB,
 				4E7C4684A1D44B8AEBD4A35A,
+				B9FF1852749A524882B30814,
 				E5A47E9DFE80E4778C6E4960,
 				0A8E0872064ED982F97DFD00,
 				417BB22A1BA2D4A085CE0566,

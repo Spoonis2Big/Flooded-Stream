@@ -80,7 +80,7 @@ fun TvBrowse(kind: VodKind, vod: VodState, actions: VodActions, focusContent: Bo
     val rows = buildList {
         if (favorites.isNotEmpty()) add("My list" to favorites)
         add("Recently added" to section.recentlyAdded(30))
-        catalog!!.categories.forEach { c -> byCategory[c.id]?.takeIf { it.isNotEmpty() }?.let { add(c.name to it.take(30)) } }
+        catalog.categories.forEach { c -> byCategory[c.id]?.takeIf { it.isNotEmpty() }?.let { add(c.name to it.take(30)) } }
     }
     val default = rows.firstOrNull()?.second?.firstOrNull()?.let { Featured.Vod(it) }
 
