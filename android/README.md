@@ -101,11 +101,40 @@ Core tests, which need no Android SDK: `./gradlew :core:test`.
 Screenshots of every screen, without a device: `./gradlew :app:testDebugUnitTest`, then look in
 `app/build/outputs/roborazzi`. Copy them to `docs/screenshots` when the design changes.
 
+## Release builds
+
+The debug APK (Build → Build APK(s)) installs and works everywhere, but it is larger and slower (no R8) and is
+signed with your PC's own debug key. A **release** build is smaller and faster, and is what the stores take. It is
+signed with your own key, which stays on your PC:
+
+1. **Make a key, once.** In Android Studio: Build → Generate Signed App Bundle or APK → APK → Next →
+   **Create new…**. Save it somewhere outside the repository (e.g. `C:\Users\you\keys\floodedstream.jks`), with alias
+   `floodedstream`, and choose passwords. Then cancel the wizard: the build does the signing from here on.
+   Or from a terminal, with the `keytool` that comes with Android Studio (`…\Android Studio\jbr\bin\keytool.exe`):
+   `keytool -genkeypair -keystore floodedstream.jks -alias floodedstream -keyalg RSA -keysize 2048 -validity 10000`
+2. **Tell the build where it is**: create `android/keystore.properties` (git ignores it, so it is never committed):
+   ```properties
+   storeFile=C:/Users/you/keys/floodedstream.jks
+   storePassword=your store password
+   keyAlias=floodedstream
+   keyPassword=your key password
+   ```
+   Use forward slashes in the path.
+3. **Build**: choose the `release` variant (View → Tool Windows → Build Variants), then Build → Build APK(s); or
+   `./gradlew :app:assembleRelease`. The APK is `app/build/outputs/apk/release/app-release.apk`. For the Play Store,
+   build an app bundle instead: `./gradlew :app:bundleRelease` (`app/build/outputs/bundle/release/app-release.aab`).
+
+**Back up the key file and its passwords.** Every update must be signed with the same key: without it, devices
+can't update the app (only uninstall and reinstall, losing favorites and settings), and a Play Store listing can't
+be updated unless you use Play App Signing. Without `keystore.properties`, release builds come out unsigned
+(`app-release-unsigned.apk`), which Android won't install.
+
 ## Before publishing
 
 - **Application id**: `app.floodedstream` is a placeholder. Change `applicationId` in `app/build.gradle.kts` to one
   based on a domain you own *before the first upload*; it can't change afterwards.
-- **Signing**: create an upload key and a `signingConfig` for release builds; enrol in Play App Signing.
+- **Signing**: release builds are signed with your key (see Release builds above). Enrol in Play App Signing, so
+  Google keeps the key that signs what users download and yours is only the upload key, which can be reset if lost.
 - **Play Store**: one listing, with the Android TV form factor turned on (needs TV screenshots and the banner).
   Google reviews TV apps by hand and checks D-pad navigation. IPTV players get extra scrutiny: describe it as a player
   that comes with no content, as the setup screen already says. Amazon's Appstore takes the same APK for Fire TV.

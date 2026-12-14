@@ -1,8 +1,21 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/**
+ * Release signing. The key stays on your PC: android/keystore.properties (never committed) says where it is:
+ *     storeFile=C:/Users/you/keys/floodedstream.jks
+ *     storePassword=...
+ *     keyAlias=floodedstream
+ *     keyPassword=...
+ * Without that file, release builds come out unsigned (app-release-unsigned.apk), as before. See android/README.md.
+ */
+val keystore = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -18,8 +31,20 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (!keystore.isEmpty) create("release") {
+            fun need(name: String) = keystore.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: throw GradleException("android/keystore.properties is missing $name")
+            storeFile = rootProject.file(need("storeFile"))
+            storePassword = need("storePassword")
+            keyAlias = need("keyAlias")
+            keyPassword = need("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
