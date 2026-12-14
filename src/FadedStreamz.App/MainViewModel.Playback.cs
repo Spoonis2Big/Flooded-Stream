@@ -39,6 +39,7 @@ public partial class MainViewModel
     private void PlayOnDemand(IReadOnlyList<string> urls, string title)
     {
         if (urls.Count == 0) return;
+        CloseTiles(); // one thing at a time: multiview is for live channels
         var url = urls[0];
         BeforeMediaChange(url);
         _settings.WatchPositions.TryGetValue(url, out _pendingResumeMs);

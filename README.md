@@ -41,6 +41,11 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
   the playlist nor the guide gives a logo get one from the public [iptv-org](https://github.com/iptv-org/database)
   channel database, matched by guide id, call sign or name, and only within the channel's own country. The lists
   (about 14 MB) are downloaded at most once a week and kept as a small cache file; adult channels are left out.
+- **Multiview** (Windows, Android, iPhone and iPad): up to four live channels at once in a 2×2 grid, with sound from
+  one of them. On Windows: ▦ in the player bar or **V**; click a tile, then a channel in the list (or Page Up / Down)
+  to put it there; double-click a tile to fill the player and back; ✕ removes one; **Esc** leaves, on the channel
+  you were hearing. Each tile keeps its own backup streams. The number of tiles isn't capped, but most providers
+  allow only one or two streams at once, so extra tiles may be refused. (Roku can only play one video at a time.)
 - **TV guide grid** (button or **G**): channels × time over a 24-hour window, programmes on now highlighted,
   a now-line, programme details on click, double-click a current programme or click a channel name to watch.
   Scroll time with **Shift+wheel**, **←/→** or the bottom scrollbar; **Now** jumps back to the current time.
@@ -100,4 +105,4 @@ from `ChannelTheme` in Core, which uses the same formula as the other apps so a 
 - Catch-up / timeshift for providers that support it
 - VOD: "Continue watching" row, next-episode autoplay, favourites for movies/series, subtitle/audio track picker
 - Multiple playlists and profiles
-- Picture-in-picture on Android; multiview on Windows (Android, iPhone and iPad have it; Roku can only play one video at a time)
+- Picture-in-picture on Android
