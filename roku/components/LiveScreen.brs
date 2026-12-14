@@ -194,8 +194,14 @@ sub toggleFavorite()
     url = channel.url
     info = channel.info
 
-    if m.favorites.DoesExist(url) then
-        m.favorites.Delete(url)
+    urls = [url]
+    if channel.alternates <> invalid then urls.Append(channel.alternates)
+    isFavorite = m.favorites.DoesExist(url)
+    if info <> invalid then isFavorite = info.isFavorite
+    if isFavorite then
+        for each u in urls ' it may be saved under another version of the channel
+            m.favorites.Delete(u)
+        end for
         if info <> invalid then info.isFavorite = false
         if m.favoritesNode <> invalid then
             for i = m.favoritesNode.GetChildCount() - 1 to 0 step -1

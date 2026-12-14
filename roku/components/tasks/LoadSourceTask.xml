@@ -12,6 +12,8 @@
     </interface>
     <script type="text/brightscript" uri="LoadSourceTask.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/TitleCleaner.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Duplicates.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Http.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/M3uParser.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />

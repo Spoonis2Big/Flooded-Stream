@@ -1,0 +1,13 @@
+[
+{"channel":"SkyAtlantic.uk","feed":"HD","in_use":true,"tags":[],"width":512,"height":512,"format":"PNG","url":"https://example.com/sky-atlantic-hd.png"},
+{"channel":"SkyAtlantic.uk","feed":null,"in_use":true,"tags":[],"width":1500,"height":300,"format":"PNG","url":"https://example.com/sky-atlantic-big.png"},
+{"channel":"SkyAtlantic.uk","feed":null,"in_use":true,"tags":[],"width":512,"height":101,"format":"PNG","url":"https://example.com/sky-atlantic.png"},
+{"channel":"SkyAtlantic.uk","feed":null,"in_use":true,"tags":[],"width":512,"height":101,"format":"SVG","url":"https://example.com/sky-atlantic.svg"},
+{"channel":"SkyAtlantic.de","feed":null,"in_use":true,"tags":[],"width":512,"height":101,"format":"PNG","url":"https://example.com/sky-atlantic-de.png"},
+{"channel":"Eurosport1.fr","feed":null,"in_use":true,"tags":[],"width":300,"height":300,"format":"PNG","url":"https://example.com/eurosport1.png"},
+{"channel":"KCAL.us","feed":null,"in_use":false,"tags":[],"width":512,"height":512,"format":"PNG","url":"https://example.com/kcal-old.png"},
+{"channel":"KCAL.us","feed":null,"in_use":true,"tags":[],"width":200,"height":200,"format":"JPEG","url":"https://example.com/kcal.jpg"},
+{"channel":"GameShowCentral.us","feed":null,"in_use":true,"tags":[],"width":512,"height":512,"format":"PNG","url":"https://example.com/gsc.png"},
+{"channel":"SvgOnly.us","feed":null,"in_use":true,"tags":[],"width":512,"height":512,"format":"SVG","url":"https://example.com/svg-only.svg"},
+{"channel":"AdultOne.us","feed":null,"in_use":true,"tags":[],"width":512,"height":512,"format":"PNG","url":"https://example.com/adult.png"}
+]

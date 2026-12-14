@@ -42,7 +42,33 @@ public static partial class M3uParser
             }
         }
 
-        return channels;
+        return Tidy(channels);
+    }
+
+    /// <summary>
+    /// Clean channel and group names (see <see cref="TitleCleaner"/>); the original name is kept for guide matching.
+    /// Live TV, movies and series are tidied separately, so that "|EN|" movie groups lose their prefix even when
+    /// live TV mixes US and UK groups. Live channel names in capitals are tidied too ("FOX NEWS" → "FOX News").
+    /// </summary>
+    public static List<Channel> Tidy(List<Channel> channels)
+    {
+        var groups = channels
+            .GroupBy(c => PlaylistLibrary.Classify(c.StreamUrl))
+            .SelectMany(kind => TitleCleaner.CleanGroups(kind.Select(c => c.Group)).Select(g => (Kind: kind.Key, g.Key, g.Value)))
+            .ToDictionary(g => (g.Kind, g.Key), g => g.Value);
+        return channels.Select(c =>
+        {
+            var kind = PlaylistLibrary.Classify(c.StreamUrl);
+            var name = TitleCleaner.Clean(c.Name).Display;
+            if (kind is null) name = TitleCleaner.FixCaps(name);
+            if (name.Length == 0) name = c.Name;
+            return c with
+            {
+                Name = name,
+                RawName = name == c.Name ? null : c.Name,
+                Group = c.Group is null ? null : groups[(kind, c.Group)],
+            };
+        }).ToList();
     }
 
     private static Channel BuildChannel(string? info, string? extGroup, string url)

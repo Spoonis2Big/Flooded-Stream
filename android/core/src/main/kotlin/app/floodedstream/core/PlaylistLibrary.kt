@@ -11,12 +11,14 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
 
     private val episodesByShow: Map<String, List<Episode>> by lazy {
         episodes.mapIndexed { index, c ->
-            val p = parseEpisode(c.name)
-            showKey(c.name) to Episode(
-                c.streamUrl, p.season, if (p.episode == 0) index + 1 else p.episode,
-                p.title.ifBlank { c.name }, c.streamUrl, imageUrl = c.logoUrl,
+            val p = parseEpisode(TitleCleaner.clean(c.originalName).title)
+            // No "S01E02": a one-episode show, named as it is.
+            val (number, title) = if (p.episode == 0) index + 1 to p.show else p.episode to p.title
+            showKey(c) to Episode(
+                c.streamUrl, p.season, number,
+                title.ifBlank { "Episode $number" }, c.streamUrl, imageUrl = c.logoUrl,
             )
-        }.groupBy({ it.first }, { it.second })
+        }.groupBy({ it.first }, { it.second }).mapValues { Duplicates.mergeEpisodes(it.value) }
     }
 
     override suspend fun load(kind: VodKind): VodCatalog =
@@ -32,14 +34,24 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
 
     private fun movieCatalog() = VodCatalog(
         categoriesOf(movies),
-        movies.map { VodItem(VodKind.Movie, it.streamUrl, it.name, it.logoUrl, it.group, year = VodText.year(it.name), streamUrl = it.streamUrl) },
+        Duplicates.mergeVod(
+            movies.map {
+                val year = TitleCleaner.clean(it.originalName).year ?: VodText.year(it.originalName)
+                VodItem(VodKind.Movie, it.streamUrl, it.name, it.logoUrl, it.group, year = year, streamUrl = it.streamUrl)
+            },
+        ),
     )
 
     private fun seriesCatalog() = VodCatalog(
         categoriesOf(episodes),
-        episodes.groupBy { showKey(it.name) }.map { (key, group) ->
+        episodes.groupBy { showKey(it) }.map { (key, group) ->
             val first = group.first()
-            VodItem(VodKind.Series, key, parseEpisode(first.name).show, first.logoUrl, first.group, year = VodText.year(first.name))
+            val clean = TitleCleaner.clean(first.originalName)
+            VodItem(
+                VodKind.Series, key, parseEpisode(clean.title).show, first.logoUrl, first.group,
+                year = clean.year ?: VodText.year(first.originalName),
+                moreCategoryIds = group.mapNotNull { it.group }.distinct().filter { it != first.group },
+            )
         },
     )
 
@@ -49,7 +61,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
         private val episodePattern =
             Regex("""^(.+?)[\s._\-:]*S(\d{1,2})[\s._\-]*E(\d{1,3})\b[\s._\-:]*(.*)$""", RegexOption.IGNORE_CASE) // show, season, episode, title
 
-        /** Splits a playlist into live channels and on-demand entries. */
+        /** Splits a playlist into live channels and on-demand entries. Live channels listed twice are merged. */
         fun split(channels: List<Channel>): Pair<List<Channel>, PlaylistLibrary> {
             val live = ArrayList<Channel>()
             val movies = ArrayList<Channel>()
@@ -59,7 +71,7 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
                 VodKind.Series -> episodes += c
                 null -> live += c
             }
-            return live to PlaylistLibrary(movies, episodes)
+            return Duplicates.mergeChannels(live) to PlaylistLibrary(movies, episodes)
         }
 
         fun classify(url: String): VodKind? {
@@ -86,7 +98,8 @@ class PlaylistLibrary(private val movies: List<Channel>, private val episodes: L
             )
         }
 
-        private fun showKey(name: String) = parseEpisode(name).show.lowercase()
+        /** Episodes are grouped by the cleaned show name, so "EN - Show (2019) S01E01" and "Show S01E02" match. */
+        private fun showKey(episode: Channel) = parseEpisode(TitleCleaner.clean(episode.originalName).title).show.lowercase()
 
         private fun categoriesOf(entries: List<Channel>) =
             entries.mapNotNull { it.group }.distinct().map { VodCategory(it, it) }

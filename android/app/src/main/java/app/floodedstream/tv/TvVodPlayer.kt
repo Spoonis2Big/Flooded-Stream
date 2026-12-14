@@ -63,7 +63,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TvVodPlayer(playback: VodPlayback, actions: VodActions, controlsInitiallyVisible: Boolean = true) {
     val record = playback.record
-    val player = rememberLivePlayer(record.streamUrl, playback.startMs)
+    val player = rememberLivePlayer(playback.streamUrls, playback.startMs)
     val focus = remember { FocusRequester() }
     var controls by remember { mutableStateOf(controlsInitiallyVisible) }
     var touches by remember { mutableIntStateOf(0) }

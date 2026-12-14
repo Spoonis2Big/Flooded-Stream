@@ -44,6 +44,9 @@ sub render()
     startLabel = "When the app opens:  play the last channel"
     if m.values.autoplay = "no" then startLabel = "When the app opens:  show the channel list"
     m.rows.Push({ key: "autoplay", label: startLabel })
+    tmdbLabel = "Movie details from TMDB:  off   (OK to add your free API key)"
+    if m.values.tmdbKey <> "" then tmdbLabel = "Movie details from TMDB:  on   (key " + Left(m.values.tmdbKey, 4) + "...)"
+    m.rows.Push({ key: "tmdbKey", label: tmdbLabel })
 
     focused = m.form.itemFocused
     content = CreateObject("roSGNode", "ContentNode")
@@ -87,7 +90,7 @@ sub onRowSelected()
         m.saved.autoplay = m.values.autoplay
         m.top.done = { settings: m.saved, reload: false }
     else
-        titles = { server: "Server address (e.g. http://example.com:8080)", username: "Username", password: "Password", playlistUrl: "M3U playlist URL" }
+        titles = { server: "Server address (e.g. http://example.com:8080)", username: "Username", password: "Password", playlistUrl: "M3U playlist URL", tmdbKey: "TMDB API key (themoviedb.org > Settings > API). Leave empty to turn off." }
         editField(key, titles[key])
     end if
 end sub
@@ -111,6 +114,11 @@ sub onDialogButton()
         if m.editing <> "password" then value = value.Trim()
         m.values[m.editing] = value
         render()
+        if m.editing = "tmdbKey" then
+            ' Saved straight away; it doesn't need the channels loaded again.
+            m.saved.tmdbKey = value
+            m.top.done = { settings: m.saved, reload: false }
+        end if
     end if
     m.dialog.close = true
 end sub

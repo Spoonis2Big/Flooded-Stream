@@ -1,7 +1,8 @@
 ' Parses extended M3U / M3U8 IPTV playlists. A BrightScript port of src/FadedStreamz.Core/M3uParser.cs.
 '
-' Returns an array of channels: { name, url, group, logo, tvgId, tvgName, streamId } (missing values are "";
-' streamId is only known for channels from the Xtream API).
+' Returns an array of channels: { name, url, group, logo, tvgId, tvgName, streamId, rawName } (missing values are "";
+' streamId is only known for channels from the Xtream API). Names and groups are tidied by fsCleanName (TitleCleaner.brs);
+' rawName is the provider's name when it differs.
 
 function fsParseM3u(text as String) as Object
     channels = []
@@ -29,11 +30,40 @@ function fsParseM3u(text as String) as Object
         end if
     end for
 
+    fsTidyChannels(channels)
     return channels
 end function
 
+' Cleans channel and group names in place (see TitleCleaner.brs), keeping the provider's name in rawName.
+' Live TV, movies and series are tidied separately, so that "|EN|" movie groups lose their prefix even when live TV
+' mixes US and UK groups. Live channel names in capitals are tidied too ("FOX NEWS" -> "FOX News").
+sub fsTidyChannels(channels as Object)
+    groupsByKind = { live: [], movie: [], series: [] }
+    kinds = []
+    for each c in channels
+        kind = fsClassifyUrl(c.url)
+        kinds.Push(kind)
+        groupsByKind[kind].Push(c.group)
+    end for
+    names = {}
+    for each kind in groupsByKind
+        names[kind] = fsCleanGroups(groupsByKind[kind])
+    end for
+    for i = 0 to channels.Count() - 1
+        c = channels[i]
+        kind = kinds[i]
+        clean = fsCleanName(c.name).display
+        if kind = "live" then clean = fsFixCaps(clean)
+        if clean <> "" and clean <> c.name then
+            c.rawName = c.name
+            c.name = clean
+        end if
+        if c.group <> "" then c.group = names[kind][c.group]
+    end for
+end sub
+
 function fsM3uChannel(info as String, extGroup as String, url as String) as Object
-    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "", streamId: "" }
+    if info = "" then return { name: url, url: url, group: extGroup, logo: "", tvgId: "", tvgName: "", streamId: "", rawName: "" }
 
     comma = fsM3uTitleComma(info)
     header = info
@@ -59,7 +89,8 @@ function fsM3uChannel(info as String, extGroup as String, url as String) as Obje
         logo: fsStr(attrs["tvg-logo"]),
         tvgId: fsStr(attrs["tvg-id"]),
         tvgName: tvgName,
-        streamId: ""
+        streamId: "",
+        rawName: ""
     }
 end function
 
