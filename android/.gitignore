@@ -9,3 +9,5 @@ captures/
 *.aab
 *.jks
 *.keystore
+# Release signing: passwords and where the key is. Never commit it.
+keystore.properties
