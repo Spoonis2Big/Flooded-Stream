@@ -214,4 +214,18 @@ class ScreenshotTests {
 
     @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
     fun tvVodPlayer() = shot("tv_vod_player") { Tv(v = vod.copy(playback = VodPlayback(progress[0], progress[0].positionMs))) }
+
+    private val multiview = Multiview(listOf(channels[0], channels[4], channels[2], null), audio = 1)
+
+    @Test @Config(qualifiers = "w852dp-h393dp-xxhdpi")
+    fun phoneMultiview() = shot("phone_multiview") { Phone(live = state.copy(multiview = multiview)) }
+
+    @Test @Config(qualifiers = "w852dp-h393dp-xxhdpi")
+    fun phoneMultiviewPicker() = shot("phone_multiview_picker") { Phone(live = state.copy(multiview = multiview.copy(picking = 3))) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvMultiview() = shot("tv_multiview") { Tv(live = state.copy(multiview = multiview)) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvMultiviewPicker() = shot("tv_multiview_picker") { Tv(live = state.copy(multiview = multiview.copy(picking = 0))) }
 }

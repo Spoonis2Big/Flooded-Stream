@@ -50,6 +50,36 @@ data class Playing(val channels: List<Channel>, val index: Int) {
     val channel: Channel get() = channels[index]
 }
 
+/**
+ * Up to four channels on screen at once. [tiles] always has [SLOTS] entries; null is an empty slot.
+ * Only the [audio] slot is heard. [expanded] fills the screen with one slot while the others keep playing, muted.
+ * [picking] is the slot whose channel is being chosen. [returnTo] is the player multiview was opened from.
+ */
+data class Multiview(
+    val tiles: List<Channel?> = List(SLOTS) { null },
+    val audio: Int = 0,
+    val expanded: Int? = null,
+    val picking: Int? = null,
+    val returnTo: Playing? = null,
+) {
+    val count: Int get() = tiles.count { it != null }
+
+    fun withTile(slot: Int, channel: Channel?): Multiview {
+        val t = tiles.toMutableList().also { it[slot] = channel }
+        // Sound moves to a channel just added; when the heard one is removed, to the first left.
+        val audio = when {
+            channel != null -> slot
+            slot == audio -> t.indexOfFirst { it != null }.coerceAtLeast(0)
+            else -> audio
+        }
+        return copy(tiles = t, audio = audio, expanded = expanded?.takeIf { t[it] != null }, picking = null)
+    }
+
+    companion object {
+        const val SLOTS = 4
+    }
+}
+
 data class LiveState(
     val loading: Boolean = false,
     val error: String? = null,
@@ -63,6 +93,7 @@ data class LiveState(
     val playing: Playing? = null,
     val showSetup: Boolean = false,
     val recentChannelUrls: List<String> = emptyList(),
+    val multiview: Multiview? = null,
 ) {
     /** Channels watched recently, newest first, for Continue Watching. */
     fun recentChannels(): List<Channel> {
@@ -155,6 +186,11 @@ interface LiveActions {
     fun openSetup(show: Boolean = true)
     fun saveSettings(s: SourceSettings)
     fun reload()
+    /** Opens multiview with the channel playing (if any) in the first slot. */
+    fun startMultiview()
+    fun updateMultiview(f: (Multiview) -> Multiview)
+    /** Back to the single player, on the channel that was heard. */
+    fun exitMultiview()
 
     object None : LiveActions {
         override fun openCategory(id: String?) = Unit
@@ -166,6 +202,9 @@ interface LiveActions {
         override fun openSetup(show: Boolean) = Unit
         override fun saveSettings(s: SourceSettings) = Unit
         override fun reload() = Unit
+        override fun startMultiview() = Unit
+        override fun updateMultiview(f: (Multiview) -> Multiview) = Unit
+        override fun exitMultiview() = Unit
     }
 }
 
@@ -343,6 +382,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     }
 
     override fun stopPlaying() = _state.update { it.copy(playing = null) }
+
+    // ---------- multiview ----------
+
+    override fun startMultiview() = _state.update {
+        val first = it.playing?.channel
+        it.copy(playing = null, multiview = Multiview(returnTo = it.playing).withTile(0, first).copy(picking = if (first == null) 0 else null))
+    }
+
+    override fun updateMultiview(f: (Multiview) -> Multiview) = _state.update { s -> s.multiview?.let { s.copy(multiview = f(it)) } ?: s }
+
+    override fun exitMultiview() = _state.update { s ->
+        val m = s.multiview ?: return@update s
+        val heard = m.tiles.getOrNull(m.audio)
+        val back = m.returnTo
+        val playing = when {
+            heard == null -> null
+            back != null && back.channel == heard -> back
+            else -> m.tiles.filterNotNull().let { Playing(it, it.indexOf(heard)) }
+        }
+        s.copy(multiview = null, playing = playing)
+    }
 
     // ---------- movies and series ----------
 

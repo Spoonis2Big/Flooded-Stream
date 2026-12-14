@@ -54,7 +54,10 @@ import app.floodedstream.ui.rememberLivePlayer
 import kotlinx.coroutines.delay
 import java.time.Instant
 
-/** Full-screen player. ▲ ▼ / channel keys change channel, OK shows the info banner, Back returns to the list. */
+/**
+ * Full-screen player. ▲ ▼ / channel keys change channel, OK shows the info banner, ▶ or Menu opens multiview,
+ * Back returns to the list.
+ */
 @Composable
 fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
     val playing = state.playing ?: return
@@ -82,6 +85,7 @@ fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
                     Key.DirectionDown, Key.ChannelDown -> { actions.step(1); showBanner = true; true }
                     Key.DirectionCenter, Key.Enter, Key.Info -> { showBanner = !showBanner; true }
                     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { player.togglePause(); true }
+                    Key.DirectionRight, Key.Menu -> { actions.startMultiview(); true }
                     else -> false
                 }
             }
@@ -136,6 +140,8 @@ fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
                             Spacer(Modifier.height(8.dp))
                             Text("Up next  ${next.start.clock()}  ${next.title}", style = Type.Callout, color = Brand.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text("▶  Multiview: up to four channels at once", style = Type.Footnote, color = Brand.Tertiary)
                     }
                 }
             }

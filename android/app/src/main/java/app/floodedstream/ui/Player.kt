@@ -21,6 +21,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -58,6 +60,11 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
     }
 
     fun seekBy(deltaMs: Long) = seekTo(positionMs + deltaMs)
+
+    /** Multiview: only the tile being listened to has sound. */
+    fun setMuted(muted: Boolean) {
+        player?.volume = if (muted) 0f else 1f
+    }
 }
 
 /**
@@ -65,10 +72,14 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
  * [urls] are versions of the same channel, movie or episode, the preferred one first: when one fails before it
  * ever plays, the next is tried. A stream that drops after playing is reconnected up to 3 times.
  * In previews and screenshot tests no player is created.
+ *
+ * [compact] is for multiview tiles: a few seconds of buffer instead of up to 50, so four players fit in memory.
+ * When the device's hardware decoders are all in use (TV sticks often have one or two), the next decoder is tried,
+ * down to Android's software ones, rather than failing.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberLivePlayer(urls: List<String>, startMs: Long = 0): LivePlayerState {
+fun rememberLivePlayer(urls: List<String>, startMs: Long = 0, compact: Boolean = false): LivePlayerState {
     if (LocalInspectionMode.current) return remember { LivePlayerState(null).apply { isBuffering = false } }
 
     val context = LocalContext.current
@@ -78,8 +89,17 @@ fun rememberLivePlayer(urls: List<String>, startMs: Long = 0): LivePlayerState {
             .setAllowCrossProtocolRedirects(true) // providers often redirect http -> https or the reverse
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        val player = ExoPlayer.Builder(context)
+        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        val player = ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
+            .apply {
+                if (compact) setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(5_000, 15_000, 1_500, 3_000)
+                        .setTargetBufferBytes(16 * 1024 * 1024)
+                        .build(),
+                )
+            }
             .build()
             .apply { playWhenReady = true }
         LivePlayerState(player)

@@ -53,6 +53,16 @@ Screenshots of every screen are in `docs/screenshots`.
     and episodes.
   - Players: live **▲ ▼** or the channel keys change channel, **OK** shows the info banner. Movies and episodes:
     **OK** pauses, **◀ ▶** skip 10 s, rewind / fast-forward 30 s, the next-track key plays the next episode.
+- **Multiview**: up to four live channels at once in a 2×2 grid. Only one tile has sound; each keeps its own
+  backup streams. The number of tiles isn't capped by the provider's connection limit or the device: when the
+  hardware video decoders are all busy (TV sticks often have one or two), Android's software decoders take over,
+  which costs more CPU. Most providers allow only one or two streams at once, so extra tiles may be refused.
+  - **Phone and tablet**: the grid button in the player opens it with the current channel. Tap a tile to hear it and
+    show its buttons (full screen, change channel, remove); double-tap for full screen and back; **+** adds a channel
+    from a picker with search and categories. Close returns to the player on the channel being heard.
+  - **TV**: **▶** or **Menu** in the player opens it. The arrows move between tiles and the sound follows;
+    **OK** fills the screen with a tile (and back); **hold OK** or **Menu** changes or removes its channel; **OK**
+    on an empty tile adds one. **Back** leaves full screen, then multiview.
 - Channels without a logo (or while it loads) get a tile with their initials in a colour derived from the name.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL.
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps.

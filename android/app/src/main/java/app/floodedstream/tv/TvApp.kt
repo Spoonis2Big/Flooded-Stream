@@ -96,6 +96,7 @@ fun TvShell(
             !settings.isConfigured -> Box(Modifier.align(Alignment.Center).padding(vertical = 27.dp).widthIn(max = 680.dp).tvPanel().padding(vertical = 12.dp)) {
                 SetupScreen(settings, live::saveSettings, onCancel = null)
             }
+            state.multiview != null -> TvMultiview(state, now, live)
             state.playing != null -> TvPlayer(state, now, live)
             vod.playback != null -> TvVodPlayer(vod.playback, vodActions)
             vod.details != null -> TvDetails(vod.details, vod, vodActions)

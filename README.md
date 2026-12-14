@@ -100,4 +100,4 @@ from `ChannelTheme` in Core, which uses the same formula as the other apps so a 
 - Catch-up / timeshift for providers that support it
 - VOD: "Continue watching" row, next-episode autoplay, favourites for movies/series, subtitle/audio track picker
 - Multiple playlists and profiles
-- Picture-in-picture or multi-view
+- Picture-in-picture; multiview on Windows and iPhone / iPad (Android has it; Roku can only play one video at a time)
