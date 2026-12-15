@@ -1,0 +1,104 @@
+name: Android build
+
+# Builds the Android APK (phones, tablets, Android TV and Fire TV: one APK for all of them).
+# Download it from the run's "Artifacts" section.
+# Pushing a tag like v0.1.0 also attaches FloodedStream-android.apk to that GitHub Release.
+#
+# Release signing uses four repository secrets (Settings > Secrets and variables > Actions), see android/README.md:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them, branch builds make a debug APK instead, and tag builds fail rather than publish an unsigned app.
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths: ['android/**', '.github/workflows/android-build.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed only to attach the APK to the Release on tag pushes
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No signing key in the repository secrets: building a debug APK."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to release an unsigned app
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.signed != 'true'
+        run: |
+          echo "::error::Add the ANDROID_KEYSTORE_* secrets (see android/README.md), then re-run this job."
+          exit 1
+
+      - name: Test
+        run: ./gradlew --no-daemon :core:test
+
+      - name: Build
+        run: |
+          if [ "${{ steps.key.outputs.signed }}" = true ]; then
+            ./gradlew --no-daemon :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew --no-daemon :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir -p dist
+          cp "$apk" dist/FloodedStream-android.apk
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if [[ "$GITHUB_REF" == refs/tags/v* && "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::warning::Tag $GITHUB_REF_NAME but versionName is $version in app/build.gradle.kts."
+          fi
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloodedStream-android
+          path: android/dist/FloodedStream-android.apk
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Windows build attaches to the same Release; whichever job gets there first creates it.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Flooded Stream ${GITHUB_REF_NAME#v}" --generate-notes \
+            || sleep 10
+          gh release upload "$GITHUB_REF_NAME" dist/FloodedStream-android.apk --clobber
