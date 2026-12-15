@@ -1,0 +1,147 @@
+name: iOS release
+
+# Two ways to get the iPhone/iPad app to people, both run on v* tags (and on demand from the Actions tab):
+#
+# 1. TestFlight: archives a signed build and uploads it to App Store Connect. Needs a paid Apple Developer account
+#    and four repository secrets (Settings > Secrets and variables > Actions), see ios/README.md:
+#      APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8, APPLE_TEAM_ID
+#    Without them this job is skipped with a notice.
+# 2. Unsigned .ipa: attached to the GitHub Release as FloodedStream-ios-unsigned.ipa, for sideloading with
+#    AltStore or Sideloadly, which sign it with the installer's own Apple ID. Needs no account.
+#
+# Optional repository variable IOS_BUNDLE_ID overrides the bundle id (default app.floodedstream).
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['**']
+    paths: ['.github/workflows/ios-release.yml']   # branch pushes only check this workflow still builds the .ipa
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed only to attach the .ipa to the Release
+
+env:
+  BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'app.floodedstream' }}
+  BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+
+jobs:
+  unsigned-ipa:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        run: |
+          version=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' FloodedStream.xcodeproj/project.pbxproj | head -1)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            [ "v$version" = "$GITHUB_REF_NAME" ] || echo "::warning::Tag $GITHUB_REF_NAME but MARKETING_VERSION is $version."
+            version=${GITHUB_REF_NAME#v}
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build for iPhone and iPad (unsigned)
+        run: |
+          xcodebuild -project FloodedStream.xcodeproj -scheme FloodedStream -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Package .ipa
+        run: |
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          mkdir -p dist/Payload
+          cp -R "$app" dist/Payload/
+          (cd dist && zip -qry FloodedStream-ios-unsigned.ipa Payload)
+          ls -l dist/FloodedStream-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloodedStream-ios-unsigned
+          path: ios/dist/FloodedStream-ios-unsigned.ipa
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Windows and Android builds attach to the same Release; whichever job gets there first creates it.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Flooded Stream ${GITHUB_REF_NAME#v}" --generate-notes \
+            || sleep 10
+          gh release upload "$GITHUB_REF_NAME" dist/FloodedStream-ios-unsigned.ipa --clobber
+
+  testflight:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App Store Connect key
+        id: key
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ] || [ -z "$KEY_P8" ] || [ -z "$TEAM_ID" ]; then
+            echo "::notice::No App Store Connect secrets: skipping the TestFlight upload (see ios/README.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          {
+            echo "AUTH=-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/AuthKey.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER_ID"
+            echo "TEAM_ID=$TEAM_ID"
+          } >> "$GITHUB_ENV"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Version
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          version=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' FloodedStream.xcodeproj/project.pbxproj | head -1)
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && version=${GITHUB_REF_NAME#v}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Archive (signed by Xcode with the App Store Connect key)
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          xcodebuild archive -project FloodedStream.xcodeproj -scheme FloodedStream -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/FloodedStream.xcarchive" $AUTH \
+            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload to TestFlight
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/FloodedStream.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" $AUTH | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0
+          echo "::notice::Uploaded $VERSION ($BUILD_NUMBER). It shows in TestFlight once Apple finishes processing it (about 10-30 minutes)."
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

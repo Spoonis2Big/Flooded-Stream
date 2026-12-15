@@ -86,11 +86,61 @@ After adding or removing a Swift file in `FloodedStream/`, either add it in Xcod
 The **iOS** GitHub Actions workflow runs the core tests and builds the app for the simulator on every push that
 touches `ios/`.
 
+## Releases
+
+`.github/workflows/ios-release.yml` runs when you push a tag such as `v0.3.0` (or from the Actions tab: **iOS
+release → Run workflow**). It does two things:
+
+### TestFlight (needs the Apple Developer Program, $99/year)
+
+GitHub archives a signed build and uploads it to App Store Connect; testers install it with Apple's TestFlight app.
+Xcode on GitHub makes the certificate and provisioning profile itself, using an App Store Connect API key. Set up once:
+
+1. **Join** the [Apple Developer Program](https://developer.apple.com/programs/). Your **Team ID** is under
+   developer.apple.com → Account → Membership details.
+2. **Register the bundle id**: developer.apple.com → Certificates, IDs & Profiles → Identifiers → **+** → App IDs →
+   App, Bundle ID (explicit) `app.floodedstream`. If it's taken, use your own (e.g. `com.yourname.floodedstream`) and
+   set it as a repository **variable** named `IOS_BUNDLE_ID` (Settings → Secrets and variables → Actions → Variables).
+3. **Create the app**: [App Store Connect](https://appstoreconnect.apple.com) → Apps → **+** → New App: iOS, name
+   "Flooded Stream" (any free name), that bundle id, SKU `floodedstream`.
+4. **Make an API key**: App Store Connect → Users and Access → Integrations → App Store Connect API → Team Keys →
+   **+**, access **Admin** (Xcode needs it to create the distribution certificate). Download the `.p8` file; Apple
+   only lets you download it once. Note the **Key ID** and the **Issuer ID** shown above the list.
+5. **Add four repository secrets** (Settings → Secrets and variables → Actions → **Secrets** tab → New repository
+   secret):
+
+   | Secret | Value |
+   | --- | --- |
+   | `APPSTORE_KEY_ID` | the Key ID |
+   | `APPSTORE_ISSUER_ID` | the Issuer ID |
+   | `APPSTORE_KEY_P8` | the whole `.p8` file opened in Notepad, including the `BEGIN`/`END` lines |
+   | `APPLE_TEAM_ID` | the Team ID |
+
+After a tagged build, the upload appears in App Store Connect → your app → TestFlight once Apple has processed it
+(10–30 minutes). To let a friend in: TestFlight → **External Testing** → **+** to make a group, add the build (the
+first build of each version goes through Beta App Review, usually within a day), then turn on **Public Link** and send
+them that link. They install TestFlight from the App Store and open the link. Builds expire after 90 days.
+
+Without the secrets, this job is skipped with a notice and the rest of the release goes ahead.
+
+### Unsigned .ipa (free)
+
+`FloodedStream-ios-unsigned.ipa` is attached to the GitHub Release. iPhones only run signed apps, so it is installed
+with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) from a computer, which sign it with the
+installer's own (free) Apple ID:
+
+1. Plug the iPhone into the computer, open Sideloadly, drop the `.ipa` in, enter an Apple ID and click Start.
+2. On the iPhone: Settings → General → VPN & Device Management → trust that Apple ID; and on iOS 16 or later turn on
+   Settings → Privacy & Security → Developer Mode (the phone restarts).
+
+With a free Apple ID the app stops opening after 7 days until it is sideloaded again (AltStore can refresh it over
+Wi-Fi). Favorites and settings are kept when you re-install the same app over it.
+
 ## Before publishing
 
 - **Bundle identifier**: `app.floodedstream` is a placeholder. Change `BUNDLE_ID` in `tools/make_xcodeproj.py` (and
   regenerate) or the target's Bundle Identifier in Xcode to one based on a domain you own, before the first upload.
-- **Apple Developer Program** membership is needed for TestFlight and the App Store.
+- **Apple Developer Program** membership is needed for TestFlight and the App Store (see Releases above).
 - **App Review**: IPTV players get extra scrutiny. Describe it as a player that comes with no content (the settings
   screen already says so), and give the reviewer a working test login, e.g. the mock server on a public host.
 - **App Transport Security** is relaxed (`NSAllowsArbitraryLoads`) because providers serve over plain http; explain
