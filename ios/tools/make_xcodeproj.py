@@ -129,7 +129,7 @@ target_settings = {
     "GENERATE_INFOPLIST_FILE": "NO",
     "INFOPLIST_FILE": APP + "/Resources/Info.plist",
     "LD_RUNPATH_SEARCH_PATHS": '"$(inherited) @executable_path/Frameworks"',
-    "MARKETING_VERSION": "0.2.0",
+    "MARKETING_VERSION": "0.3.0",
     "PRODUCT_BUNDLE_IDENTIFIER": BUNDLE_ID,
     "PRODUCT_NAME": '"$(TARGET_NAME)"',
     "SUPPORTED_PLATFORMS": '"iphoneos iphonesimulator"',
