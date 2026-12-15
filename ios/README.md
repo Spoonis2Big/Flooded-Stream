@@ -88,10 +88,27 @@ touches `ios/`.
 
 ## Releases
 
-`.github/workflows/ios-release.yml` runs when you push a tag such as `v0.3.0` (or from the Actions tab: **iOS
-release → Run workflow**). It does two things:
+iPhone releases are built on a Mac: GitHub's Mac runners are often too busy to pick the job up, so tags don't build
+the iPhone app there (Windows and Android are still built and attached automatically).
 
-### TestFlight (needs the Apple Developer Program, $99/year)
+**Unsigned .ipa** for sideloading (see below):
+
+```bash
+git fetch origin && git checkout v0.3.0      # the release's tag
+ios/tools/make-ipa.sh
+```
+
+That writes `ios/dist/FloodedStream-ios-unsigned.ipa`. On GitHub open the release, click the pencil (Edit), drag the
+file into the assets box and click **Update release**.
+
+**TestFlight** from Xcode (needs the Apple Developer Program, $99/year, and the app created in App Store Connect,
+steps 1–3 below): sign in under Xcode → Settings → Accounts, pick your team under the FloodedStream target's Signing &
+Capabilities, choose *Any iOS Device*, then Product → **Archive** → Distribute App → **TestFlight & App Store**.
+
+`.github/workflows/ios-release.yml` can still do both on GitHub when a Mac runner is free: Actions → **iOS release**
+→ Run workflow, choosing the release's tag. Its TestFlight upload needs the API key secrets below.
+
+### TestFlight from GitHub (needs the Apple Developer Program, $99/year)
 
 GitHub archives a signed build and uploads it to App Store Connect; testers install it with Apple's TestFlight app.
 Xcode on GitHub makes the certificate and provisioning profile itself, using an App Store Connect API key. Set up once:
@@ -116,7 +133,7 @@ Xcode on GitHub makes the certificate and provisioning profile itself, using an 
    | `APPSTORE_KEY_P8` | the whole `.p8` file opened in Notepad, including the `BEGIN`/`END` lines |
    | `APPLE_TEAM_ID` | the Team ID |
 
-After a tagged build, the upload appears in App Store Connect → your app → TestFlight once Apple has processed it
+After the workflow runs, the upload appears in App Store Connect → your app → TestFlight once Apple has processed it
 (10–30 minutes). To let a friend in: TestFlight → **External Testing** → **+** to make a group, add the build (the
 first build of each version goes through Beta App Review, usually within a day), then turn on **Public Link** and send
 them that link. They install TestFlight from the App Store and open the link. Builds expire after 90 days.
@@ -125,7 +142,7 @@ Without the secrets, this job is skipped with a notice and the rest of the relea
 
 ### Unsigned .ipa (free)
 
-`FloodedStream-ios-unsigned.ipa` is attached to the GitHub Release. iPhones only run signed apps, so it is installed
+`FloodedStream-ios-unsigned.ipa` (from `tools/make-ipa.sh`) goes on the GitHub Release. iPhones only run signed apps, so it is installed
 with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) from a computer, which sign it with the
 installer's own (free) Apple ID:
 
