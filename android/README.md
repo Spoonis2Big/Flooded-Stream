@@ -129,6 +129,32 @@ can't update the app (only uninstall and reinstall, losing favorites and setting
 be updated unless you use Play App Signing. Without `keystore.properties`, release builds come out unsigned
 (`app-release-unsigned.apk`), which Android won't install.
 
+### Releases on GitHub
+
+`.github/workflows/android-build.yml` builds the APK on GitHub. Pushing a tag such as `v0.2.0` attaches a signed
+`FloodedStream-android.apk` to that GitHub Release, next to the Windows zip. The same APK installs on phones, tablets,
+Android TV and Fire TV. Branch builds put the APK under the run's *Artifacts*.
+
+GitHub signs it with your key, which you give it once as four repository secrets: on GitHub, open the repository's
+**Settings → Secrets and variables → Actions → New repository secret**, and add:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the `.jks` file as text: in PowerShell, `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\you\keys\floodedstream.jks")) \| Set-Clipboard`, then paste |
+| `ANDROID_KEYSTORE_PASSWORD` | the store password |
+| `ANDROID_KEY_ALIAS` | `floodedstream` |
+| `ANDROID_KEY_PASSWORD` | the key password |
+
+Use the same key as on your PC, so APKs from either place update each other. Without the secrets, branch builds make
+a debug APK and tag builds stop with an error instead of publishing an unsigned app. Before each release, raise
+`versionCode` and set `versionName` in `app/build.gradle.kts` to match the tag; Android won't install an APK whose
+`versionCode` is lower than the installed one.
+
+**Installing it:** on a phone, open the link, download the APK, and allow *Install unknown apps* for the browser
+when asked. On Fire TV, install the *Downloader* app, turn on Settings → My Fire TV → Developer options → Install
+unknown apps for Downloader (if Developer options is missing, open My Fire TV → About and click the device name
+seven times), and type the APK link into Downloader.
+
 ## Before publishing
 
 - **Application id**: `app.floodedstream` is a placeholder. Change `applicationId` in `app/build.gradle.kts` to one
