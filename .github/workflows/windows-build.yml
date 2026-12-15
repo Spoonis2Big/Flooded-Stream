@@ -8,7 +8,9 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
+    paths-ignore: ['android/**', 'ios/**', 'roku/**', '**.md']
   pull_request:
+    paths-ignore: ['android/**', 'ios/**', 'roku/**', '**.md']
   workflow_dispatch:
 
 permissions:
@@ -27,20 +29,18 @@ jobs:
       - name: Test
         run: dotnet test tests/FadedStreamz.Core.Tests -c Release
 
-      - name: Publish (self-contained, no .NET install needed)
-        run: dotnet publish src/FadedStreamz.App -c Release -r win-x64 --self-contained true -o publish
-
-      - name: Zip
+      - name: Package (self-contained, no .NET install needed)
         shell: pwsh
-        run: Compress-Archive -Path publish\* -DestinationPath FloodedStream-win-x64.zip
+        run: ./tools/package-windows.ps1
 
+      # The artifact downloads as a zip of the program folder: unzip it and run FloodedStream.exe.
       - uses: actions/upload-artifact@v4
         with:
           name: FloodedStream-win-x64
-          path: publish/
+          path: dist/FloodedStream-win-x64/
 
       - name: Attach to Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: FloodedStream-win-x64.zip
+          files: dist/FloodedStream-win-x64.zip
