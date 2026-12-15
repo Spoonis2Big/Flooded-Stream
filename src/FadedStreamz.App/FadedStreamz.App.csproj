@@ -30,6 +30,20 @@
     <ApplicationIcon>Assets\FadedStreamz.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!-- Packaging for Windows (dotnet publish -r win-x64, see tools/package-windows.ps1): only that architecture's
+       libVLC (each is about 100 MB), no debug symbols. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <VlcWindowsX64Enabled Condition="'$(RuntimeIdentifier)' != 'win-x64'">false</VlcWindowsX64Enabled>
+    <VlcWindowsX86Enabled Condition="'$(RuntimeIdentifier)' != 'win-x86'">false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled Condition="'$(RuntimeIdentifier)' != 'win-arm64'">false</VlcWindowsArm64Enabled>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The app is in English: leave out .NET's translated framework messages (a dozen folders). -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
   <ItemGroup>
     <Resource Include="Assets\FadedStreamz.ico" />
     <Resource Include="Assets\Logo.png" />
