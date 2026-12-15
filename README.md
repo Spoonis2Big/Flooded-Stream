@@ -23,7 +23,7 @@ dotnet run --project src/FadedStreamz.App -- --playlist samples/test-streams.m3u
 
 Every push builds Flooded Stream on GitHub (see `.github/workflows/windows-build.yml`). Open the **Actions** tab,
 pick the latest **Windows build** run and download **FloodedStream-win-x64** under *Artifacts*. Pushing a tag such as
-`v0.1.0` also attaches `FloodedStream-win-x64.zip` (plus the Android APK and an iPhone `.ipa`, see `android/README.md` and `ios/README.md`) to a GitHub Release, which anyone can download without a GitHub account.
+`v0.1.0` also attaches `FloodedStream-win-x64.zip` (plus the Android APK, see `android/README.md`; the iPhone `.ipa` is built on a Mac, see `ios/README.md`) to a GitHub Release, which anyone can download without a GitHub account.
 
 To build the zip yourself on Windows (needs the .NET 8 SDK):
 

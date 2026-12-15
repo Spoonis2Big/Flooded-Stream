@@ -1,6 +1,9 @@
 name: iOS release
 
-# Two ways to get the iPhone/iPad app to people, both run on v* tags (and on demand from the Actions tab):
+# Manual only (Actions tab > iOS release > Run workflow, choosing a v* tag to attach to that Release): GitHub's Mac
+# runners are often too busy, so releases are normally built on a Mac instead (ios/tools/make-ipa.sh, see ios/README.md).
+#
+# Two ways to get the iPhone/iPad app to people:
 #
 # 1. TestFlight: archives a signed build and uploads it to App Store Connect. Needs a paid Apple Developer account
 #    and four repository secrets (Settings > Secrets and variables > Actions), see ios/README.md:
@@ -12,10 +15,6 @@ name: iOS release
 # Optional repository variable IOS_BUNDLE_ID overrides the bundle id (default app.floodedstream).
 
 on:
-  push:
-    tags: ['v*']
-    branches: ['**']
-    paths: ['.github/workflows/ios-release.yml']   # branch pushes only check this workflow still builds the .ipa
   workflow_dispatch:
 
 permissions:
@@ -77,7 +76,6 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" dist/FloodedStream-ios-unsigned.ipa --clobber
 
   testflight:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     defaults:
       run:
