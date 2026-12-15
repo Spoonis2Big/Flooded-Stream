@@ -1,10 +1,8 @@
 name: iOS
 
+# Manual only (Actions > iOS > Run workflow): GitHub's Mac runners are often too busy and cancel the job, which
+# sent failure emails. Check iOS changes on a Mac instead (ios/README.md).
 on:
-  push:
-    paths: ["ios/**", "samples/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", "samples/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 jobs:
