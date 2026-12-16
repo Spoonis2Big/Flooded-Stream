@@ -17,23 +17,27 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _vm;
 
+        _tileViews = [TileView0, TileView1, TileView2, TileView3];
+        for (var i = 0; i < _tileViews.Length; i++)
+        {
+            var (view, tile) = (_tileViews[i], _vm.Tiles[i]);
+            // A tile's video surface exists only once it has been shown: attach its player then, and only then let
+            // it play (see MultiviewTile.SurfaceReady).
+            view.Loaded += (_, _) =>
+            {
+                if (view.MediaPlayer is null) view.MediaPlayer = tile.Player;
+                tile.SurfaceReady();
+            };
+        }
+        // Take the tiles out until multiview is opened. This must happen here, before the window loads: a VideoView
+        // taken out while the window's Loaded event is still going round gets its own Loaded event out of the window,
+        // and LibVLCSharp then fails an assertion that ends the app.
+        LayOutTiles();
+
         Loaded += async (_, _) =>
         {
             // VideoView needs its MediaPlayer after it has been loaded into the visual tree.
             VideoView.MediaPlayer = _vm.Player;
-            _tileViews = [TileView0, TileView1, TileView2, TileView3];
-            for (var i = 0; i < _tileViews.Length; i++)
-            {
-                var (view, tile) = (_tileViews[i], _vm.Tiles[i]);
-                // A tile's video surface exists only once it has been shown: attach its player then, and only then let
-                // it play (see MultiviewTile.SurfaceReady).
-                view.Loaded += (_, _) =>
-                {
-                    if (view.MediaPlayer is null) view.MediaPlayer = tile.Player;
-                    tile.SurfaceReady();
-                };
-            }
-            LayOutTiles(); // takes the tiles out until multiview is opened
             await _vm.StartAsync(Environment.GetCommandLineArgs().Skip(1).ToList());
         };
         Closed += (_, _) => _vm.Dispose();
