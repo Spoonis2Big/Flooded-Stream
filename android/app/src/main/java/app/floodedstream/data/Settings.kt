@@ -106,6 +106,24 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    /**
+     * Moves favorites and recent channels to the URL [adopt] gives for them (a channel's link can change form, see
+     * AppViewModel.adoptSavedUrls). Nothing is written when nothing changes.
+     */
+    suspend fun adoptChannelUrls(adopt: (String) -> String) {
+        context.dataStore.edit {
+            val favorites = it[Keys.favorites].orEmpty()
+            val newFavorites = favorites.map(adopt).toSet()
+            if (newFavorites != favorites) it[Keys.favorites] = newFavorites
+            val recents = it[Keys.recentChannels]?.split('\n')?.filter { u -> u.isNotBlank() }
+            if (recents != null) {
+                val newRecents = recents.map(adopt).distinct()
+                if (newRecents != recents) it[Keys.recentChannels] = newRecents.joinToString("\n")
+            }
+            it[Keys.lastChannel]?.let { last -> adopt(last).takeIf { u -> u != last }?.let { u -> it[Keys.lastChannel] = u } }
+        }
+    }
+
     suspend fun addRecentChannel(streamUrl: String) {
         context.dataStore.edit {
             val current = it[Keys.recentChannels]?.split('\n') ?: listOfNotNull(it[Keys.lastChannel])

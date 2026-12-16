@@ -66,6 +66,10 @@ Screenshots of every screen are in `docs/screenshots`.
 - Channels without a logo (or while it loads) get a tile with their initials in a colour derived from the name.
 - **Settings**: Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL.
   A `get.php` playlist URL is recognised as an Xtream login, as in the other apps.
+- **Fast start**: the channel list from the last launch shows at once while the fresh one downloads in the
+  background (and replaces it only if it changed). With an Xtream login the live channels come from the account's
+  API (`get_live_streams`), which is far smaller than its M3U: that one also lists every movie and episode. If the
+  API doesn't answer, the M3U is used.
 - **Player** (Media3 / ExoPlayer): HLS and the plain MPEG-TS streams Xtream panels send, so unlike Roku no `.m3u8`
   rewriting is needed. Reconnects up to 3 times if a stream drops.
 - The guide is kept for the next 24 hours only (phones and TV sticks have far less memory than a PC).

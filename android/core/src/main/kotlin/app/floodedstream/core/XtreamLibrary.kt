@@ -69,6 +69,33 @@ object XtreamParser {
         return categories.map { (id, name) -> VodCategory(id, names.getValue(name)) }
     }
 
+    /**
+     * Live channels from get_live_streams, grouped by get_live_categories, in the shape [M3uParser] gives (names
+     * tidied, the provider's name kept as rawName). Channels keep the order of their categories, as the provider lists
+     * them; channels in no known category come last. Same as the Roku and iPhone apps.
+     */
+    fun liveChannels(streams: JsonElement, categoriesJson: JsonElement, account: XtreamAccount): List<Channel> {
+        val groups = categories(categoriesJson)
+        val names = groups.associate { it.id to it.name }
+        val byCategory = HashMap<String, MutableList<Channel>>()
+        val loose = ArrayList<Channel>()
+        for (s in array(streams)) {
+            val id = str(s, "stream_id") ?: continue
+            val raw = str(s, "name").orEmpty()
+            val name = TitleCleaner.fixCaps(TitleCleaner.clean(raw).display).ifEmpty { raw.ifEmpty { "Untitled" } }
+            val categoryId = str(s, "category_id")
+            val group = categoryId?.let { names[it] }
+            val channel = Channel(
+                name, account.liveUrl(id), group,
+                logoUrl = url(str(s, "stream_icon")),
+                tvgId = str(s, "epg_channel_id"),
+                rawName = raw.takeIf { it.isNotEmpty() && it != name },
+            )
+            if (categoryId != null && group != null) byCategory.getOrPut(categoryId) { ArrayList() } += channel else loose += channel
+        }
+        return groups.flatMap { byCategory.remove(it.id).orEmpty() } + loose
+    }
+
     fun movies(root: JsonElement, account: XtreamAccount): List<VodItem> = array(root).mapNotNull { m ->
         val id = str(m, "stream_id") ?: return@mapNotNull null
         val name = str(m, "name") ?: "Untitled"
