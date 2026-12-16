@@ -26,6 +26,25 @@ public struct XtreamAccount: Hashable, Sendable, CustomStringConvertible {
     public func apiUrl(_ action: String, extra: String = "") -> String { "\(base)/player_api.php?\(auth)&action=\(action)\(extra)" }
     /// A live channel as the account's M3U lists it (…/live/user/pass/123.ts). The player asks for the HLS version.
     public func liveUrl(_ streamId: String) -> String { "\(base)/live/\(pathAuth)/\(streamId).ts" }
+
+    /// Other addresses a live channel may be served at, tried in turn when the first won't play. Panels differ: the
+    /// account's M3U may list a channel as …/user/pass/123 instead of …/live/user/pass/123.ts, with the login left
+    /// as typed instead of %-encoded, and on the host the panel streams from (`streamBase`, from the login answer's
+    /// server_info) instead of the one signed in to.
+    public func liveAlternates(_ streamId: String, streamBase: String? = nil) -> [String] {
+        let plainAuth = "\(Self.escapePath(username))/\(Self.escapePath(password))"
+        var bases = [base]
+        if let streamBase, streamBase != base { bases.insert(streamBase, at: 0) }
+        var urls: [String] = []
+        for b in bases {
+            for auth in [pathAuth, plainAuth] {
+                urls.append("\(b)/live/\(auth)/\(streamId).ts")
+                urls.append("\(b)/\(auth)/\(streamId)")
+            }
+        }
+        var seen: Set<String> = [liveUrl(streamId)]
+        return urls.filter { seen.insert($0).inserted }
+    }
     public func movieUrl(_ streamId: String, ext: String?) -> String { "\(base)/movie/\(pathAuth)/\(streamId).\(ext ?? "mp4")" }
     public func episodeUrl(_ episodeId: String, ext: String?) -> String { "\(base)/series/\(pathAuth)/\(episodeId).\(ext ?? "mp4")" }
 
@@ -33,6 +52,11 @@ public struct XtreamAccount: Hashable, Sendable, CustomStringConvertible {
     public var description: String { "XtreamAccount(server: \(server), username: \(username))" }
 
     private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    /// Only what can't stand in a URL path is %-encoded ("/" too, as it would split the login).
+    static func escapePath(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))) ?? s
+    }
 
     /// Like .NET's Uri.EscapeDataString: everything but unreserved characters is %-encoded.
     public static func escape(_ s: String) -> String {

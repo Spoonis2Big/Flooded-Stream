@@ -19,12 +19,15 @@ public struct SourceLoader: Sendable {
     public func loadXtreamLive(_ account: XtreamAccount) async throws -> [Channel] {
         async let categories = http.data(account.apiUrl("get_live_categories"))
         async let streams = http.data(account.apiUrl("get_live_streams"))
+        // The login answer says which host the panel streams from; not every panel gives one.
+        async let login = try? http.data(account.apiUrl("").replacingOccurrences(of: "&action=", with: ""))
         let (c, s) = try await (categories, streams)
+        let streamBase = await login.flatMap { XtreamParser.streamBase(XtreamParser.parse($0)) }
         try Task.checkCancellation()
         guard let streamsJson = XtreamParser.parse(s) as? [Any] else {
             throw SourceError(message: "The server didn't answer like an Xtream Codes server.")
         }
-        return XtreamParser.liveChannels(streamsJson, categories: XtreamParser.parse(c), account: account)
+        return XtreamParser.liveChannels(streamsJson, categories: XtreamParser.parse(c), account: account, streamBase: streamBase)
     }
 
     public func loadGuide(_ source: String, from: Date? = nil, until: Date? = nil) async throws -> EPGIndex {
