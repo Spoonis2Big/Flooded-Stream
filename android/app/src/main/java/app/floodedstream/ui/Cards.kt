@@ -2,7 +2,9 @@ package app.floodedstream.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -169,23 +171,25 @@ fun GuideBlockText(label: String?, time: String?, title: String, modifier: Modif
     }
 }
 
-/** Two-column category card with an upper-case name. */
+/** Two-column category card with an upper-case name. [onLongClick]: touch and hold (hides the category). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CategoryTile(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.height(64.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Cell).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+fun CategoryTile(name: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
+    Box(modifier.height(64.dp).clip(RoundedCornerShape(14.dp)).background(Brand.Cell).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(name.uppercase(), style = Type.Body.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.TopStart))
     }
 }
 
-/** Colourful category card (Home rows). */
+/** Colourful category card (Home rows). [onLongClick]: touch and hold (hides the category). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun GradientCategoryCard(name: String, count: Int, width: Dp, onClick: () -> Unit) {
+fun GradientCategoryCard(name: String, count: Int, width: Dp, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val hue = (kotlin.math.abs(name.hashCode()) % 360).toFloat()
     Box(
         Modifier.width(width).height(width * 0.55f).clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(listOf(Color.hsv(hue, 0.6f, 0.75f), Color.hsv((hue + 40) % 360, 0.7f, 0.35f))))
             .border(0.5.dp, Brand.GlassStroke, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(14.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(14.dp),
     ) {
         Column(Modifier.align(Alignment.BottomStart)) {
             Text(name.uppercase(), style = Type.Headline, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)

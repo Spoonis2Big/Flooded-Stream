@@ -109,8 +109,8 @@ class ScreenshotTests {
     )
     private val vod = VodState(
         available = true,
-        movies = VodSection(catalog = VodCatalog(listOf(VodCategory("a", "Action"), VodCategory("d", "Drama"), VodCategory("c", "Comedy")), movies)),
-        series = VodSection(catalog = VodCatalog(listOf(VodCategory("x", "Drama Series"), VodCategory("y", "Documentary Series")), series)),
+        movies = VodSection(provided = VodCatalog(listOf(VodCategory("a", "Action"), VodCategory("d", "Drama"), VodCategory("c", "Comedy")), movies)),
+        series = VodSection(provided = VodCatalog(listOf(VodCategory("x", "Drama Series"), VodCategory("y", "Documentary Series")), series)),
         progress = progress,
         favorites = setOf("Movie:m10", "Movie:m5"),
     )

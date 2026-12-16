@@ -35,6 +35,7 @@ import app.floodedstream.data.SourceSettings
 import app.floodedstream.ui.Brand
 import app.floodedstream.ui.FloatingTabBar
 import app.floodedstream.ui.SetupScreen
+import app.floodedstream.ui.hiddenCategories
 import app.floodedstream.ui.TabItem
 import app.floodedstream.ui.rememberNow
 import java.time.Instant
@@ -138,6 +139,7 @@ fun PhoneShell(
                                 onSave = { live.saveSettings(it); ctx.pop() },
                                 onCancel = { ctx.pop() },
                                 modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                                hidden = hiddenCategories(state, vod, ctx.live, ctx.vod),
                             )
                         }
                     }

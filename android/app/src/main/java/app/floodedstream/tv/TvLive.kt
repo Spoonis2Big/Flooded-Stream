@@ -61,20 +61,29 @@ fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: B
             SearchField(state.query, actions::setQuery, placeholder = "Search")
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(state.categories(), key = { it.id }) { c ->
+                // The chosen section (or the section of the chosen group) opens to show its groups under it.
+                val open = state.catalog.parentOf(selected)?.id ?: selected
+                val shown = state.categories().flatMap { c -> listOf(c) + if (c.id == open) state.catalog.subcategories(c.id) else emptyList() }
+                items(shown, key = { it.id }) { c ->
                     FocusPill(
                         onClick = { actions.setQuery(""); actions.openCategory(c.id) },
                         selected = c.id == selected && state.query.isBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         focusedScale = 1.02f,
+                        // Hold OK: hide the category (Settings shows it again).
+                        onLongClick = if (c.isBuiltIn) null else ({
+                            if (c.id == selected || c.id == open) actions.openCategory(ChannelCategory.ALL)
+                            actions.hideCategory(c.id)
+                        }),
                     ) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(start = if (c.parent != null) 30.dp else 16.dp, end = 16.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(c.name, style = Type.Callout, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Text(c.count.toString(), style = Type.Footnote, modifier = Modifier.alpha(0.6f))
                         }
                     }
                 }
             }
+            Text("Hold OK on a category to hide it", style = Type.Footnote, color = Brand.Secondary, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = TvSide)) {
             when {

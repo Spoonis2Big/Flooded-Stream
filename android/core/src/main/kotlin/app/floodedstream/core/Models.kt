@@ -1,11 +1,13 @@
 package app.floodedstream.core
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 
 /**
  * A single live channel from an M3U playlist. [name] is the name shown, tidied by [TitleCleaner];
  * [rawName] is the name as the provider sent it, when it differs.
  */
+@Serializable
 data class Channel(
     val name: String,
     val streamUrl: String,

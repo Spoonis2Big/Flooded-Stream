@@ -53,19 +53,22 @@ function fsDupRank(name as String) as Integer
     return rank
 end function
 
-' Merges live channels ({ name, url, group, logo, tvgId, ... }) with the same name in the same group. Groups that
-' differ only by a quality word ("UK · Entertainment HEVC") are folded into the plain group when the playlist has
-' one. Channels whose guide ids differ are different channels and are never merged. Every channel returned has
-' an alternates array.
+' Merges live channels ({ name, url, group, logo, tvgId, ... }) with the same name in the same group. Look-alike
+' groups ("UK · Entertainment", "UK · Entertainment HEVC") are merged first (see fsCatFamilies in Categories.brs).
+' Channels whose guide ids differ are different channels and are never merged. Every channel returned has an
+' alternates array.
 function fsMergeChannels(channels as Object) as Object
     d = fsDuplicatesData()
-    groups = {}
-    groups.SetModeCaseSensitive()
+    names = []
+    seen = {}
+    seen.SetModeCaseSensitive()
     for each c in channels
-        if c.group <> "" then groups[c.group] = true
+        if c.group <> "" and not seen.DoesExist(c.group) then
+            seen[c.group] = true
+            names.Push(c.group)
+        end if
     end for
-    families = {}
-    families.SetModeCaseSensitive()
+    families = fsCatFamilies(names)
 
     open = {}
     open.SetModeCaseSensitive()
@@ -76,7 +79,7 @@ function fsMergeChannels(channels as Object) as Object
         if key = "" or d.placeholder.IsMatch(c.name) then
             clusters.Push([c])
         else
-            at = fsDupFamily(c.group, groups, families) + Chr(1) + key
+            at = fsDupFamily(c.group, families) + Chr(1) + key
             list = open[at]
             if list <> invalid and fsDupSameGuide(list, c) then
                 list.Push(c)
@@ -90,7 +93,7 @@ function fsMergeChannels(channels as Object) as Object
 
     result = []
     for each list in clusters
-        family = fsDupFamily(list[0].group, groups, families)
+        family = fsDupFamily(list[0].group, families)
         if list.Count() = 1 then
             list[0].group = family
             result.Push(list[0])
@@ -119,18 +122,10 @@ function fsMergeChannels(channels as Object) as Object
     return result
 end function
 
-function fsDupFamily(group as String, groups as Object, families as Object) as String
+function fsDupFamily(group as String, families as Object) as String
     if group = "" then return ""
     family = families[group]
-    if family <> invalid then return family
-    plain = fsDuplicatesData().qualityWords.ReplaceAll(group, " ")
-    while Instr(1, plain, "  ") > 0
-        plain = plain.Replace("  ", " ")
-    end while
-    plain = plain.Trim()
-    family = group
-    if plain <> "" and plain <> group and groups.DoesExist(plain) then family = plain
-    families[group] = family
+    if family = invalid then return group
     return family
 end function
 

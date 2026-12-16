@@ -52,5 +52,6 @@
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Vod.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Categories.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Theme.brs" />
 </component>

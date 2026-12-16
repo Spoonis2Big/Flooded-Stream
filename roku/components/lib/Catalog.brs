@@ -2,34 +2,55 @@
 '   root
 '     All channels      (id "all")        -> channel nodes
 '     Favorites         (id "favorites")  -> copies of the favorite channels
-'     <each group>      (id "group")      -> copies of its channels, in playlist order
+'     then A-Z, each one of:
+'     <group>           (id "group")      -> copies of its channels, in playlist order
+'     <section>         (id "section")    -> copies of the channels of its groups, followed in root by
+'       <group>         (id "group", parent = the section's title), each of those groups
+' Groups are folded into sections by keyword (see fsCatSection in Categories.brs) when a section gets two or more.
+' Every category node has a "key" field: the group's name, or "section:<title>", as kept in the hidden list.
+' Hidden categories (a set of keys) are left out, with their channels, except from Favorites.
+'
 ' A node can only have one parent, so groups and favorites hold copies of the channel nodes. Each channel's
 ' changing state (favorite, guide data) lives in one shared "info" node that every copy points to.
 '
 ' Channel nodes are ContentNodes ready for the Video node (title, url, streamFormat, HDPosterUrl, live) plus:
 '   number    position in All channels, from 1
 '   streamId  Xtream stream id ("" for plain M3U playlists), used for guide data
+'   group     its playlist group
 '   alternates other versions' URLs, tried in order when url fails (see Duplicates.brs)
 '   info      ContentNode with isFavorite, epgState ("" | "queued" | "loading" | "done" | "failed"),
 '             programmes (see Epg.brs) and streamId
 
-function fsBuildCatalog(channels as Object, favoriteUrls as Object) as Object
+function fsBuildCatalog(channels as Object, favoriteUrls as Object, hidden = invalid as Dynamic) as Object
+    if hidden = invalid then hidden = {}
     favorites = {}
     favorites.SetModeCaseSensitive()
     for each url in favoriteUrls
         favorites[url] = true
     end for
 
-    root = CreateObject("roSGNode", "ContentNode")
-    all = fsCatalogCategory(root, "all", "All channels")
-    fav = fsCatalogCategory(root, "favorites", "Favorites")
+    ' The groups, in playlist order, and the sections with two or more of them.
+    groupNames = []
+    seen = {}
+    seen.SetModeCaseSensitive()
+    for each c in channels
+        group = fsCatalogGroup(c)
+        if not seen.DoesExist(group) then
+            seen[group] = true
+            groupNames.Push(group)
+        end if
+    end for
+    layout = fsCatalogLayout(groupNames, hidden)
+    sectionOf = layout.sectionOf
 
-    groups = {}
+    root = CreateObject("roSGNode", "ContentNode")
+    all = fsCatalogCategory(root, "all", "All channels", "")
+    fav = fsCatalogCategory(root, "favorites", "Favorites", "")
+
+    groups = {} ' visible group name -> its node (not yet in root)
     groups.SetModeCaseSensitive()
-    order = []
     number = 0
     for each c in channels
-        number = number + 1
         info = CreateObject("roSGNode", "ContentNode")
         alternates = c.alternates
         if alternates = invalid then alternates = []
@@ -39,31 +60,93 @@ function fsBuildCatalog(channels as Object, favoriteUrls as Object) as Object
         end for
         info.AddFields({ isFavorite: isFavorite, epgState: "", programmes: [], streamId: c.streamId })
 
-        node = all.CreateChild("ContentNode")
+        group = fsCatalogGroup(c)
+        section = sectionOf[group]
+        isHidden = hidden.DoesExist(group) or (section <> invalid and hidden.DoesExist("section:" + section))
+        node = CreateObject("roSGNode", "ContentNode")
         node.SetFields({ title: c.name, url: c.url, streamFormat: fsStreamFormat(c.url), HDPosterUrl: c.logo, SDPosterUrl: c.logo, live: true })
-        node.AddFields({ number: number, streamId: c.streamId, tvgId: c.tvgId, info: info, alternates: alternates })
-
-        group = c.group
-        if group = "" then group = "Uncategorized"
-        if not groups.DoesExist(group) then
-            groupNode = CreateObject("roSGNode", "ContentNode")
-            groupNode.SetFields({ id: "group", title: group })
-            groups[group] = groupNode
-            order.Push(groupNode)
+        node.AddFields({ number: 0, streamId: c.streamId, tvgId: c.tvgId, group: group, info: info, alternates: alternates })
+        if not isHidden then
+            number = number + 1
+            node.number = number
+            all.AppendChild(node)
+            groupNode = groups[group]
+            if groupNode = invalid then
+                groupNode = CreateObject("roSGNode", "ContentNode")
+                groupNode.SetFields({ id: "group", title: group })
+                parent = ""
+                if section <> invalid then parent = section
+                groupNode.AddFields({ key: group, parent: parent })
+                groups[group] = groupNode
+            end if
+            groupNode.AppendChild(node.Clone(false))
         end if
-        groups[group].AppendChild(node.Clone(false))
         if info.isFavorite then fav.AppendChild(node.Clone(false))
     end for
 
-    for each groupNode in order
-        root.AppendChild(groupNode)
+    for each entry in layout.top
+        if entry.isSection then
+            node = CreateObject("roSGNode", "ContentNode")
+            node.SetFields({ id: "section", title: entry.name })
+            node.AddFields({ key: "section:" + entry.name, parent: "" })
+            for each group in entry.groups
+                for each channel in groups[group].GetChildren(-1, 0)
+                    node.AppendChild(channel.Clone(false))
+                end for
+            end for
+            root.AppendChild(node)
+            for each group in entry.groups
+                root.AppendChild(groups[group])
+            end for
+        else
+            root.AppendChild(groups[entry.name])
+        end if
     end for
     return root
 end function
 
-function fsCatalogCategory(root as Object, id as String, title as String) as Object
+' Where the groups go: { sectionOf: group -> section (sections of two or more groups), top: the entries A-Z, each
+' { name, isSection, groups: the section's shown groups A-Z } }. Hidden groups and sections are left out.
+function fsCatalogLayout(groupNames as Object, hidden as Object) as Object
+    sectionGroups = {}
+    sectionGroups.SetModeCaseSensitive()
+    for each group in groupNames
+        section = fsCatSection(group)
+        if section <> "" then
+            if sectionGroups[section] = invalid then sectionGroups[section] = []
+            sectionGroups[section].Push(group)
+        end if
+    end for
+    sectionOf = {}
+    sectionOf.SetModeCaseSensitive()
+    top = []
+    for each section in sectionGroups
+        list = sectionGroups[section]
+        if list.Count() > 1 then
+            shown = []
+            for each group in fsCatSortNames(list)
+                sectionOf[group] = section
+                if not hidden.DoesExist(group) then shown.Push(group)
+            end for
+            if shown.Count() > 0 and not hidden.DoesExist("section:" + section) then top.Push({ name: section, isSection: true, groups: shown })
+        end if
+    end for
+    for each group in groupNames
+        if sectionOf[group] = invalid and not hidden.DoesExist(group) then top.Push({ name: group, isSection: false, groups: [] })
+    end for
+    fsCatSortAZ(top, "name")
+    return { sectionOf: sectionOf, top: top }
+end function
+
+function fsCatalogGroup(c as Object) as String
+    if c.group = "" then return "Other"
+    return c.group
+end function
+
+function fsCatalogCategory(root as Object, id as String, title as String, parent as String) as Object
     node = root.CreateChild("ContentNode")
     node.SetFields({ id: id, title: title })
+    node.AddFields({ key: "", parent: parent })
     return node
 end function
 

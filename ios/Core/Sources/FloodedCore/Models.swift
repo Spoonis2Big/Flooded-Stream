@@ -2,7 +2,7 @@ import Foundation
 
 /// A single live channel from an M3U playlist. `name` is the name shown, tidied by `TitleCleaner`; `rawName` is the
 /// name as the provider sent it, when it differs.
-public struct Channel: Hashable, Sendable, Identifiable {
+public struct Channel: Hashable, Sendable, Identifiable, Codable {
     public var name: String
     public var streamUrl: String
     public var group: String?

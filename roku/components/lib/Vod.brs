@@ -256,3 +256,53 @@ function fsEpisodeLabel(season as Integer, number as Integer) as String
     if number < 10 then n = "0" + n
     return "S" + s + "E" + n
 end function
+
+' The provider's categories ({ id, name }) A-Z, with look-alikes merged ("Action", "Action HD" -> "Action", id
+' "12,15") and those in hidden ("movie:<id>" / "series:<id>") left out.
+function fsVodCategoryList(categories as Object, kind as String, hidden as Object) as Object
+    names = []
+    for each c in categories
+        names.Push(c.name)
+    end for
+    families = fsCatFamilies(names)
+    byName = {}
+    byName.SetModeCaseSensitive()
+    merged = []
+    for each c in categories
+        name = families[c.name]
+        entry = byName[name]
+        if entry = invalid then
+            entry = { name: name, ids: [] }
+            byName[name] = entry
+            merged.Push(entry)
+        end if
+        entry.ids.Push(c.id)
+    end for
+    result = []
+    for each entry in merged
+        id = entry.ids.Join(",")
+        if not hidden.DoesExist(kind + ":" + id) then result.Push({ id: id, name: entry.name })
+    end for
+    fsCatSortAZ(result, "name")
+    return result
+end function
+
+' Items without those listed in a hidden category.
+function fsVodWithoutHidden(items as Object, kind as String, hidden as Object) as Object
+    if hidden.Count() = 0 then return items
+    gone = {}
+    gone.SetModeCaseSensitive()
+    prefix = kind + ":"
+    for each key in hidden
+        if Left(key, Len(prefix)) = prefix then
+            for each id in Mid(key, Len(prefix) + 1).Split(",")
+                gone[id] = true
+            end for
+        end if
+    end for
+    result = []
+    for each item in items
+        if not gone.DoesExist(item.categoryId) then result.Push(item)
+    end for
+    return result
+end function

@@ -72,6 +72,44 @@ public struct VodCatalog: Sendable {
         self.items = items
     }
     public static let empty = VodCatalog(categories: [], items: [])
+
+    /// The catalog as the apps show it: look-alike categories merged (see `CategoryRules.families`), categories A–Z,
+    /// those in `hidden` (category ids) left out with the items listed only there, and items newest first.
+    public func tidied(hidden: Set<String> = []) -> VodCatalog {
+        let names = CategoryRules.families(categories.map(\.name))
+        var canonical: [String: String] = [:] // category id -> the id its family is shown under
+        var firstOfFamily: [String: String] = [:] // family name -> first id
+        var merged: [VodCategory] = []
+        for c in categories {
+            let name = names[c.name] ?? c.name
+            if let first = firstOfFamily[name] {
+                canonical[c.id] = first
+            } else {
+                firstOfFamily[name] = c.id
+                canonical[c.id] = c.id
+                merged.append(VodCategory(id: c.id, name: name))
+            }
+        }
+        let shown = merged.filter { !hidden.contains($0.id) }
+        let list = items.compactMap { item -> VodItem? in
+            var ids = item.categoryIds.map { canonical[$0] ?? $0 }.uniqued()
+            if !hidden.isEmpty {
+                let before = ids.count
+                ids = ids.filter { !hidden.contains($0) }
+                if before > 0 && ids.isEmpty { return nil }
+            }
+            var i = item
+            i.categoryId = ids.first
+            i.moreCategoryIds = Array(ids.dropFirst())
+            return i
+        }
+        return VodCatalog(categories: CategoryRules.sortedAZ(shown, by: \.name), items: CategoryRules.newestFirst(list))
+    }
+
+    /// Categories that `tidied(hidden:)` would leave out, merged and A–Z, for the settings screen.
+    public func hiddenCategories(_ hidden: Set<String>) -> [VodCategory] {
+        CategoryRules.sortedAZ(VodCatalog(categories: categories, items: []).tidied().categories.filter { hidden.contains($0.id) }, by: \.name)
+    }
 }
 
 public struct Episode: Hashable, Sendable, Identifiable {

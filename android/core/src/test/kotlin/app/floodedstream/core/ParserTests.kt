@@ -150,6 +150,27 @@ class XtreamParserTests {
     private fun json(s: String) = XtreamParser.parse(s)
 
     @Test
+    fun `parses live channels in category order`() {
+        val channels = XtreamParser.liveChannels(
+            json("""[{"name":"|US| ESPN HD","stream_id":7,"stream_icon":"http://img/espn.png","epg_channel_id":"espn.us","category_id":"2"},
+                {"name":"No id"},
+                {"name":"Loose","stream_id":"9","stream_icon":"","category_id":"99"},
+                {"name":"BBC One","stream_id":"8","category_id":"1"}]"""),
+            json("""[{"category_id":"1","category_name":"UK"},{"category_id":"2","category_name":"US Sports"}]"""),
+            account,
+        )
+        assertEquals(listOf("BBC One", "ESPN HD", "Loose"), channels.map { it.name })
+        assertEquals(listOf("UK", "US Sports", null), channels.map { it.group })
+        val espn = channels[1]
+        assertEquals("http://h/live/u/p/7.ts", espn.streamUrl)
+        assertEquals("|US| ESPN HD", espn.rawName)
+        assertEquals("espn.us", espn.tvgId)
+        assertEquals("http://img/espn.png", espn.logoUrl)
+        assertNull(channels[0].rawName)
+        assertNull(channels[2].logoUrl)
+    }
+
+    @Test
     fun `parses categories and movies with mixed types`() {
         val cats = XtreamParser.categories(json("""[{"category_id":"7","category_name":"Action","parent_id":0},{"category_id":8}]"""))
         assertEquals(listOf(VodCategory("7", "Action"), VodCategory("8", "Other")), cats)
@@ -256,13 +277,39 @@ class PlaylistLibraryTests {
 
 class ChannelCatalogTests {
     @Test
-    fun `categories keep provider order and count favorites`() {
+    fun `categories are A to Z and count favorites`() {
         val catalog = ChannelCatalog(listOf(
             Channel("B1", "u1", "Sports"), Channel("A1", "u2", "News"), Channel("B2", "u3", "Sports"), Channel("X", "u4"),
         ))
         val cats = catalog.categories(favorites = setOf("u3"))
-        assertEquals(listOf("All channels" to 4, "Favorites" to 1, "Sports" to 2, "News" to 1, "Other" to 1), cats.map { it.name to it.count })
+        assertEquals(listOf("All channels" to 4, "Favorites" to 1, "News" to 1, "Other" to 1, "Sports" to 2), cats.map { it.name to it.count })
         assertEquals(listOf("B2"), catalog.channelsIn(ChannelCategory.FAVORITES, setOf("u3")).map { it.name })
         assertEquals(listOf("A1"), catalog.search("a1", EpgIndex.Empty, Instant.EPOCH).map { it.name })
+    }
+}
+
+class ChannelCacheTests {
+    @Test
+    fun `keeps the latest list per source`() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            val cache = ChannelCache(dir)
+            val channels = listOf(Channel("ESPN HD", "http://h/live/u/p/7.ts", "Sports", tvgId = "espn.us", rawName = "|US| ESPN ᴴᴰ",
+                alternates = listOf("http://h/live/u/p/8.ts")))
+            val source = "http://h/get.php?username=u&password=p"
+            assertNull(cache.load(source))
+            cache.save(channels, source)
+            assertEquals(channels, cache.load(source))
+            assertNull(cache.load("http://h/get.php?username=u&password=other"))
+
+            // Saving another source's list replaces it, and no file name shows the password.
+            cache.save(channels, "http://other/list.m3u")
+            assertNull(cache.load(source))
+            val files = dir.list()!!.toList()
+            assertEquals(1, files.size)
+            kotlin.test.assertFalse(files[0].contains("password"))
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

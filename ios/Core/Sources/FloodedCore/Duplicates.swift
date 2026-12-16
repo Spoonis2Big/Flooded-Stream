@@ -14,16 +14,11 @@ public enum Duplicates {
 
     private struct ChannelKey: Hashable { var group: String?; var name: String }
 
-    /// Merges live channels with the same name in the same group. Groups that differ only by a quality word
-    /// ("UK · Entertainment HEVC") are folded into the plain group when the playlist has one.
+    /// Merges live channels with the same name in the same group. Look-alike groups ("UK · Entertainment",
+    /// "UK · Entertainment HEVC", "UK · Entertainment Backup") are merged first (see `CategoryRules.families`).
     /// Channels whose guide ids differ are different channels and are never merged.
     public static func mergeChannels(_ channels: [Channel]) -> [Channel] {
-        let groups = Set(channels.compactMap(\.group))
-        var families: [String: String] = [:]
-        for g in groups {
-            let plain = withoutQuality(g)
-            families[g] = !plain.isEmpty && groups.contains(plain) ? plain : g
-        }
+        let families = CategoryRules.families(channels.compactMap(\.group))
         func family(_ group: String?) -> String? { group.flatMap { families[$0] } }
 
         var open: [ChannelKey: Int] = [:]
@@ -142,10 +137,6 @@ public enum Duplicates {
     /// "[4k]" → "4K"
     private static func tagWord(_ word: Substring) -> String {
         word.trimmingCharacters(in: CharacterSet(charactersIn: "[]()")).uppercased()
-    }
-
-    private static func withoutQuality(_ group: String) -> String {
-        group.split(separator: " ").filter { !qualityWords.contains($0.uppercased()) }.joined(separator: " ")
     }
 
     private static func sameGuide(_ a: Channel, _ b: Channel) -> Bool {

@@ -35,6 +35,39 @@ data class VodItem(
 }
 
 data class VodCatalog(val categories: List<VodCategory>, val items: List<VodItem>) {
+    /**
+     * The catalog as the apps show it: look-alike categories merged (see [CategoryRules.families]), categories A–Z,
+     * those in [hidden] (category ids) left out with the items listed only there, and items newest first.
+     */
+    fun tidied(hidden: Set<String> = emptySet()): VodCatalog {
+        val names = CategoryRules.families(categories.map { it.name })
+        val canonical = HashMap<String, String>()
+        val firstOfFamily = HashMap<String, String>()
+        val merged = ArrayList<VodCategory>()
+        for (c in categories) {
+            val name = names[c.name] ?: c.name
+            val first = firstOfFamily[name]
+            if (first != null) {
+                canonical[c.id] = first
+            } else {
+                firstOfFamily[name] = c.id
+                canonical[c.id] = c.id
+                merged += VodCategory(c.id, name)
+            }
+        }
+        val list = items.mapNotNull { item ->
+            val all = (listOfNotNull(item.categoryId) + item.moreCategoryIds).map { canonical[it] ?: it }.distinct()
+            val ids = all.filter { it !in hidden }
+            if (all.isNotEmpty() && ids.isEmpty()) return@mapNotNull null
+            item.copy(categoryId = ids.firstOrNull(), moreCategoryIds = ids.drop(1))
+        }
+        return VodCatalog(CategoryRules.sortedAZ(merged.filter { it.id !in hidden }) { it.name }, CategoryRules.newestFirst(list))
+    }
+
+    /** Categories that [tidied] would leave out, merged and A–Z, for the settings screen. */
+    fun hiddenCategories(hidden: Set<String>): List<VodCategory> =
+        copy(items = emptyList()).tidied().categories.filter { it.id in hidden }
+
     companion object {
         val Empty = VodCatalog(emptyList(), emptyList())
     }

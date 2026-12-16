@@ -41,8 +41,18 @@ struct Multiview: Equatable {
 /// One of Movies / Series, loaded when first shown.
 struct VodSection {
     var loading = false
+    /// What the screens show: look-alike categories merged, A–Z, hidden ones left out, newest first.
     var catalog: VodCatalog?
     var error: String?
+    /// The catalog as the provider sent it, kept so hiding or showing a category needs no reload.
+    var provided: VodCatalog?
+
+    init(loading: Bool = false, provided: VodCatalog? = nil, hidden: Set<String> = [], error: String? = nil) {
+        self.loading = loading
+        self.provided = provided
+        self.catalog = provided?.tidied(hidden: hidden)
+        self.error = error
+    }
 
     func categoryName(_ id: String?) -> String? {
         guard let id else { return nil }
@@ -108,6 +118,10 @@ final class AppModel {
     var progress: [WatchProgress]
     var vodFavorites: Set<String>
     var vodPlayback: VodPlayback?
+    /// Live TV categories hidden by the user (group names and section ids).
+    var hiddenCategories: Set<String>
+    /// Movie and series categories hidden by the user ("Movie:<id>", "Series:<id>").
+    var hiddenVodCategories: Set<String>
 
     var selectedTab = MainTab.home
     /// Ticks every 30 s, so "on now" and progress bars move.
@@ -115,12 +129,15 @@ final class AppModel {
 
     private let http: HTTP
     private let loader: SourceLoader
+    private let channelCache = ChannelCache(directory: URL.cachesDirectory.appending(path: "channels"))
     @ObservationIgnored private var vodLibrary: (any VodLibrary)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var vodTasks: [VodKind: Task<Void, Never>] = [:]
     @ObservationIgnored private var detailsTask: Task<Void, Never>?
     /// The channels as the playlist has them, before logos from elsewhere are filled in.
     @ObservationIgnored private var liveChannels: [Channel] = []
+    /// Bumped whenever liveChannels is replaced, so a logo pass over an older list is dropped.
+    @ObservationIgnored private var channelsVersion = 0
     @ObservationIgnored private var logoDirectory: LogoDirectory?
     @ObservationIgnored private var tmdb: (key: String, client: TMDBClient)?
 
@@ -133,6 +150,8 @@ final class AppModel {
         recentChannelUrls = preview ? [] : Store.recentChannels
         progress = preview ? [] : Store.progress
         vodFavorites = preview ? [] : Store.vodFavorites
+        hiddenCategories = preview ? [] : Store.hiddenCategories
+        hiddenVodCategories = preview ? [] : Store.hiddenVodCategories
         guard !preview else { return }
         if settings.isConfigured { load() }
         Task { [weak self] in
@@ -158,46 +177,127 @@ final class AppModel {
         vodTasks.values.forEach { $0.cancel() }
         vodTasks = [:]
         let s = settings
+        let (http, loader, cache) = (http, loader, channelCache)
         loadTask = Task { [weak self] in
             guard let self else { return }
-            loading = true
             error = nil
             guideError = nil
+            epg = .empty
+            logoDirectory = nil
+            movies = VodSection()
+            series = VodSection()
+
+            // The list saved at the last launch shows at once; the fresh one replaces it when it differs.
+            let saved = await Task.detached(priority: .userInitiated) { cache.load(source: s.playlistSource) }.value
+            guard !Task.isCancelled else { return }
+            if let saved {
+                show(saved, library: s.account.map { XtreamLibrary(http: http, account: $0) })
+            } else {
+                catalog = .empty
+                liveChannels = []
+                vodLibrary = nil
+                vodAvailable = false
+                loading = true
+            }
+
+            // The guide and the iptv-org logos load side by side with the channels: none of them waits for the others,
+            // and neither failing is fatal.
+            async let logos: Void = loadLogos(s)
+            async let guide: Void = loadGuide(s)
             do {
-                let channels = try await loader.loadPlaylist(s.playlistSource)
-                // Merging duplicates in a big playlist takes a moment: not on the main thread.
-                let (live, playlistLibrary) = await Task.detached(priority: .userInitiated) { PlaylistLibrary.split(channels) }.value
+                let (live, playlistLibrary) = try await Self.fetchChannels(s, loader: loader)
                 try Task.checkCancellation()
-                if let account = s.account {
-                    vodLibrary = XtreamLibrary(http: http, account: account)
-                } else if !playlistLibrary.isEmpty {
-                    vodLibrary = playlistLibrary
+                let library: (any VodLibrary)? = s.account.map { XtreamLibrary(http: http, account: $0) } ?? playlistLibrary
+                if live != saved {
+                    show(live, library: library)
+                    adoptSavedUrls(live)
+                    await fillLogos()
                 } else {
-                    vodLibrary = nil
+                    vodLibrary = library
+                    vodAvailable = library != nil
                 }
-                vodAvailable = vodLibrary != nil
-                movies = VodSection()
-                series = VodSection()
-                liveChannels = live
-                logoDirectory = nil
-                catalog = ChannelCatalog(live)
-                epg = .empty
                 loading = false
+                Task.detached(priority: .utility) { cache.save(live, source: s.playlistSource) }
             } catch is CancellationError {
                 return
             } catch {
                 guard !Task.isCancelled else { return }
                 loading = false
-                self.error = error.localizedDescription
-                return
+                guard saved != nil else {
+                    self.error = error.localizedDescription
+                    return // no channels: the guide and logos are cancelled
+                }
+                // The saved list stays: say so quietly instead of replacing the channels.
+                guideError = "Channel list couldn't be updated: \(error.localizedDescription)"
             }
-
-            // The guide and the iptv-org logos come second, side by side: channels are usable while they load, and
-            // neither failing is fatal.
-            async let logos: Void = loadLogos(s)
-            async let guide: Void = loadGuide(s)
             _ = await (logos, guide)
         }
+    }
+
+    /// Shows `live` as the channel list, with Movies / Series from `library`.
+    private func show(_ live: [Channel], library: (any VodLibrary)?) {
+        vodLibrary = library
+        vodAvailable = library != nil
+        liveChannels = live
+        channelsVersion += 1
+        catalog = ChannelCatalog(live, hidden: hiddenCategories)
+    }
+
+    /// The live channels, merged, and the movies and series a plain playlist holds. An Xtream account's channels come
+    /// from its API, which is far smaller than its M3U (that lists every movie and episode too); its Movies / Series
+    /// come from the API anyway. If the API doesn't answer, the M3U is used as before.
+    nonisolated private static func fetchChannels(_ s: SourceSettings, loader: SourceLoader) async throws -> ([Channel], PlaylistLibrary?) {
+        if let account = s.account {
+            do {
+                let channels = try await loader.loadXtreamLive(account)
+                if !channels.isEmpty {
+                    return (await Task.detached(priority: .userInitiated) { Duplicates.mergeChannels(channels) }.value, nil)
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Not every panel offers the API: fall back to the playlist.
+            }
+        }
+        let channels = try await loader.loadPlaylist(s.playlistSource)
+        try Task.checkCancellation()
+        // Merging duplicates in a big playlist takes a moment: not on the main thread.
+        let (live, library) = await Task.detached(priority: .userInitiated) { PlaylistLibrary.split(channels) }.value
+        return (live, library.isEmpty ? nil : library)
+    }
+
+    /// Favorites and recent channels saved under a URL the channel no longer has (the account's M3U writes some as
+    /// …/user/pass/123, the API as …/live/user/pass/123.ts) are moved to the channel with the same server and stream id.
+    private func adoptSavedUrls(_ channels: [Channel]) {
+        var known = Set<String>()
+        var byStream: [String: String] = [:]
+        for c in channels {
+            for url in c.streamUrls {
+                known.insert(url)
+                if let key = Self.streamKey(url), byStream[key] == nil { byStream[key] = c.streamUrl }
+            }
+        }
+        func adopt(_ url: String) -> String { known.contains(url) ? url : Self.streamKey(url).flatMap { byStream[$0] } ?? url }
+
+        let newFavorites = Set(favorites.map(adopt))
+        if newFavorites != favorites {
+            favorites = newFavorites
+            Store.favorites = newFavorites
+        }
+        var seen = Set<String>()
+        let newRecents = recentChannelUrls.map(adopt).filter { seen.insert($0).inserted }
+        if newRecents != recentChannelUrls {
+            recentChannelUrls = newRecents
+            Store.recentChannels = newRecents
+        }
+    }
+
+    /// "host/123" for a URL whose last path part is a number, with or without an extension.
+    nonisolated private static func streamKey(_ url: String) -> String? {
+        guard let u = URL(string: url), let host = u.host?.lowercased() else { return nil }
+        let id = u.deletingPathExtension().lastPathComponent
+        guard !id.isEmpty, id.allSatisfy(\.isNumber) else { return nil }
+        return "\(host):\(u.port ?? 0)/\(id)"
     }
 
     private func loadGuide(_ s: SourceSettings) async {
@@ -233,7 +333,8 @@ final class AppModel {
     /// Channels the playlist gives no logo get the guide's, else iptv-org's. Runs after each of the two loads, always
     /// from the playlist's own channels, so the guide's logo wins whichever finishes first.
     private func fillLogos() async {
-        let (base, guide, directory) = (liveChannels, epg, logoDirectory)
+        let (base, guide, directory, version) = (liveChannels, epg, logoDirectory, channelsVersion)
+        guard !base.isEmpty else { return }
         let filled = await Task.detached(priority: .userInitiated) {
             base.map { channel in
                 guard channel.logoUrl == nil, let logo = guide.logo(for: channel) ?? directory?.logo(for: channel) else { return channel }
@@ -242,22 +343,63 @@ final class AppModel {
                 return c
             }
         }.value
-        // The other load finished meanwhile: its own run sees both.
-        guard !Task.isCancelled, guide.channelCount == epg.channelCount, directory?.count == logoDirectory?.count else { return }
-        if filled != base { catalog = ChannelCatalog(filled) }
+        // The other load (or a fresh channel list) finished meanwhile: its own run sees both.
+        guard !Task.isCancelled, version == channelsVersion, guide.channelCount == epg.channelCount, directory?.count == logoDirectory?.count else { return }
+        if filled != base { catalog = ChannelCatalog(filled, hidden: hiddenCategories) }
     }
 
     // MARK: live TV
 
+    /// All channels, Favorites, then sections and groups A–Z.
     var categories: [ChannelCategory] { catalog.categories(favorites: favorites) }
 
-    func categoryName(_ id: String) -> String { categories.first { $0.id == id }?.name ?? "TV Guide" }
+    /// The same with each section's groups after it, for pickers.
+    var categoriesWithGroups: [ChannelCategory] { catalog.categories(favorites: favorites, subcategories: true) }
+
+    func categoryName(_ id: String) -> String { categoriesWithGroups.first { $0.id == id }?.name ?? "TV Guide" }
+
+    /// Hides a group or section: it and its channels leave every list but Favorites. Settings brings it back.
+    func hideCategory(_ id: String) {
+        guard id != ChannelCategory.all, id != ChannelCategory.favorites else { return }
+        setHidden(hiddenCategories.union([id]))
+    }
+
+    func showCategory(_ id: String) { setHidden(hiddenCategories.subtracting([id])) }
+
+    private func setHidden(_ hidden: Set<String>) {
+        guard hidden != hiddenCategories else { return }
+        hiddenCategories = hidden
+        Store.hiddenCategories = hidden
+        catalog = ChannelCatalog(catalog.everyChannel, hidden: hidden)
+    }
+
+    static func vodCategoryKey(_ kind: VodKind, _ id: String) -> String { "\(kind.rawValue):\(id)" }
+
+    /// The hidden category ids of one kind, as VodCatalog.tidied takes them.
+    func hiddenVodIds(_ kind: VodKind) -> Set<String> {
+        let prefix = kind.rawValue + ":"
+        return Set(hiddenVodCategories.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
+    }
+
+    func hideVodCategory(_ kind: VodKind, _ id: String) { setVodHidden(hiddenVodCategories.union([Self.vodCategoryKey(kind, id)])) }
+
+    func showVodCategory(_ kind: VodKind, _ id: String) { setVodHidden(hiddenVodCategories.subtracting([Self.vodCategoryKey(kind, id)])) }
+
+    private func setVodHidden(_ hidden: Set<String>) {
+        guard hidden != hiddenVodCategories else { return }
+        hiddenVodCategories = hidden
+        Store.hiddenVodCategories = hidden
+        for kind in VodKind.allCases {
+            let s = section(kind)
+            if let provided = s.provided { setSection(kind, VodSection(provided: provided, hidden: hiddenVodIds(kind))) }
+        }
+    }
 
     /// Channels watched recently, newest first, for Continue Watching.
     var recentChannels: [Channel] {
         let wanted = Set(recentChannelUrls)
         var byUrl: [String: Channel] = [:]
-        for c in catalog.channels { for url in c.streamUrls where wanted.contains(url) { byUrl[url] = c } }
+        for c in catalog.everyChannel { for url in c.streamUrls where wanted.contains(url) { byUrl[url] = c } }
         return uniqueChannels(recentChannelUrls.compactMap { byUrl[$0] })
     }
 
@@ -327,7 +469,8 @@ final class AppModel {
         vodTasks[kind] = Task { [weak self] in
             do {
                 let catalog = try await library.load(kind)
-                self?.setSection(kind, VodSection(catalog: catalog))
+                guard let self else { return }
+                setSection(kind, VodSection(provided: catalog, hidden: hiddenVodIds(kind)))
             } catch is CancellationError {
             } catch {
                 self?.setSection(kind, VodSection(error: error.localizedDescription))

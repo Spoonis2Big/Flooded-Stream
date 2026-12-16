@@ -15,19 +15,13 @@ object Duplicates {
     private val placeholder = Regex("""\b(no event|no stream|offline|coming soon)""", RegexOption.IGNORE_CASE)
 
     /**
-     * Merges live channels with the same name in the same group. Groups that differ only by a quality word
-     * ("UK · Entertainment HEVC") are folded into the plain group when the playlist has one.
+     * Merges live channels with the same name in the same group. Look-alike groups ("UK · Entertainment",
+     * "UK · Entertainment HEVC", "UK · Entertainment Backup") are merged first (see [CategoryRules.families]).
      * Channels whose guide ids differ are different channels and are never merged.
      */
     fun mergeChannels(channels: List<Channel>): List<Channel> {
-        val groups = channels.mapNotNullTo(HashSet()) { it.group }
-        val families = HashMap<String, String>()
-        fun family(group: String?): String? = group?.let { g ->
-            families.getOrPut(g) {
-                val plain = withoutQuality(g)
-                if (plain.isNotEmpty() && plain != g && plain in groups) plain else g
-            }
-        }
+        val families = CategoryRules.families(channels.mapNotNullTo(LinkedHashSet()) { it.group })
+        fun family(group: String?): String? = group?.let { families[it] ?: it }
 
         val open = HashMap<Pair<String?, String>, MutableList<Channel>>()
         val clusters = ArrayList<MutableList<Channel>>()
@@ -141,9 +135,6 @@ object Duplicates {
         }
         return sb.toString()
     }
-
-    private fun withoutQuality(group: String) =
-        group.split(' ').filter { it.isNotEmpty() && it.uppercase() !in qualityWords }.joinToString(" ")
 
     private fun sameGuide(a: Channel, b: Channel) =
         a.tvgId == null || b.tvgId == null || a.tvgId.equals(b.tvgId, ignoreCase = true)

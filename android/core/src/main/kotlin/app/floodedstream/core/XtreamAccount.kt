@@ -14,6 +14,8 @@ data class XtreamAccount(val server: String, val username: String, val password:
     val guideUrl: String get() = "$base/xmltv.php?$auth"
 
     fun apiUrl(action: String, extra: String = ""): String = "$base/player_api.php?$auth&action=$action$extra"
+    /** A live channel as the account's M3U lists it (…/live/user/pass/123.ts). */
+    fun liveUrl(streamId: String): String = "$base/live/$pathAuth/$streamId.ts"
     fun movieUrl(streamId: String, extension: String?): String = "$base/movie/$pathAuth/$streamId.${extension ?: "mp4"}"
     fun episodeUrl(episodeId: String, extension: String?): String = "$base/series/$pathAuth/$episodeId.${extension ?: "mp4"}"
 

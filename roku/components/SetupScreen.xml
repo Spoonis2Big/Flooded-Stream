@@ -29,4 +29,5 @@
     <script type="text/brightscript" uri="pkg:/components/lib/TitleCleaner.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Categories.brs" />
 </component>

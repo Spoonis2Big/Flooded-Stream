@@ -386,3 +386,65 @@ final class TMDBTests: XCTestCase {
         XCTAssertNotNil(info)
     }
 }
+
+final class CategoryRulesTests: XCTestCase {
+    func testSharedCases() throws {
+        let text = String(decoding: try Samples.data("category-cases.tsv"), as: UTF8.self)
+        var checked = 0
+        for line in text.split(separator: "\n") where !line.hasPrefix("#") && !line.isEmpty {
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            let (rule, input, expected) = (f[0], f[1], f.count > 2 ? f[2] : "")
+            let list = input.split(separator: "|").map(String.init)
+            switch rule {
+            case "plain": XCTAssertEqual(CategoryRules.plain(input), expected, line.description)
+            case "section": XCTAssertEqual(CategoryRules.section(input) ?? "", expected, line.description)
+            case "families":
+                let names = CategoryRules.families(list)
+                XCTAssertEqual(list.map { names[$0]! }.joined(separator: "|"), expected, line.description)
+            case "order": XCTAssertEqual(CategoryRules.sortedAZ(list, by: { $0 }).joined(separator: "|"), expected, line.description)
+            default: XCTFail("unknown rule \(rule)")
+            }
+            checked += 1
+        }
+        XCTAssertGreaterThan(checked, 10)
+    }
+
+    func testCatalogFoldsGroupsIntoSectionsAndHides() {
+        func ch(_ name: String, _ group: String) -> Channel { Channel(name: name, streamUrl: "u:\(name)", group: group) }
+        let channels = [ch("NBC", "US Locals"), ch("ESPN", "NFL"), ch("NBA TV", "NBA"), ch("CNN", "News"), ch("Calm", "Relax")]
+        let catalog = ChannelCatalog(channels)
+        let top = catalog.categories(favorites: ["u:CNN"])
+        // Lone groups keep their own names ("US Locals" is the only Local group); NFL and NBA make a Sports section.
+        XCTAssertEqual(top.map(\.name), ["All channels", "Favorites", "News", "Relax", "Sports", "US Locals"])
+        let sports = top.first { $0.name == "Sports" }!
+        XCTAssertTrue(sports.isSection)
+        XCTAssertEqual(sports.count, 2)
+        XCTAssertEqual(catalog.subcategories(of: sports.id).map(\.name), ["NBA", "NFL"])
+        XCTAssertEqual(catalog.channels(in: sports.id, favorites: []).map(\.name), ["NBA TV", "ESPN"])
+        XCTAssertEqual(catalog.parent(of: "NFL")?.id, sports.id)
+
+        // Hiding a section hides its groups' channels everywhere but Favorites.
+        let hidden = ChannelCatalog(channels, hidden: [sports.id, "News"])
+        XCTAssertEqual(hidden.channels.map(\.name), ["NBC", "Calm"])
+        XCTAssertEqual(hidden.categories(favorites: ["u:CNN"]).map(\.name), ["All channels", "Favorites", "Relax", "US Locals"])
+        XCTAssertEqual(hidden.channels(in: ChannelCategory.favorites, favorites: ["u:CNN"]).map(\.name), ["CNN"])
+        XCTAssertEqual(hidden.hiddenCategories.map(\.name), ["News", "Sports"])
+    }
+
+    func testVodCatalogMergesSortsHidesAndShowsNewestFirst() {
+        let d = { (t: TimeInterval) in Date(timeIntervalSince1970: t) }
+        let catalog = VodCatalog(
+            categories: [VodCategory(id: "1", name: "Action"), VodCategory(id: "2", name: "Action 4K"), VodCategory(id: "3", name: "Comedy"),
+                         VodCategory(id: "4", name: "Adventure")],
+            items: [VodItem(kind: .movie, id: "a", name: "Old", categoryId: "2", added: d(1)),
+                    VodItem(kind: .movie, id: "b", name: "Undated", categoryId: "1"),
+                    VodItem(kind: .movie, id: "c", name: "New", categoryId: "1", added: d(9), moreCategoryIds: ["2"]),
+                    VodItem(kind: .movie, id: "d", name: "Funny", categoryId: "3", added: d(5))])
+        let t = catalog.tidied(hidden: ["3"])
+        XCTAssertEqual(t.categories.map(\.name), ["Action", "Adventure"])
+        XCTAssertEqual(t.items.map(\.name), ["New", "Old", "Undated"])
+        XCTAssertEqual(t.items[0].categoryIds, ["1"])
+        XCTAssertEqual(t.items[1].categoryIds, ["1"])
+        XCTAssertEqual(catalog.hiddenCategories(["3"]).map(\.name), ["Comedy"])
+    }
+}

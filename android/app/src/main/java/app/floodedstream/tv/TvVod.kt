@@ -77,10 +77,11 @@ fun TvBrowse(kind: VodKind, vod: VodState, actions: VodActions, focusContent: Bo
         catalog == null -> { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Brand.Secondary) }; return }
         catalog.items.isEmpty() -> { TvMessage("Nothing here", "Your provider doesn't list any."); return }
     }
+    // Rows: title, items, and the category a row shows (holding OK on one of its posters hides that category).
     val rows = buildList {
-        if (favorites.isNotEmpty()) add("My list" to favorites)
-        add("Recently added" to section.recentlyAdded(30))
-        catalog.categories.forEach { c -> byCategory[c.id]?.takeIf { it.isNotEmpty() }?.let { add(c.name to it.take(30)) } }
+        if (favorites.isNotEmpty()) add(Triple("My list", favorites, null))
+        add(Triple("Recently added", section.recentlyAdded(30), null))
+        catalog.categories.forEach { c -> byCategory[c.id]?.takeIf { it.isNotEmpty() }?.let { add(Triple(c.name, it.take(30), c.id)) } }
     }
     val default = rows.firstOrNull()?.second?.firstOrNull()?.let { Featured.Vod(it) }
 
@@ -99,12 +100,15 @@ fun TvBrowse(kind: VodKind, vod: VodState, actions: VodActions, focusContent: Bo
                     }
                 }
             }
-            itemsIndexed(rows, key = { _, r -> r.first }) { rowIndex, (title, items) ->
-                TvSectionTitle(title)
+            itemsIndexed(rows, key = { _, r -> r.third ?: r.first }) { rowIndex, (title, items, categoryId) ->
+                TvSectionTitle(if (categoryId != null && rowIndex == rows.indexOfFirst { it.third != null }) "$title   ·   hold OK to hide a category" else title)
                 TvRow {
                     itemsIndexed(items, key = { _, it -> it.id }) { i, item ->
                         val mod = if (progress.isEmpty() && rowIndex == 0 && i == 0) Modifier.focusRequester(first) else Modifier
-                        Box(mod) { TvPosterCard(item, 116.dp, { actions.openDetails(item) }, { featured = Featured.Vod(item) }) }
+                        Box(mod) {
+                            TvPosterCard(item, 116.dp, { actions.openDetails(item) }, { featured = Featured.Vod(item) },
+                                onLongClick = categoryId?.let { id -> { actions.hideVodCategory(kind, id) } })
+                        }
                     }
                 }
             }

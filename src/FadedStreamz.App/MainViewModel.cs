@@ -35,6 +35,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Bound to the category list's selection; picking one opens it.</summary>
     [ObservableProperty] private CategoryItem? _selectedCategory;
 
+    /// <summary>How the playlist's groups are folded into sections, and which are hidden.</summary>
+    private ChannelCatalog _catalog = new([]);
+
+    /// <summary>Above a section's channels (or one of its groups'): the section, then each of its groups.</summary>
+    [ObservableProperty] private IReadOnlyList<CategoryItem> _sectionPills = [];
+
+    /// <summary>Hidden categories, for the settings panel.</summary>
+    public ObservableCollection<HiddenCategoryItem> HiddenCategories { get; } = [];
+    [ObservableProperty] private bool _hasHiddenCategories;
+
     [ObservableProperty] private ICollectionView? _channelsView;
     [ObservableProperty] private string _playlistSource;
     [ObservableProperty] private string _guideSource;
@@ -204,27 +214,137 @@ public partial class MainViewModel : ObservableObject, IDisposable
         LoadCommand.Execute(null);
     }
 
-    /// <summary>Builds the category list: All, Favorites, each playlist group (in playlist order), then Uncategorized.</summary>
+    public const string Uncategorized = "Uncategorized";
+
+    /// <summary>The group a channel is listed under.</summary>
+    public static string GroupOf(ChannelItem channel) => channel.Group ?? Uncategorized;
+
+    /// <summary>
+    /// Builds the category list: All, Favorites, then sections and groups A–Z (see <see cref="ChannelCatalog"/>).
+    /// Look-alike groups were already merged by <see cref="Duplicates.MergeChannels"/>. Hidden categories are left
+    /// out, and so are their channels, except from Favorites.
+    /// </summary>
     private void RebuildCategories()
     {
         Categories.Clear();
 
-        _allCategory.Count = _channels.Count;
+        // A playlist without groups gets no "Uncategorized" category: it would be the same as All channels.
+        var groups = _channels.Any(c => c.Group is not null) ? _channels.Select(GroupOf) : Enumerable.Empty<string>();
+        _catalog = new ChannelCatalog(groups, _settings.HiddenCategories.ToHashSet(StringComparer.Ordinal));
+        var counts = _channels.GroupBy(GroupOf).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        _allCategory.Count = _channels.Count(c => !_catalog.IsHidden(GroupOf(c)));
         _favoritesCategory.Count = _channels.Count(c => c.IsFavorite);
         Categories.Add(_allCategory);
         Categories.Add(_favoritesCategory);
 
-        // Providers usually order their groups deliberately (e.g. by country or genre), so keep their order.
-        foreach (var group in _channels.Where(c => c.Group is not null).GroupBy(c => c.Group!))
-            Categories.Add(new CategoryItem(CategoryKind.Group, group.Key, Initial(group.Key), group.Key) { Count = group.Count() });
-
-        var ungrouped = _channels.Count(c => c.Group is null);
-        if (ungrouped > 0 && ungrouped < _channels.Count)
-            Categories.Add(new CategoryItem(CategoryKind.Uncategorized, "Uncategorized", "?") { Count = ungrouped });
+        foreach (var entry in _catalog.TopLevel)
+        {
+            if (!entry.IsSection)
+            {
+                Categories.Add(new CategoryItem(CategoryKind.Group, entry.Name, Initial(entry.Name), entry.Name, entry.Key)
+                    { Count = counts.GetValueOrDefault(entry.Name) });
+                continue;
+            }
+            var section = new CategoryItem(CategoryKind.Section, entry.Name, "≡", key: entry.Key)
+                { Groups = entry.Groups, Count = entry.Groups.Sum(g => counts.GetValueOrDefault(g)) };
+            section.Children = _catalog.Children[entry.Key]
+                .Select(g => new CategoryItem(CategoryKind.Group, g.Name, Initial(g.Name), g.Name, g.Key)
+                    { Parent = section, Count = counts.GetValueOrDefault(g.Name) })
+                .ToList();
+            Categories.Add(section);
+        }
 
         ActiveCategory = _allCategory;
         SelectedCategory = null;
         IsBrowsingCategories = true;
+        RebuildHiddenList();
+    }
+
+    /// <summary>Opens a category from the pills above a section's channels.</summary>
+    [RelayCommand]
+    private void OpenCategory(CategoryItem? item)
+    {
+        if (item is null) return;
+        ActiveCategory = item;
+        IsBrowsingCategories = false;
+    }
+
+    /// <summary>Hides a live TV, movie or series category (from its right-click menu).</summary>
+    public void HideCategory(CategoryItem item)
+    {
+        if (item.Key is null) return;
+        if (VodCategories.Contains(item))
+        {
+            var kind = Section == LibrarySection.Series ? VodKind.Series : VodKind.Movie;
+            _settings.HiddenVodCategories.Add($"{kind}:{item.Key}");
+            _settings.Save();
+            _ = ShowCatalogAsync();
+        }
+        else
+        {
+            _settings.HiddenCategories.Add(item.Key);
+            _settings.Save();
+            RebuildCategories();
+        }
+        Status = $"Hid “{item.Name}”. Show it again from ⚙ settings › Hidden categories.";
+    }
+
+    [RelayCommand]
+    private void ShowHiddenCategory(HiddenCategoryItem? item)
+    {
+        if (item is null) return;
+        if (item.IsVod)
+        {
+            _settings.HiddenVodCategories.Remove(item.Key);
+            _settings.Save();
+            if (IsVodSection) _ = ShowCatalogAsync();
+            RebuildHiddenList();
+        }
+        else
+        {
+            _settings.HiddenCategories.Remove(item.Key);
+            _settings.Save();
+            RebuildCategories();
+        }
+    }
+
+    /// <summary>The settings panel's list: live categories, then movies and series.</summary>
+    private void RebuildHiddenList()
+    {
+        HiddenCategories.Clear();
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var e in _catalog.Hidden)
+        {
+            HiddenCategories.Add(new HiddenCategoryItem(e.IsSection ? $"Live TV · {e.Name} (section)" : $"Live TV · {e.Name}", e.Key, false));
+            known.Add(e.Key);
+        }
+        foreach (var key in _settings.HiddenCategories.Where(k => !known.Contains(k)))
+        {
+            var name = key.StartsWith(CategoryEntry.SectionPrefix, StringComparison.Ordinal) ? key[CategoryEntry.SectionPrefix.Length..] + " (section)" : key;
+            HiddenCategories.Add(new HiddenCategoryItem($"Live TV · {name} (not in this playlist)", key, false));
+        }
+
+        foreach (var kind in new[] { VodKind.Movie, VodKind.Series })
+        {
+            var prefix = kind + ":";
+            var noun = kind == VodKind.Series ? "Series" : "Movies";
+            var ids = HiddenVodIds(kind);
+            var names = _catalogs.TryGetValue(kind, out var catalog)
+                ? catalog.HiddenCategories(ids).ToDictionary(c => c.Id, c => c.Name)
+                : new Dictionary<string, string>();
+            foreach (var id in ids)
+                HiddenCategories.Add(new HiddenCategoryItem($"{noun} · {names.GetValueOrDefault(id, "category " + id)}", prefix + id, true));
+        }
+        HasHiddenCategories = HiddenCategories.Count > 0;
+    }
+
+    /// <summary>The hidden movie or series category ids.</summary>
+    private HashSet<string> HiddenVodIds(VodKind kind)
+    {
+        var prefix = kind + ":";
+        return _settings.HiddenVodCategories.Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(k => k[prefix.Length..]).ToHashSet(StringComparer.Ordinal);
     }
 
     private static string Initial(string name)
@@ -320,7 +440,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsBrowsingCategories = false;
     }
 
-    partial void OnActiveCategoryChanged(CategoryItem? value) => ChannelsView?.Refresh();
+    partial void OnActiveCategoryChanged(CategoryItem? value)
+    {
+        var section = value?.Kind == CategoryKind.Section ? value : value?.Parent;
+        SectionPills = section is null ? [] : [section, .. section.Children];
+        foreach (var pill in SectionPills) pill.IsCurrent = pill == value;
+        ChannelsView?.Refresh();
+    }
 
     [RelayCommand]
     private void BackToCategories()
@@ -351,6 +477,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var item = (ChannelItem)o;
         if (ActiveCategory is not null && !ActiveCategory.Includes(item)) return false;
+        if (ActiveCategory?.Kind == CategoryKind.All && _catalog.IsHidden(GroupOf(item))) return false;
         return string.IsNullOrWhiteSpace(SearchText)
                || item.Name.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase)
                || (item.NowTitle?.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase) ?? false);

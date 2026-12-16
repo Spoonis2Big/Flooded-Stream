@@ -14,6 +14,19 @@ public struct SourceLoader: Sendable {
         return M3UParser.parse(String(decoding: data, as: UTF8.self))
     }
 
+    /// An Xtream account's live channels from its API: a fraction of the size of its M3U, which also lists every
+    /// movie and episode. The categories and the channels download side by side.
+    public func loadXtreamLive(_ account: XtreamAccount) async throws -> [Channel] {
+        async let categories = http.data(account.apiUrl("get_live_categories"))
+        async let streams = http.data(account.apiUrl("get_live_streams"))
+        let (c, s) = try await (categories, streams)
+        try Task.checkCancellation()
+        guard let streamsJson = XtreamParser.parse(s) as? [Any] else {
+            throw SourceError(message: "The server didn't answer like an Xtream Codes server.")
+        }
+        return XtreamParser.liveChannels(streamsJson, categories: XtreamParser.parse(c), account: account)
+    }
+
     public func loadGuide(_ source: String, from: Date? = nil, until: Date? = nil) async throws -> EPGIndex {
         let file = try await fetch(source)
         defer { file.cleanup() }

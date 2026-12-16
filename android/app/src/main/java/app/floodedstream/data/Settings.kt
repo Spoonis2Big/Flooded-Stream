@@ -69,6 +69,8 @@ class SettingsStore(private val context: Context) {
         val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
         val vodProgress = stringPreferencesKey("vod_progress")       // WatchProgress records, newest first
         val vodFavorites = stringSetPreferencesKey("vod_favorites")  // "Movie:<id>" / "Series:<id>"
+        val hiddenCategories = stringSetPreferencesKey("hidden_categories")         // group names and section ids
+        val hiddenVodCategories = stringSetPreferencesKey("hidden_vod_categories")  // "Movie:<category id>" / "Series:<category id>"
     }
 
     val source: Flow<SourceSettings> = context.dataStore.data.map { it.toSource() }
@@ -81,6 +83,20 @@ class SettingsStore(private val context: Context) {
         p[Keys.vodProgress]?.split('\n')?.mapNotNull(WatchProgress::decode).orEmpty()
     }
     val vodFavorites: Flow<Set<String>> = context.dataStore.data.map { it[Keys.vodFavorites].orEmpty() }
+    /** Live TV categories the user hid (see ChannelCatalog). */
+    val hiddenCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenCategories].orEmpty() }
+    /** Movie and series categories the user hid. */
+    val hiddenVodCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenVodCategories].orEmpty() }
+
+    suspend fun setCategoryHidden(id: String, hidden: Boolean) = context.dataStore.edit {
+        val current = it[Keys.hiddenCategories].orEmpty()
+        it[Keys.hiddenCategories] = if (hidden) current + id else current - id
+    }
+
+    suspend fun setVodCategoryHidden(key: String, hidden: Boolean) = context.dataStore.edit {
+        val current = it[Keys.hiddenVodCategories].orEmpty()
+        it[Keys.hiddenVodCategories] = if (hidden) current + key else current - key
+    }
 
     suspend fun saveSource(s: SourceSettings) {
         context.dataStore.edit {
@@ -103,6 +119,24 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit {
             val current = it[Keys.favorites].orEmpty()
             it[Keys.favorites] = if (streamUrls.any { u -> u in current }) current - streamUrls.toSet() else current + streamUrls.first()
+        }
+    }
+
+    /**
+     * Moves favorites and recent channels to the URL [adopt] gives for them (a channel's link can change form, see
+     * AppViewModel.adoptSavedUrls). Nothing is written when nothing changes.
+     */
+    suspend fun adoptChannelUrls(adopt: (String) -> String) {
+        context.dataStore.edit {
+            val favorites = it[Keys.favorites].orEmpty()
+            val newFavorites = favorites.map(adopt).toSet()
+            if (newFavorites != favorites) it[Keys.favorites] = newFavorites
+            val recents = it[Keys.recentChannels]?.split('\n')?.filter { u -> u.isNotBlank() }
+            if (recents != null) {
+                val newRecents = recents.map(adopt).distinct()
+                if (newRecents != recents) it[Keys.recentChannels] = newRecents.joinToString("\n")
+            }
+            it[Keys.lastChannel]?.let { last -> adopt(last).takeIf { u -> u != last }?.let { u -> it[Keys.lastChannel] = u } }
         }
     }
 

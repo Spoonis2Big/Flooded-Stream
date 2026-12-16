@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import app.floodedstream.ui.Brand
+import app.floodedstream.ui.Type
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -66,10 +69,19 @@ fun LiveTvScreen(state: LiveState, now: Instant, ctx: PhoneContext) {
             }
         }
         if (state.catalog.channels.isNotEmpty()) {
-            item(key = "categories") { SectionHeader("Categories") }
+            item(key = "categories") {
+                SectionHeader("Categories")
+                if (state.catalog.hidden.isEmpty()) {
+                    Text("Touch and hold a category to hide it.", style = Type.Footnote, color = Brand.Secondary,
+                        modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp))
+                }
+            }
             items(categories.chunked(columns), key = { row -> row.first().id }) { row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { c -> CategoryTile(c.name, { ctx.push(Route.Guide(c.id)) }, Modifier.weight(1f)) }
+                    row.forEach { c ->
+                        CategoryTile(c.name, { ctx.push(Route.Guide(c.id)) }, Modifier.weight(1f),
+                            onLongClick = if (c.isBuiltIn) null else ({ ctx.live.hideCategory(c.id) }))
+                    }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }

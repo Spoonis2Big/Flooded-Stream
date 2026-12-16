@@ -90,23 +90,38 @@ end sub
 
 sub loadSource()
     showBusy("Loading channels...")
+    stopLoader()
     m.loader = CreateObject("roSGNode", "LoadSourceTask")
     m.loader.settings = m.settings
     m.loader.favorites = fsLoadFavorites().Keys()
     m.loader.ObserveField("finished", "onLoaded")
+    m.loader.ObserveField("refreshed", "onRefreshed")
+    m.loader.ObserveField("refreshError", "onRefreshError")
     m.loader.control = "RUN"
+end sub
+
+' A load started for other settings must not deliver its channels later.
+sub stopLoader()
+    if m.loader = invalid then return
+    m.loader.UnobserveField("finished")
+    m.loader.UnobserveField("refreshed")
+    m.loader.UnobserveField("refreshError")
+    m.loader.control = "stop"
+    m.loader = invalid
 end sub
 
 sub onLoaded()
     loader = m.loader
-    m.loader = invalid
     hideBusy()
     if loader.error <> "" then
+        stopLoader()
         m.setup.message = loader.error
         showSection(4)
         focusSection()
         return
     end if
+    ' A list from the cache: keep the task, which is downloading the fresh one.
+    if not loader.fromCache then stopLoader()
 
     m.setup.message = ""
     m.live.content = loader.content
@@ -119,6 +134,31 @@ sub onLoaded()
     showToast(loader.summary)
 
     if m.settings.autoplay <> "no" then playLastChannel()
+end sub
+
+' The fresh list, after the saved one was shown: swapped in quietly, keeping the category being looked at. What is
+' playing keeps playing (it holds its own list).
+sub onRefreshed()
+    content = m.loader.refreshed
+    stopLoader()
+    if content = invalid then return
+    category = ""
+    if m.live.currentCategory <> invalid then category = m.live.currentCategory.title
+    channels = m.live.FindNode("channels")
+    channelsFocused = channels.HasFocus()
+    m.live.content = content
+    if category <> "" then
+        list = m.live.callFunc("categoryNamed", { title: category })
+        if list <> invalid and list.title = category then m.live.callFunc("reveal", { list: list, index: -1 })
+    end if
+    if channelsFocused then channels.SetFocus(true)
+end sub
+
+' The saved list stays when the fresh one can't be loaded.
+sub onRefreshError()
+    message = m.loader.refreshError
+    stopLoader()
+    showToast("Couldn't update the channel list. " + message)
 end sub
 
 sub startEpg()

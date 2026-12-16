@@ -90,6 +90,7 @@ struct HomeView: View {
                                     GradientCategoryCard(name: g.name, count: g.count, width: m.cardWidth * 0.72)
                                 }
                                 .buttonStyle(.plain)
+                                .hideCategoryMenu(g)
                             }
                         }
                     }

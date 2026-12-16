@@ -15,12 +15,14 @@ the same sample files.
   the native tab bar, so iPad gets its top tab bar and sidebar. Settings and search are the round buttons top right.
   - **Home**: a swipeable hero of the newest movies and series (or channels on now), Continue watching
     (movies, episodes and recent channels), a TV Guide preview, colourful category cards and favorite channels.
-  - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a grid.
-  - **TV Guide**: a category menu in the title, program search, and a timeline from the half hour before now to
+  - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a grid, A–Z. Look-alike
+    groups are merged and groups fold into sections (Sports, News, Kids…); touch and hold a category to hide it.
+  - **TV Guide**: a category menu in the title (with chips for the groups of a section), program search, and a timeline from the half hour before now to
     12 hours ahead. Drag sideways (or use ‹ Now ›) to move through time; all rows move together. Touch and hold a
     programme for its description and to add the channel to favorites.
-  - **Movies / Series**: Continue watching, My list, Recently added and a row per category, each with "View all" to a
-    poster grid with its own filter.
+  - **Movies / Series**: Continue watching, My list, Recently added and a row per category (A–Z, newest first; touch
+    and hold a row's title to hide it), each with "View all" to a poster grid with its own filter.
+  - **Settings › Hidden Categories** shows hidden categories again.
   - **Details**: full-bleed artwork, rating, year, length, genre, **Play** / **Resume from 41:12** / **Play Season 1:
     Episode 4**, play from the beginning, My list, plot, director, seasons and episodes with progress, cast.
   - **Search** across channels, what's on now, movies and series.
@@ -44,6 +46,10 @@ the same sample files.
   from the guide, or from iptv-org when turned on; and **TMDB**, with your own free key, fills in the posters, plots,
   cast and ratings your provider leaves out.
 - Pull down on Home or Live TV to reload.
+- **Fast start**: the channel list from the last launch shows at once while the fresh one downloads in the
+  background (and replaces it only if it changed). With an Xtream login the live channels come from the account's
+  API (`get_live_streams`), which is far smaller than its M3U: that one also lists every movie and episode. If the
+  API doesn't answer, the M3U is used.
 
 ### Streams and formats
 

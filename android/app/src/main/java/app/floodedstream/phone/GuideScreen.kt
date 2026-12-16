@@ -1,5 +1,10 @@
 package app.floodedstream.phone
 
+import app.floodedstream.ui.Pill
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,8 +73,10 @@ fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: Ph
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
-    val categories = state.categories()
+    val categories = state.categoriesWithGroups()
     val name = categories.firstOrNull { it.id == category }?.name ?: "TV Guide"
+    // In a section, or one of its groups: the section and each of its groups, to narrow the list down.
+    val section = if (state.catalog.subcategories(category).isNotEmpty()) categories.firstOrNull { it.id == category } else state.catalog.parentOf(category)
     val channels = remember(state.catalog, state.favorites, category, query, state.epg) {
         val all = state.catalog.channelsIn(category, state.favorites)
         val q = query.trim()
@@ -90,7 +97,7 @@ fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: Ph
                     DropdownMenu(menu, { menu = false }, containerColor = Brand.Raised) {
                         categories.forEach { c ->
                             DropdownMenuItem(
-                                text = { Text("${c.name}  ·  ${c.count}", color = if (c.id == category) Brand.Accent else Color.White) },
+                                text = { Text("${if (c.parent != null) "›  " else ""}${c.name}  ·  ${c.count}", color = if (c.id == category) Brand.Accent else Color.White) },
                                 onClick = { category = c.id; menu = false },
                             )
                         }
@@ -99,6 +106,12 @@ fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: Ph
             },
         )
         SearchCapsule(query, { query = it }, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), placeholder = "Search by program name")
+        if (section != null) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item(key = section.id) { Pill("All ${section.name}", category == section.id, { category = section.id }) }
+                items(state.catalog.subcategories(section.id), key = { it.id }) { g -> Pill(g.name, category == g.id, { category = g.id }, count = g.count) }
+            }
+        }
         TimeHeader(windowStart, now, scroll)
         if (channels.isEmpty()) {
             EmptyMessage(if (query.isBlank()) "No channels in $name." else "Nothing matches “$query”.")

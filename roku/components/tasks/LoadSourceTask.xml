@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Downloads the playlist (or Xtream channel list) and builds the category/channel tree off the UI thread. -->
+<!-- Downloads the playlist (or Xtream channel list) and builds the category/channel tree off the UI thread.
+     The last list loaded is shown first, from cachefs:, while the fresh one downloads (see LoadSourceTask.brs). -->
 <component name="LoadSourceTask" extends="Task">
     <interface>
         <field id="settings" type="assocarray" />
@@ -7,8 +8,13 @@
         <field id="content" type="node" />
         <field id="error" type="string" />
         <field id="summary" type="string" />
+        <!-- content came from the list saved at the last launch; a fresh one is downloading. -->
+        <field id="fromCache" type="boolean" />
         <!-- Set last, when content or error is ready. -->
         <field id="finished" type="boolean" alwaysNotify="true" />
+        <!-- After a list from the cache: the fresh list when it differs, or why it couldn't be loaded. -->
+        <field id="refreshed" type="node" />
+        <field id="refreshError" type="string" />
     </interface>
     <script type="text/brightscript" uri="LoadSourceTask.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
@@ -20,4 +26,6 @@
     <script type="text/brightscript" uri="pkg:/components/lib/SourceLoader.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Catalog.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Categories.brs" />
 </component>

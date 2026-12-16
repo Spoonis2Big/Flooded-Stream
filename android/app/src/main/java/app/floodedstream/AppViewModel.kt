@@ -5,7 +5,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.floodedstream.core.Channel
+import app.floodedstream.core.ChannelCache
 import app.floodedstream.core.ChannelCatalog
+import app.floodedstream.core.Duplicates
 import app.floodedstream.core.ChannelCategory
 import app.floodedstream.core.EpgIndex
 import app.floodedstream.core.Episode
@@ -97,7 +99,7 @@ data class LiveState(
 ) {
     /** Channels watched recently, newest first, for Continue Watching. */
     fun recentChannels(): List<Channel> {
-        val byUrl = catalog.channels.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
+        val byUrl = catalog.everyChannel.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
         return recentChannelUrls.mapNotNull { byUrl[it] }
     }
 
@@ -105,17 +107,31 @@ data class LiveState(
 
     fun favoriteChannels(): List<Channel> = catalog.channelsIn(ChannelCategory.FAVORITES, favorites)
 
+    /** All channels, Favorites, then sections and groups A–Z. */
     fun categories() = catalog.categories(favorites)
 
-    fun categoryName(id: String? = category): String? = id?.let { i -> categories().firstOrNull { it.id == i }?.name }
+    /** The same with each section's groups after it, for pickers. */
+    fun categoriesWithGroups() = catalog.categories(favorites, subcategories = true)
+
+    fun categoryName(id: String? = category): String? = id?.let { i -> categoriesWithGroups().firstOrNull { it.id == i }?.name }
 
     fun visibleChannels(now: Instant): List<Channel> =
         if (query.isNotBlank()) catalog.search(query, epg, now)
         else catalog.channelsIn(category ?: ChannelCategory.ALL, favorites)
 }
 
-/** One of Movies / Series, loaded when first shown. */
-data class VodSection(val loading: Boolean = false, val catalog: VodCatalog? = null, val error: String? = null) {
+/**
+ * One of Movies / Series, loaded when first shown. [provided] is the catalog as the provider sent it; [catalog] is
+ * what the screens show: look-alike categories merged, A–Z, hidden ones left out, newest first.
+ */
+data class VodSection(
+    val loading: Boolean = false,
+    val provided: VodCatalog? = null,
+    val hidden: Set<String> = emptySet(),
+    val error: String? = null,
+) {
+    val catalog: VodCatalog? = provided?.tidied(hidden)
+
     fun categoryName(id: String?): String? = id?.let { i -> catalog?.categories?.firstOrNull { it.id == i }?.name }
 
     /** Newest first; items without a date keep the provider's order after them. */
@@ -159,8 +175,14 @@ data class VodState(
     val progress: List<WatchProgress> = emptyList(),
     val favorites: Set<String> = emptySet(),
     val playback: VodPlayback? = null,
+    /** Hidden movie and series categories: "Movie:<id>" / "Series:<id>". */
+    val hiddenCategories: Set<String> = emptySet(),
 ) {
     fun section(kind: VodKind) = if (kind == VodKind.Movie) movies else series
+
+    /** The hidden category ids of one kind, as VodCatalog.tidied takes them. */
+    fun hiddenIds(kind: VodKind): Set<String> =
+        hiddenCategories.filter { it.startsWith(kind.name + ":") }.mapTo(HashSet()) { it.substringAfter(':') }
 
     fun progressFor(streamUrl: String?): WatchProgress? = streamUrl?.let { u -> progress.firstOrNull { it.streamUrl == u } }
 
@@ -191,6 +213,9 @@ interface LiveActions {
     fun updateMultiview(f: (Multiview) -> Multiview)
     /** Back to the single player, on the channel that was heard. */
     fun exitMultiview()
+    /** Hides a group or section: it and its channels leave every list but Favorites. Settings shows it again. */
+    fun hideCategory(id: String)
+    fun showCategory(id: String)
 
     object None : LiveActions {
         override fun openCategory(id: String?) = Unit
@@ -205,6 +230,8 @@ interface LiveActions {
         override fun startMultiview() = Unit
         override fun updateMultiview(f: (Multiview) -> Multiview) = Unit
         override fun exitMultiview() = Unit
+        override fun hideCategory(id: String) = Unit
+        override fun showCategory(id: String) = Unit
     }
 }
 
@@ -219,6 +246,8 @@ interface VodActions {
     fun saveProgress(positionMs: Long, durationMs: Long)
     fun stopVod()
     fun toggleVodFavorite(item: VodItem)
+    fun hideVodCategory(kind: VodKind, id: String)
+    fun showVodCategory(kind: VodKind, id: String)
 
     object None : VodActions {
         override fun loadVod(kind: VodKind) = Unit
@@ -230,6 +259,8 @@ interface VodActions {
         override fun saveProgress(positionMs: Long, durationMs: Long) = Unit
         override fun stopVod() = Unit
         override fun toggleVodFavorite(item: VodItem) = Unit
+        override fun hideVodCategory(kind: VodKind, id: String) = Unit
+        override fun showVodCategory(kind: VodKind, id: String) = Unit
     }
 }
 
@@ -240,6 +271,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     private val loader = SourceLoader(http) { uri ->
         app.contentResolver.openInputStream(uri.toUri()) ?: throw IOException("Can't open the chosen file")
     }
+
+    private val channelCache = ChannelCache(File(app.cacheDir, "channels"))
 
     /** null until read from disk. */
     val settings: StateFlow<SourceSettings?> = store.source.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -260,6 +293,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         viewModelScope.launch { store.recentChannels.collect { r -> _state.update { it.copy(recentChannelUrls = r) } } }
         viewModelScope.launch { store.vodProgress.collect { p -> _vod.update { it.copy(progress = p) } } }
         viewModelScope.launch { store.vodFavorites.collect { f -> _vod.update { it.copy(favorites = f) } } }
+        viewModelScope.launch {
+            store.hiddenCategories.collect { h ->
+                hidden = h
+                _state.update { it.copy(catalog = ChannelCatalog(it.catalog.everyChannel, h)) }
+            }
+        }
+        viewModelScope.launch {
+            store.hiddenVodCategories.collect { h ->
+                _vod.update { v ->
+                    val withKeys = v.copy(hiddenCategories = h)
+                    withKeys.copy(movies = v.movies.copy(hidden = withKeys.hiddenIds(VodKind.Movie)),
+                        series = v.series.copy(hidden = withKeys.hiddenIds(VodKind.Series)))
+                }
+            }
+        }
         viewModelScope.launch {
             val s = store.source.first()
             if (s.isConfigured) load(s) else _state.update { it.copy(showSetup = true) }
@@ -287,28 +335,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         vodJobs.values.forEach { it.cancel() }
         vodJobs.clear()
         loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, guideError = null) }
-            try {
-                // An Xtream login's movies and series come from its API, so its playlist is read for live TV only.
-                val playlist = loader.loadPlaylist(s.playlistSource, liveOnly = s.account != null)
-                val (live, playlistLibrary) = withContext(Dispatchers.Default) { PlaylistLibrary.split(playlist) }
-                vodLibrary = s.account?.let { XtreamLibrary(http, it) } ?: playlistLibrary.takeUnless { it.isEmpty }
-                _vod.update { it.copy(available = vodLibrary != null, movies = VodSection(), series = VodSection()) }
-                liveChannels = live
-                logoDirectory = null
-                _state.update { it.copy(loading = false, catalog = ChannelCatalog(live), epg = EpgIndex.Empty) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
-                return@launch
-            } catch (_: OutOfMemoryError) {
-                // Not an Exception: without this the app closes. What was loaded so far is garbage once we return.
-                _state.update { it.copy(loading = false, error = "This playlist is too large for this device's memory.") }
-                return@launch
+            _state.update { it.copy(error = null, guideError = null, epg = EpgIndex.Empty) }
+            logoDirectory = null
+            _vod.update { it.copy(movies = VodSection(), series = VodSection()) }
+
+            // The list saved at the last launch shows at once; the fresh one replaces it when it differs.
+            val saved = withContext(Dispatchers.IO) { channelCache.load(s.playlistSource) }
+            if (saved != null) {
+                show(saved, s.account?.let { XtreamLibrary(http, it) })
+            } else {
+                vodLibrary = null
+                liveChannels = emptyList()
+                _vod.update { it.copy(available = false) }
+                _state.update { it.copy(loading = true, catalog = ChannelCatalog(emptyList())) }
             }
 
-            // Logos from iptv-org load alongside the guide; neither is needed to watch, so failures aren't fatal.
+            // Logos from iptv-org and the guide load alongside the channels; neither is needed to watch, so failures
+            // aren't fatal.
             if (s.iptvOrgLogos) launch {
                 try {
                     logoDirectory = LogoDirectory.load(File(getApplication<Application>().cacheDir, "iptv-org-logos.tsv")) { http.open(it) }
@@ -319,23 +362,127 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
                     // No logos this time; the channels have their initials.
                 }
             }
+            val guideJob = s.guideSource?.let { guide ->
+                launch {
+                    try {
+                        val now = Instant.now()
+                        val epg = loader.loadGuide(guide, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(24)))
+                        _state.update { it.copy(epg = epg) }
+                        refreshLogos()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _state.update { it.copy(guideError = "TV guide couldn't be loaded: ${e.message ?: e.javaClass.simpleName}") }
+                    }
+                }
+            }
 
-            // The guide comes second: channels are usable while it loads, and a guide failure isn't fatal.
-            val guide = s.guideSource ?: return@launch
             try {
-                val now = Instant.now()
-                val epg = loader.loadGuide(guide, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(24)))
-                _state.update { it.copy(epg = epg) }
-                refreshLogos()
+                val (live, playlistLibrary) = fetchChannels(s)
+                val library = s.account?.let { XtreamLibrary(http, it) } ?: playlistLibrary
+                if (live != saved) {
+                    show(live, library)
+                    store.adoptChannelUrls(adopter(live))
+                    refreshLogos()
+                } else {
+                    vodLibrary = library
+                    _vod.update { it.copy(available = library != null) }
+                }
+                _state.update { it.copy(loading = false) }
+                launch(Dispatchers.IO) { channelCache.save(live, s.playlistSource) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(guideError = "TV guide couldn't be loaded: ${e.message ?: e.javaClass.simpleName}") }
+                failed(saved != null, e.message ?: e.javaClass.simpleName, guideJob)
+            } catch (_: OutOfMemoryError) {
+                // Not an Exception: without this the app closes. What was loaded so far is garbage once we return.
+                failed(saved != null, "This playlist is too large for this device's memory.", guideJob)
             }
         }
     }
 
+    /** Shows [live] as the channel list, with Movies / Series from [library]. */
+    private fun show(live: List<Channel>, library: VodLibrary?) {
+        vodLibrary = library
+        liveChannels = live
+        _vod.update { it.copy(available = library != null) }
+        _state.update { it.copy(loading = false, catalog = ChannelCatalog(live, hidden)) }
+    }
+
+    /** Without a saved list there is nothing to show: say why. With one, it stays and a quiet note says so. */
+    private fun failed(haveSaved: Boolean, message: String, guideJob: Job?) {
+        if (haveSaved) {
+            _state.update { it.copy(loading = false, guideError = "Channel list couldn't be updated: $message") }
+        } else {
+            guideJob?.cancel()
+            _state.update { it.copy(loading = false, error = message) }
+        }
+    }
+
+    /**
+     * The live channels, merged, and the movies and series a plain playlist holds. An Xtream account's channels come
+     * from its API, which is far smaller than its M3U (that lists every movie and episode too); its Movies / Series
+     * come from the API anyway. If the API doesn't answer, the M3U is read for live TV only, as before.
+     */
+    private suspend fun fetchChannels(s: SourceSettings): Pair<List<Channel>, VodLibrary?> {
+        s.account?.let { account ->
+            try {
+                val channels = loader.loadXtreamLive(account)
+                if (channels.isNotEmpty()) return withContext(Dispatchers.Default) { Duplicates.mergeChannels(channels) } to null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not every panel offers the API: fall back to the playlist.
+            }
+        }
+        val playlist = loader.loadPlaylist(s.playlistSource, liveOnly = s.account != null)
+        val (live, library) = withContext(Dispatchers.Default) { PlaylistLibrary.split(playlist) }
+        return live to library.takeUnless { it.isEmpty }
+    }
+
+    /**
+     * Favorites and recent channels saved under a URL the channel no longer has (the account's M3U writes some as
+     * …/user/pass/123, the API as …/live/user/pass/123.ts) move to the channel with the same server and stream id.
+     */
+    private fun adopter(channels: List<Channel>): (String) -> String {
+        val known = HashSet<String>()
+        val byStream = HashMap<String, String>()
+        for (c in channels) for (url in c.streamUrls) {
+            known += url
+            streamKey(url)?.let { byStream.putIfAbsent(it, c.streamUrl) }
+        }
+        return { url -> if (url in known) url else streamKey(url)?.let { byStream[it] } ?: url }
+    }
+
+    /** "host:port/123" for a URL whose last path part is a number, with or without an extension. */
+    private fun streamKey(url: String): String? {
+        val uri = try { java.net.URI(url) } catch (_: Exception) { return null }
+        val host = uri.host?.lowercase() ?: return null
+        val id = (uri.path ?: return null).substringAfterLast('/').substringBeforeLast('.')
+        if (id.isEmpty() || !id.all(Char::isDigit)) return null
+        return "$host:${uri.port}/$id"
+    }
+
     private var liveChannels: List<Channel> = emptyList()
+    /** Live TV categories hidden by the user, as last read from settings. */
+    private var hidden: Set<String> = emptySet()
+
+    override fun hideCategory(id: String) {
+        if (id == ChannelCategory.ALL || id == ChannelCategory.FAVORITES) return
+        viewModelScope.launch { store.setCategoryHidden(id, true) }
+    }
+
+    override fun showCategory(id: String) {
+        viewModelScope.launch { store.setCategoryHidden(id, false) }
+    }
+
+    override fun hideVodCategory(kind: VodKind, id: String) {
+        viewModelScope.launch { store.setVodCategoryHidden("${kind.name}:$id", true) }
+    }
+
+    override fun showVodCategory(kind: VodKind, id: String) {
+        viewModelScope.launch { store.setVodCategoryHidden("${kind.name}:$id", false) }
+    }
     private var logoDirectory: LogoDirectory? = null
     private val logoLock = Mutex()
 
@@ -354,7 +501,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             }
         }
         if (base === liveChannels && filled.indices.any { filled[it] !== base[it] }) {
-            _state.update { it.copy(catalog = ChannelCatalog(filled)) }
+            _state.update { it.copy(catalog = ChannelCatalog(filled, hidden)) }
         }
     }
 
@@ -414,7 +561,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             setSection(kind) { VodSection(loading = true) }
             try {
                 val catalog = library.load(kind)
-                setSection(kind) { VodSection(catalog = catalog) }
+                setSection(kind) { VodSection(provided = catalog, hidden = _vod.value.hiddenIds(kind)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

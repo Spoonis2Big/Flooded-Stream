@@ -87,6 +87,18 @@ enum Store {
         set { defaults.set(try? JSONEncoder().encode(Array(newValue.prefix(60))), forKey: "vodProgress") }
     }
 
+    /// Live TV categories the user hid: group names and section ids (see ChannelCatalog).
+    static var hiddenCategories: Set<String> {
+        get { Set(defaults.stringArray(forKey: "hiddenCategories") ?? []) }
+        set { defaults.set(Array(newValue).sorted(), forKey: "hiddenCategories") }
+    }
+
+    /// Movie and series categories the user hid: "Movie:<category id>" / "Series:<category id>".
+    static var hiddenVodCategories: Set<String> {
+        get { Set(defaults.stringArray(forKey: "hiddenVodCategories") ?? []) }
+        set { defaults.set(Array(newValue).sorted(), forKey: "hiddenVodCategories") }
+    }
+
     /// "Movie:<id>" / "Series:<id>"
     static var vodFavorites: Set<String> {
         get { Set(defaults.stringArray(forKey: "vodFavorites") ?? []) }
