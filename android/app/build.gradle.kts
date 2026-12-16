@@ -27,8 +27,8 @@ android {
         applicationId = "app.floodedstream"
         minSdk = 24 // Android 7: covers older Fire TV sticks (Fire OS 6) and Android TV boxes
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
     }
 
     signingConfigs {
