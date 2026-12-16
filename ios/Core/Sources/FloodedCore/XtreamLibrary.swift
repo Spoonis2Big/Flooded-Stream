@@ -60,6 +60,28 @@ public enum XtreamParser {
         return categories.map { VodCategory(id: $0.id, name: names[$0.name] ?? $0.name) }
     }
 
+    /// Live channels from get_live_streams, grouped by get_live_categories, in the shape M3UParser gives (names tidied,
+    /// the provider's name kept as rawName). Channels keep the order of their categories, as the provider lists them;
+    /// channels in no known category come last. Same as the Roku app's fsXtreamLiveChannels.
+    public static func liveChannels(_ streams: Any?, categories: Any?, account: XtreamAccount) -> [Channel] {
+        let groups = Self.categories(categories)
+        let names = Dictionary(groups.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var byCategory: [String: [Channel]] = [:]
+        var loose: [Channel] = []
+        for s in array(streams) {
+            guard let id = str(s, "stream_id") else { continue }
+            let raw = str(s, "name") ?? ""
+            var name = TitleCleaner.fixCaps(TitleCleaner.clean(raw).display)
+            if name.isEmpty { name = raw.isEmpty ? "Untitled" : raw }
+            let categoryId = str(s, "category_id")
+            let group = categoryId.flatMap { names[$0] }
+            let channel = Channel(name: name, streamUrl: account.liveUrl(id), group: group, logoUrl: url(str(s, "stream_icon")),
+                                  tvgId: str(s, "epg_channel_id"), rawName: raw.isEmpty || raw == name ? nil : raw)
+            if let categoryId, group != nil { byCategory[categoryId, default: []].append(channel) } else { loose.append(channel) }
+        }
+        return groups.flatMap { byCategory.removeValue(forKey: $0.id) ?? [] } + loose
+    }
+
     public static func movies(_ root: Any?, account: XtreamAccount) -> [VodItem] {
         array(root).compactMap { m in
             guard let id = str(m, "stream_id") else { return nil }

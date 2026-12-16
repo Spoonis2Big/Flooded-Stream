@@ -160,6 +160,27 @@ final class XtreamParserTests: XCTestCase {
         XCTAssertEqual(movies[1].streamUrl, "http://h/movie/u/p/102.mp4")
     }
 
+    func testParsesLiveChannelsInCategoryOrder() {
+        let channels = XtreamParser.liveChannels(XtreamParser.parse("""
+        [{"name":"|US| ESPN HD","stream_id":7,"stream_icon":"http://img/espn.png","epg_channel_id":"espn.us","category_id":"2"},
+         {"name":"No id"},
+         {"name":"Loose","stream_id":"9","stream_icon":"","category_id":"99"},
+         {"name":"BBC One","stream_id":"8","category_id":"1"}]
+        """), categories: XtreamParser.parse(#"[{"category_id":"1","category_name":"UK"},{"category_id":"2","category_name":"US Sports"}]"#),
+        account: account)
+
+        XCTAssertEqual(channels.map(\.name), ["BBC One", "ESPN HD", "Loose"])
+        XCTAssertEqual(channels.map(\.group), ["UK", "US Sports", nil])
+        let espn = channels[1]
+        XCTAssertEqual(espn.streamUrl, "http://h/live/u/p/7.ts")
+        XCTAssertEqual(StreamURL.preferHLS(espn.streamUrl), "http://h/live/u/p/7.m3u8")
+        XCTAssertEqual(espn.rawName, "|US| ESPN HD")
+        XCTAssertEqual(espn.tvgId, "espn.us")
+        XCTAssertEqual(espn.logoUrl, "http://img/espn.png")
+        XCTAssertNil(channels[0].rawName)
+        XCTAssertNil(channels[2].logoUrl)
+    }
+
     func testParsesMovieDetails() {
         let d = XtreamParser.movieDetails(XtreamParser.parse("""
         {"info":{"plot":"A plot.","genre":"Drama","cast":"A, B","director":"C","duration":"01:45:00",
@@ -280,3 +301,25 @@ final class GzipTests: XCTestCase {
     }
 }
 #endif
+
+final class ChannelCacheTests: XCTestCase {
+    func testKeepsTheLatestListPerSource() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cache = ChannelCache(directory: dir)
+        let channels = [Channel(name: "ESPN HD", streamUrl: "http://h/live/u/p/7.ts", group: "Sports", tvgId: "espn.us",
+                                rawName: "|US| ESPN ᴴᴰ", alternates: ["http://h/live/u/p/8.ts"])]
+
+        XCTAssertNil(cache.load(source: "http://h/get.php?username=u&password=p"))
+        cache.save(channels, source: "http://h/get.php?username=u&password=p")
+        XCTAssertEqual(cache.load(source: "http://h/get.php?username=u&password=p"), channels)
+        XCTAssertNil(cache.load(source: "http://h/get.php?username=u&password=other"))
+
+        // Saving another source's list replaces it, and no file name shows the password.
+        cache.save(channels, source: "http://other/list.m3u")
+        XCTAssertNil(cache.load(source: "http://h/get.php?username=u&password=p"))
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        XCTAssertEqual(files.count, 1)
+        XCTAssertFalse(files[0].contains("password"))
+    }
+}

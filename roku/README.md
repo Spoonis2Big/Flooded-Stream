@@ -53,6 +53,9 @@ SceneGraph has no rounded rectangles, so the shapes are small white 9-patch imag
   ahead as that data goes.
 - **Movies and Series are loaded one category at a time** (`get_vod_streams&category_id=…`). Recently added and
   search download the whole list, so they're slower with big libraries.
+- **Fast start.** The channel list from the last launch (already tidied and merged) is kept in `cachefs:` and shown
+  at once; the fresh list downloads behind it and is swapped in quietly if it changed, keeping the category you're
+  on. With an Xtream login, the login check, the categories and the channels download at the same time.
 - **Big playlists.** Roku devices have little memory. A very large plain M3U (tens of thousands of entries) may be
   slow or fail; an Xtream login is much lighter.
 - **Plain-text labels.** Roku's built-in fonts lack symbols like ★ ▶ ◀ … and draw them as empty boxes, so the

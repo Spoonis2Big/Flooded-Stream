@@ -44,6 +44,10 @@ the same sample files.
   from the guide, or from iptv-org when turned on; and **TMDB**, with your own free key, fills in the posters, plots,
   cast and ratings your provider leaves out.
 - Pull down on Home or Live TV to reload.
+- **Fast start**: the channel list from the last launch shows at once while the fresh one downloads in the
+  background (and replaces it only if it changed). With an Xtream login the live channels come from the account's
+  API (`get_live_streams`), which is far smaller than its M3U: that one also lists every movie and episode. If the
+  API doesn't answer, the M3U is used.
 
 ### Streams and formats
 

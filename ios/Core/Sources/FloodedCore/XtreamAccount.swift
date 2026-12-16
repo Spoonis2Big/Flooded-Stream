@@ -24,6 +24,8 @@ public struct XtreamAccount: Hashable, Sendable, CustomStringConvertible {
     public var guideUrl: String { "\(base)/xmltv.php?\(auth)" }
 
     public func apiUrl(_ action: String, extra: String = "") -> String { "\(base)/player_api.php?\(auth)&action=\(action)\(extra)" }
+    /// A live channel as the account's M3U lists it (…/live/user/pass/123.ts). The player asks for the HLS version.
+    public func liveUrl(_ streamId: String) -> String { "\(base)/live/\(pathAuth)/\(streamId).ts" }
     public func movieUrl(_ streamId: String, ext: String?) -> String { "\(base)/movie/\(pathAuth)/\(streamId).\(ext ?? "mp4")" }
     public func episodeUrl(_ episodeId: String, ext: String?) -> String { "\(base)/series/\(pathAuth)/\(episodeId).\(ext ?? "mp4")" }
 
