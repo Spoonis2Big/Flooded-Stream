@@ -63,7 +63,9 @@ public enum XtreamParser {
     /// Live channels from get_live_streams, grouped by get_live_categories, in the shape M3UParser gives (names tidied,
     /// the provider's name kept as rawName). Channels keep the order of their categories, as the provider lists them;
     /// channels in no known category come last. Same as the Roku app's fsXtreamLiveChannels.
-    public static func liveChannels(_ streams: Any?, categories: Any?, account: XtreamAccount) -> [Channel] {
+    /// `streamBase` is where the panel streams from, when its login answer says (see `streamBase(_:)`); each channel
+    /// gets the other addresses it may be served at as alternates.
+    public static func liveChannels(_ streams: Any?, categories: Any?, account: XtreamAccount, streamBase: String? = nil) -> [Channel] {
         let groups = Self.categories(categories)
         let names = Dictionary(groups.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         var byCategory: [String: [Channel]] = [:]
@@ -76,10 +78,22 @@ public enum XtreamParser {
             let categoryId = str(s, "category_id")
             let group = categoryId.flatMap { names[$0] }
             let channel = Channel(name: name, streamUrl: account.liveUrl(id), group: group, logoUrl: url(str(s, "stream_icon")),
-                                  tvgId: str(s, "epg_channel_id"), rawName: raw.isEmpty || raw == name ? nil : raw)
+                                  tvgId: str(s, "epg_channel_id"), rawName: raw.isEmpty || raw == name ? nil : raw,
+                                  alternates: account.liveAlternates(id, streamBase: streamBase))
             if let categoryId, group != nil { byCategory[categoryId, default: []].append(channel) } else { loose.append(channel) }
         }
         return groups.flatMap { byCategory.removeValue(forKey: $0.id) ?? [] } + loose
+    }
+
+    /// The host the panel streams from, from player_api.php's server_info ("http://cdn.example.com:8080"), or nil.
+    public static func streamBase(_ login: Any?) -> String? {
+        guard let info = obj(login, "server_info"), let host = str(info, "url") else { return nil }
+        let https = str(info, "server_protocol")?.lowercased() == "https"
+        let port = https ? str(info, "https_port") : str(info, "port")
+        let scheme = https ? "https" : "http"
+        if host.contains("://") { return host.hasSuffix("/") ? String(host.dropLast()) : host }
+        guard let port, port != (https ? "443" : "80") else { return "\(scheme)://\(host)" }
+        return "\(scheme)://\(host):\(port)"
     }
 
     public static func movies(_ root: Any?, account: XtreamAccount) -> [VodItem] {

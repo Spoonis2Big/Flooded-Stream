@@ -181,6 +181,28 @@ final class XtreamParserTests: XCTestCase {
         XCTAssertNil(channels[2].logoUrl)
     }
 
+    func testLiveChannelsKeepTheOtherAddressesTheyMayBeServedAt() {
+        let login = XtreamParser.parse(#"{"user_info":{"auth":1},"server_info":{"url":"cdn.example.com","port":"8080","https_port":"8443","server_protocol":"http"}}"#)
+        let base = XtreamParser.streamBase(login)
+        XCTAssertEqual(base, "http://cdn.example.com:8080")
+        XCTAssertEqual(XtreamParser.streamBase(XtreamParser.parse(#"{"server_info":{"url":"s.tv","https_port":"443","server_protocol":"https"}}"#)), "https://s.tv")
+        XCTAssertNil(XtreamParser.streamBase(XtreamParser.parse(#"{"user_info":{}}"#)))
+
+        let odd = XtreamAccount(server: "http://h", username: "me", password: "p@ss!")
+        let channel = XtreamParser.liveChannels(XtreamParser.parse(#"[{"name":"ESPN","stream_id":7}]"#), categories: nil,
+                                                account: odd, streamBase: base)[0]
+        XCTAssertEqual(channel.streamUrl, "http://h/live/me/p%40ss%21/7.ts")
+        XCTAssertEqual(channel.alternates, [
+            "http://cdn.example.com:8080/live/me/p%40ss%21/7.ts", "http://cdn.example.com:8080/me/p%40ss%21/7",
+            "http://cdn.example.com:8080/live/me/p@ss!/7.ts", "http://cdn.example.com:8080/me/p@ss!/7",
+            "http://h/me/p%40ss%21/7",
+            "http://h/live/me/p@ss!/7.ts", "http://h/me/p@ss!/7",
+        ])
+        // A plain login on the same host: just the classic M3U form.
+        XCTAssertEqual(XtreamParser.liveChannels(XtreamParser.parse(#"[{"name":"ESPN","stream_id":7}]"#), categories: nil,
+                                                 account: account)[0].alternates, ["http://h/u/p/7"])
+    }
+
     func testParsesMovieDetails() {
         let d = XtreamParser.movieDetails(XtreamParser.parse("""
         {"info":{"plot":"A plot.","genre":"Drama","cast":"A, B","director":"C","duration":"01:45:00",
