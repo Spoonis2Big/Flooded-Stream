@@ -58,7 +58,21 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
         Problem = null;
         _versions = item.Channel.StreamUrls;
         _version = -1;
+        if (!_hasSurface) return; // starts in SurfaceReady
         if (!PlayNext()) Problem = "This channel's address isn't valid.";
+    }
+
+    private bool _hasSurface;
+
+    /// <summary>
+    /// Called once the tile's VideoView has its video surface. Until then nothing plays: without one, libVLC would open
+    /// a separate video window of its own.
+    /// </summary>
+    public void SurfaceReady()
+    {
+        if (_hasSurface) return;
+        _hasSurface = true;
+        if (Channel is not null && _version < 0 && !PlayNext()) Problem = "This channel's address isn't valid.";
     }
 
     public void Clear()

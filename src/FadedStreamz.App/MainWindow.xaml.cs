@@ -22,7 +22,18 @@ public partial class MainWindow : Window
             // VideoView needs its MediaPlayer after it has been loaded into the visual tree.
             VideoView.MediaPlayer = _vm.Player;
             _tileViews = [TileView0, TileView1, TileView2, TileView3];
-            for (var i = 0; i < _tileViews.Length; i++) _tileViews[i].MediaPlayer = _vm.Tiles[i].Player;
+            for (var i = 0; i < _tileViews.Length; i++)
+            {
+                var (view, tile) = (_tileViews[i], _vm.Tiles[i]);
+                // A tile's video surface exists only once it has been shown: attach its player then, and only then let
+                // it play (see MultiviewTile.SurfaceReady).
+                view.Loaded += (_, _) =>
+                {
+                    if (view.MediaPlayer is null) view.MediaPlayer = tile.Player;
+                    tile.SurfaceReady();
+                };
+            }
+            LayOutTiles(); // takes the tiles out until multiview is opened
             await _vm.StartAsync(Environment.GetCommandLineArgs().Skip(1).ToList());
         };
         Closed += (_, _) => _vm.Dispose();
@@ -30,15 +41,17 @@ public partial class MainWindow : Window
         GuideViewport.SizeChanged += (_, e) => _vm.SetGuideViewportWidth(e.NewSize.Width);
         _vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.ExpandedTile)) LayOutTiles();
+            if (e.PropertyName is nameof(MainViewModel.ExpandedTile) or nameof(MainViewModel.IsMultiviewVisible)) LayOutTiles();
         };
     }
 
     private LibVLCSharp.WPF.VideoView[] _tileViews = [];
 
     /// <summary>
-    /// Multiview: a 2×2 grid, or one tile filling the player. The others are hidden, not stopped: a hidden VideoView
-    /// keeps playing (muted), so going back to the grid is instant.
+    /// Multiview: a 2×2 grid, or one tile filling the player. A tile not on screen is taken out of the window, not just
+    /// hidden: VideoView draws its overlay in a window of its own that it hides only when the VideoView is unloaded,
+    /// so a hidden tile's overlay would stay on top of the app and catch every click. Out of the window, a tile keeps
+    /// its video surface and keeps playing (muted), so going back to the grid is instant.
     /// </summary>
     private void LayOutTiles()
     {
@@ -47,12 +60,18 @@ public partial class MainWindow : Window
         {
             var view = _tileViews[i];
             var full = expanded == i;
-            view.Visibility = expanded is null || full ? Visibility.Visible : Visibility.Collapsed;
+            var shown = _vm.IsMultiviewVisible && (expanded is null || full);
+            if (!shown)
+            {
+                TileGrid.Children.Remove(view);
+                continue;
+            }
             Grid.SetRow(view, full ? 0 : i / 2);
             Grid.SetColumn(view, full ? 0 : i % 2);
             Grid.SetRowSpan(view, full ? 2 : 1);
             Grid.SetColumnSpan(view, full ? 2 : 1);
             view.Margin = full ? new Thickness(0) : new Thickness(i % 2 == 0 ? 0 : 1, i / 2 == 0 ? 0 : 1, i % 2 == 0 ? 1 : 0, i / 2 == 0 ? 1 : 0);
+            if (!TileGrid.Children.Contains(view)) TileGrid.Children.Add(view);
         }
     }
 
