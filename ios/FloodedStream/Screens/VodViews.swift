@@ -50,6 +50,11 @@ struct VodHomeView: View {
                 }
                 ForEach(rows) { row in
                     SectionHeader(row.category.name, viewAll: .vodGrid(kind, row.category.id, row.category.name))
+                        .contextMenu {
+                            Button(role: .destructive) { model.hideVodCategory(kind, row.category.id) } label: {
+                                Label("Hide category", systemImage: "eye.slash")
+                            }
+                        }
                     posterRow(Array(row.items.prefix(20)), m)
                 }
                 if !items.isEmpty {

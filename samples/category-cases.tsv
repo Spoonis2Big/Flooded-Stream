@@ -1,0 +1,22 @@
+# How categories are merged, put in sections and sorted. Read by the iPhone, Android and Roku tests (CategoryRules).
+# rule<TAB>input<TAB>expected. Lists are separated by "|"; an empty expected section means none.
+# families: each group's merged name, in input order. order: the input A–Z.
+plain	Sports HD (Backup)	Sports
+plain	UK · Entertainment HEVC	UK · Entertainment
+plain	4K	
+families	Sports|Sports HD|News	Sports|Sports|News
+families	Sports HD|Sports (Backup)	Sports|Sports
+families	4K Relax|Relax 2	4K Relax|Relax 2
+families	UK · Entertainment|UK · Entertainment HEVC|VIP UK · Entertainment	UK · Entertainment|UK · Entertainment|UK · Entertainment
+section	NFL Game Pass	Sports
+section	US · NBA	US · Sports
+section	UK · News	UK · News
+section	Cartoon Network	Kids
+section	Fox Sports	Sports
+section	US Locals	Local
+section	HBO Max	Movies
+section	24/7 Classics	Entertainment
+section	Deportes	Sports
+section	Relax	
+section	Arabic	
+order	The Zoo|abc|Channel 10|Channel 9|News	abc|Channel 9|Channel 10|News|The Zoo

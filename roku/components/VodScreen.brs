@@ -1,4 +1,4 @@
-' Category rows: 0 is Search, then the categories from the provider (the first is Recently added).
+' Category rows: 0 is Search, then Recently added, then the provider's categories A-Z (see fsVodCategoryList).
 
 sub init()
     m.categories = m.top.FindNode("categories")
@@ -234,7 +234,47 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if key = "right" and m.grid.content <> invalid and m.grid.content.GetChildCount() > 0 then
             m.grid.SetFocus(true)
             return true
+        else if key = "options" then
+            askToHide(m.categories.itemFocused)
+            return true
         end if
     end if
     return false
 end function
+
+' ---------- hiding categories ----------
+
+sub askToHide(row as Integer)
+    if m.categoryNodes = invalid or row < 1 or row > m.categoryNodes.GetChildCount() then return
+    category = m.categoryNodes.GetChild(row - 1)
+    if category.id = "recent" then return
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Hide " + Chr(34) + category.title + Chr(34) + "?"
+    dialog.message = ["Its " + noun() + " leave the list, Recently added and search. Show it again in Settings."]
+    dialog.buttons = ["Hide this category", "Cancel"]
+    dialog.ObserveField("buttonSelected", "onHideButton")
+    m.hideDialog = dialog
+    m.hideRow = row
+    m.top.GetScene().dialog = dialog
+end sub
+
+sub onHideButton()
+    dialog = m.hideDialog
+    row = m.hideRow
+    dialog.close = true
+    m.hideDialog = invalid
+    m.categories.SetFocus(true)
+    if dialog.buttonSelected <> 0 then return
+    category = m.categoryNodes.GetChild(row - 1)
+    fsHideCategory(m.top.kind + ":" + category.id, true)
+    m.categoryNodes.RemoveChildIndex(row - 1)
+    m.categories.content.RemoveChildIndex(row)
+    ' Recently added and search results may hold its items.
+    m.cache.Delete("recent")
+    m.searchResults = invalid
+    m.searchQuery = ""
+    m.categories.content.GetChild(0).title = searchTitle()
+    if row >= m.categories.content.GetChildCount() then row = m.categories.content.GetChildCount() - 1
+    m.categories.jumpToItem = row
+    showRow(row)
+end sub

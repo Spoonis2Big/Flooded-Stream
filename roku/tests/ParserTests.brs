@@ -27,6 +27,9 @@ sub Main()
     testFixCaps()
     testMergeChannels()
     testMergeVod()
+    testCategoryCases()
+    testVodCategories()
+    testCatalogSections()
     testTmdb()
 
     if m.failures = 0 then
@@ -448,3 +451,77 @@ sub testTmdb()
     check("tmdb read token", fsTmdbIsReadToken("eyJhbGciOiJIUzI1NiJ9." + String(60, "x")), true)
     check("tmdb api key", fsTmdbIsReadToken("0123456789abcdef0123456789abcdef"), false)
 end sub
+
+' The cases in samples/category-cases.tsv (shared with the iPhone and Android tests); scripts/test.js turns them
+' into categoryCases().
+sub testCategoryCases()
+    cases = categoryCases()
+    check("category cases loaded", cases.Count() > 10, true)
+    for each c in cases
+        rule = c[0]
+        input = c[1]
+        if rule = "plain" then
+            check("plain [" + input + "]", fsCatPlain(input), c[2])
+        else if rule = "section" then
+            check("section [" + input + "]", fsCatSection(input), c[2])
+        else if rule = "families" then
+            groups = input.Split("|")
+            families = fsCatFamilies(groups)
+            names = []
+            for each g in groups
+                names.Push(families[g])
+            end for
+            check("families [" + input + "]", names.Join("|"), c[2])
+        else if rule = "order" then
+            check("order [" + input + "]", fsCatSortNames(input.Split("|")).Join("|"), c[2])
+        else
+            check("known rule " + rule, false, true)
+        end if
+    end for
+end sub
+
+sub testVodCategories()
+    hidden = {}
+    list = fsVodCategoryList([{ id: "1", name: "Drama" }, { id: "2", name: "Action HD" }, { id: "3", name: "Action" }, { id: "4", name: "Comedy" }], "movie", hidden)
+    names = []
+    for each c in list
+        names.Push(c.name + "=" + c.id)
+    end for
+    check("vod categories merged A-Z", names.Join("|"), "Action=2,3|Comedy=4|Drama=1")
+
+    hidden["movie:2,3"] = true
+    check("vod category hidden", fsVodCategoryList([{ id: "2", name: "Action HD" }, { id: "3", name: "Action" }, { id: "4", name: "Comedy" }], "movie", hidden).Count(), 1)
+    items = fsVodWithoutHidden([{ title: "a", categoryId: "2" }, { title: "b", categoryId: "4" }, { title: "c", categoryId: "3" }], "movie", hidden)
+    check("vod hidden items", items.Count(), 1)
+    check("vod hidden other kind", fsVodWithoutHidden([{ title: "a", categoryId: "2" }], "series", hidden).Count(), 1)
+
+    items = [{ title: "old", added: 100 }, { title: "none", added: 0 }, { title: "new", added: 300 }, { title: "none2", added: 0 }, { title: "mid", added: 200 }]
+    fsCatNewestFirst(items)
+    titles = []
+    for each item in items
+        titles.Push(item.title)
+    end for
+    check("newest first", titles.Join(","), "new,mid,old,none,none2")
+end sub
+
+sub testCatalogSections()
+    groups = ["US · NBA", "Relax", "US · NFL", "News", "Cartoon Network", "The Zoo", "abc Local"]
+    check("catalog layout", catalogRows(fsCatalogLayout(groups, {})), "abc Local|Cartoon Network|News|Relax|US · Sports: US · NBA, US · NFL|The Zoo")
+
+    hidden = {}
+    hidden["US · NFL"] = true
+    hidden["Relax"] = true
+    check("catalog hides groups", catalogRows(fsCatalogLayout(groups, hidden)), "abc Local|Cartoon Network|News|US · Sports: US · NBA|The Zoo")
+    hidden["section:US · Sports"] = true
+    layout = fsCatalogLayout(groups, hidden)
+    check("catalog hides sections", catalogRows(layout), "abc Local|Cartoon Network|News|The Zoo")
+    check("hidden section still known", layout.sectionOf["US · NBA"], "US · Sports")
+end sub
+
+function catalogRows(layout as Object) as String
+    rows = []
+    for each entry in layout.top
+        if entry.isSection then rows.Push(entry.name + ": " + entry.groups.Join(", ")) else rows.Push(entry.name)
+    end for
+    return rows.Join("|")
+end function

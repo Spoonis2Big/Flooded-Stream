@@ -128,9 +128,9 @@ fun TvRow(content: LazyListScope.() -> Unit) {
 }
 
 @Composable
-fun TvPosterCard(item: VodItem, width: Dp, onClick: () -> Unit, onFocus: () -> Unit) {
+fun TvPosterCard(item: VodItem, width: Dp, onClick: () -> Unit, onFocus: () -> Unit, onLongClick: (() -> Unit)? = null) {
     Column(Modifier.width(width)) {
-        FocusCard(onClick, Modifier.fillMaxWidth().aspectRatio(2f / 3f), onFocus = onFocus) {
+        FocusCard(onClick, Modifier.fillMaxWidth().aspectRatio(2f / 3f), onFocus = onFocus, onLongClick = onLongClick) {
             PosterImage(item.posterUrl, item.name, Modifier.fillMaxSize())
             RatingBadge(item.rating)
         }

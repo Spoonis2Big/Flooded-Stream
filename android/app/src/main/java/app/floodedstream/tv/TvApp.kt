@@ -46,6 +46,7 @@ import app.floodedstream.core.VodKind
 import app.floodedstream.data.SourceSettings
 import app.floodedstream.ui.Brand
 import app.floodedstream.ui.SetupScreen
+import app.floodedstream.ui.hiddenCategories
 import app.floodedstream.ui.Type
 import app.floodedstream.ui.rememberNow
 import java.time.Instant
@@ -116,7 +117,8 @@ fun TvShell(
                         TvSection.Series -> TvBrowse(VodKind.Series, vod, vodActions, focusContent)
                         TvSection.Settings -> Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 27.dp), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.widthIn(max = 680.dp).tvPanel().padding(vertical = 12.dp)) {
-                                SetupScreen(settings, live::saveSettings, onCancel = null, showTitle = false)
+                                SetupScreen(settings, live::saveSettings, onCancel = null, showTitle = false,
+                                    hidden = hiddenCategories(state, vod, live, vodActions))
                             }
                         }
                     }

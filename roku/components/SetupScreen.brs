@@ -3,6 +3,7 @@ sub init()
     m.error = m.top.FindNode("error")
     m.form.ObserveField("itemSelected", "onRowSelected")
     m.top.ObserveField("focusedChild", "onFocusChanged")
+    m.top.ObserveField("visible", "onVisibleChange")
     m.values = fsNewSettings()
     m.saved = fsNewSettings()
     m.rows = []
@@ -19,6 +20,11 @@ end sub
 
 sub onMessageChange()
     m.error.text = m.top.message
+end sub
+
+' Categories may have been hidden since the form was drawn.
+sub onVisibleChange()
+    if m.top.visible then render()
 end sub
 
 sub onFocusChanged()
@@ -47,6 +53,12 @@ sub render()
     tmdbLabel = "Movie details from TMDB:  off   (OK to add your free API key)"
     if m.values.tmdbKey <> "" then tmdbLabel = "Movie details from TMDB:  on   (key " + Left(m.values.tmdbKey, 4) + "...)"
     m.rows.Push({ key: "tmdbKey", label: tmdbLabel })
+    hidden = fsHiddenCategoryCount()
+    if hidden > 0 then
+        noun = " categories"
+        if hidden = 1 then noun = " category"
+        m.rows.Push({ key: "hidden", label: "Hidden:  " + hidden.ToStr() + noun + "   (OK to show them all again)" })
+    end if
 
     focused = m.form.itemFocused
     content = CreateObject("roSGNode", "ContentNode")
@@ -79,6 +91,12 @@ sub onRowSelected()
         render()
     else if key = "connect" then
         connect()
+    else if key = "hidden" then
+        fsShowAllCategories()
+        m.form.jumpToItem = 0
+        render()
+        ' The channel list and the libraries are built again with them.
+        m.top.done = { settings: m.saved, reload: true }
     else if key = "autoplay" then
         if m.values.autoplay = "no" then
             m.values.autoplay = "yes"

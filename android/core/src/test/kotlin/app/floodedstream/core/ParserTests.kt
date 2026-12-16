@@ -277,12 +277,12 @@ class PlaylistLibraryTests {
 
 class ChannelCatalogTests {
     @Test
-    fun `categories keep provider order and count favorites`() {
+    fun `categories are A to Z and count favorites`() {
         val catalog = ChannelCatalog(listOf(
             Channel("B1", "u1", "Sports"), Channel("A1", "u2", "News"), Channel("B2", "u3", "Sports"), Channel("X", "u4"),
         ))
         val cats = catalog.categories(favorites = setOf("u3"))
-        assertEquals(listOf("All channels" to 4, "Favorites" to 1, "Sports" to 2, "News" to 1, "Other" to 1), cats.map { it.name to it.count })
+        assertEquals(listOf("All channels" to 4, "Favorites" to 1, "News" to 1, "Other" to 1, "Sports" to 2), cats.map { it.name to it.count })
         assertEquals(listOf("B2"), catalog.channelsIn(ChannelCategory.FAVORITES, setOf("u3")).map { it.name })
         assertEquals(listOf("A1"), catalog.search("a1", EpgIndex.Empty, Instant.EPOCH).map { it.name })
     }

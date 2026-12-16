@@ -34,7 +34,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import app.floodedstream.BuildConfig
+import app.floodedstream.LiveActions
+import app.floodedstream.LiveState
+import app.floodedstream.VodActions
+import app.floodedstream.VodState
+import app.floodedstream.core.VodKind
+import app.floodedstream.phone.title
 import app.floodedstream.data.SourceSettings
 import app.floodedstream.data.SourceSettings.Mode
 
@@ -49,6 +56,8 @@ fun SetupScreen(
     onCancel: (() -> Unit)?,
     modifier: Modifier = Modifier,
     showTitle: Boolean = true,
+    /** Categories hidden from Live TV, Movies and Series; null on first run, when there are none to show. */
+    hidden: List<HiddenCategory>? = null,
 ) {
     var mode by rememberSaveable { mutableStateOf(initial.mode) }
     var server by rememberSaveable { mutableStateOf(initial.server) }
@@ -121,6 +130,21 @@ fun SetupScreen(
             "Gives channels with no logo one from the public iptv-org channel database, matched by guide id, " +
                 "call sign or name in the channel's own country. Downloads about 14 MB once a week.",
         )
+
+        if (hidden != null) {
+            GroupHeader("Hidden Categories")
+            InsetGroup {
+                if (hidden.isEmpty()) GroupRow { Text("None", style = Type.Body, color = Brand.Secondary) }
+                hidden.forEachIndexed { i, h ->
+                    if (i > 0) GroupDivider()
+                    GroupRow(onClick = h.show) {
+                        Text(h.label, style = Type.Body, color = Brand.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("Show", style = Type.Body, color = Brand.Accent)
+                    }
+                }
+            }
+            GroupFooter("Touch and hold (on TV: hold OK on) a category in Live TV, or a row's title in Movies and Series, to hide it. Channels in a hidden category stay in Favorites.")
+        }
 
         Spacer(Modifier.height(24.dp))
         Box(
@@ -207,3 +231,15 @@ fun TextButtonLike(text: String, onClick: () -> Unit, modifier: Modifier = Modif
         modifier = modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
     )
 }
+
+/** A hidden category as Settings lists it, with what showing it again does. */
+data class HiddenCategory(val key: String, val label: String, val show: () -> Unit)
+
+/** Every hidden Live TV, movie and series category the current lists have. */
+fun hiddenCategories(state: LiveState, vod: VodState, live: LiveActions, vodActions: VodActions): List<HiddenCategory> =
+    state.catalog.hiddenCategories.map { c -> HiddenCategory("live:" + c.id, c.name) { live.showCategory(c.id) } } +
+        VodKind.entries.flatMap { kind ->
+            vod.section(kind).provided?.hiddenCategories(vod.hiddenIds(kind)).orEmpty().map { c ->
+                HiddenCategory("${kind.name}:${c.id}", "${c.name}  ·  ${kind.title}") { vodActions.showVodCategory(kind, c.id) }
+            }
+        }

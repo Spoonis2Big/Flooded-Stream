@@ -2,7 +2,9 @@ package app.floodedstream.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,10 +139,12 @@ fun SearchCapsule(
     }
 }
 
-/** Grey section title with an optional "view all" on the right. */
+/** Grey section title with an optional "view all" on the right. [onLongClick]: touch and hold the title. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, onViewAll: (() -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, onViewAll: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null) {
+    val hold = if (onLongClick != null) Modifier.combinedClickable(onClick = {}, onLongClick = onLongClick) else Modifier
+    Row(modifier.fillMaxWidth().then(hold).padding(start = 18.dp, end = 18.dp, top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Type.Title2.copy(fontWeight = FontWeight.SemiBold), color = Brand.SectionGrey, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (onViewAll != null) {
             Text("view all", style = Type.Body.copy(fontSize = 18.sp), color = Color.White,

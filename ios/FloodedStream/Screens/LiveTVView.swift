@@ -63,10 +63,16 @@ struct LiveTVView: View {
                     }
 
                     SectionHeader("Categories")
+                    if model.hiddenCategories.isEmpty {
+                        Text("Touch and hold a category to hide it.")
+                            .font(.footnote).foregroundStyle(Brand.secondary)
+                            .padding(.horizontal, 20).padding(.bottom, 8)
+                    }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: m.columns), spacing: 10) {
                         ForEach(categories) { c in
                             NavigationLink(value: Route.guide(c.id)) { CategoryTile(name: c.name, count: c.count) }
                                 .buttonStyle(.plain)
+                                .hideCategoryMenu(c)
                         }
                     }
                     .padding(.horizontal, 18)
@@ -78,5 +84,29 @@ struct LiveTVView: View {
         .refreshable { model.reload() }
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+extension View {
+    /// Touch and hold: hide this group or section (not All channels or Favorites). Settings shows it again.
+    func hideCategoryMenu(_ category: ChannelCategory) -> some View {
+        modifier(HideCategoryMenu(category: category))
+    }
+}
+
+private struct HideCategoryMenu: ViewModifier {
+    @Environment(AppModel.self) private var model
+    var category: ChannelCategory
+
+    func body(content: Content) -> some View {
+        if category.isBuiltIn {
+            content
+        } else {
+            content.contextMenu {
+                Button(role: .destructive) { model.hideCategory(category.id) } label: {
+                    Label("Hide \(category.isSection ? "section" : "category")", systemImage: "eye.slash")
+                }
+            }
+        }
     }
 }

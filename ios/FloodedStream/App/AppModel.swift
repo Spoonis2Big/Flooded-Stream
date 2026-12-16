@@ -41,8 +41,18 @@ struct Multiview: Equatable {
 /// One of Movies / Series, loaded when first shown.
 struct VodSection {
     var loading = false
+    /// What the screens show: look-alike categories merged, A–Z, hidden ones left out, newest first.
     var catalog: VodCatalog?
     var error: String?
+    /// The catalog as the provider sent it, kept so hiding or showing a category needs no reload.
+    var provided: VodCatalog?
+
+    init(loading: Bool = false, provided: VodCatalog? = nil, hidden: Set<String> = [], error: String? = nil) {
+        self.loading = loading
+        self.provided = provided
+        self.catalog = provided?.tidied(hidden: hidden)
+        self.error = error
+    }
 
     func categoryName(_ id: String?) -> String? {
         guard let id else { return nil }
@@ -108,6 +118,10 @@ final class AppModel {
     var progress: [WatchProgress]
     var vodFavorites: Set<String>
     var vodPlayback: VodPlayback?
+    /// Live TV categories hidden by the user (group names and section ids).
+    var hiddenCategories: Set<String>
+    /// Movie and series categories hidden by the user ("Movie:<id>", "Series:<id>").
+    var hiddenVodCategories: Set<String>
 
     var selectedTab = MainTab.home
     /// Ticks every 30 s, so "on now" and progress bars move.
@@ -136,6 +150,8 @@ final class AppModel {
         recentChannelUrls = preview ? [] : Store.recentChannels
         progress = preview ? [] : Store.progress
         vodFavorites = preview ? [] : Store.vodFavorites
+        hiddenCategories = preview ? [] : Store.hiddenCategories
+        hiddenVodCategories = preview ? [] : Store.hiddenVodCategories
         guard !preview else { return }
         if settings.isConfigured { load() }
         Task { [weak self] in
@@ -224,7 +240,7 @@ final class AppModel {
         vodAvailable = library != nil
         liveChannels = live
         channelsVersion += 1
-        catalog = ChannelCatalog(live)
+        catalog = ChannelCatalog(live, hidden: hiddenCategories)
     }
 
     /// The live channels, merged, and the movies and series a plain playlist holds. An Xtream account's channels come
@@ -329,20 +345,61 @@ final class AppModel {
         }.value
         // The other load (or a fresh channel list) finished meanwhile: its own run sees both.
         guard !Task.isCancelled, version == channelsVersion, guide.channelCount == epg.channelCount, directory?.count == logoDirectory?.count else { return }
-        if filled != base { catalog = ChannelCatalog(filled) }
+        if filled != base { catalog = ChannelCatalog(filled, hidden: hiddenCategories) }
     }
 
     // MARK: live TV
 
+    /// All channels, Favorites, then sections and groups A–Z.
     var categories: [ChannelCategory] { catalog.categories(favorites: favorites) }
 
-    func categoryName(_ id: String) -> String { categories.first { $0.id == id }?.name ?? "TV Guide" }
+    /// The same with each section's groups after it, for pickers.
+    var categoriesWithGroups: [ChannelCategory] { catalog.categories(favorites: favorites, subcategories: true) }
+
+    func categoryName(_ id: String) -> String { categoriesWithGroups.first { $0.id == id }?.name ?? "TV Guide" }
+
+    /// Hides a group or section: it and its channels leave every list but Favorites. Settings brings it back.
+    func hideCategory(_ id: String) {
+        guard id != ChannelCategory.all, id != ChannelCategory.favorites else { return }
+        setHidden(hiddenCategories.union([id]))
+    }
+
+    func showCategory(_ id: String) { setHidden(hiddenCategories.subtracting([id])) }
+
+    private func setHidden(_ hidden: Set<String>) {
+        guard hidden != hiddenCategories else { return }
+        hiddenCategories = hidden
+        Store.hiddenCategories = hidden
+        catalog = ChannelCatalog(catalog.everyChannel, hidden: hidden)
+    }
+
+    static func vodCategoryKey(_ kind: VodKind, _ id: String) -> String { "\(kind.rawValue):\(id)" }
+
+    /// The hidden category ids of one kind, as VodCatalog.tidied takes them.
+    func hiddenVodIds(_ kind: VodKind) -> Set<String> {
+        let prefix = kind.rawValue + ":"
+        return Set(hiddenVodCategories.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) })
+    }
+
+    func hideVodCategory(_ kind: VodKind, _ id: String) { setVodHidden(hiddenVodCategories.union([Self.vodCategoryKey(kind, id)])) }
+
+    func showVodCategory(_ kind: VodKind, _ id: String) { setVodHidden(hiddenVodCategories.subtracting([Self.vodCategoryKey(kind, id)])) }
+
+    private func setVodHidden(_ hidden: Set<String>) {
+        guard hidden != hiddenVodCategories else { return }
+        hiddenVodCategories = hidden
+        Store.hiddenVodCategories = hidden
+        for kind in VodKind.allCases {
+            let s = section(kind)
+            if let provided = s.provided { setSection(kind, VodSection(provided: provided, hidden: hiddenVodIds(kind))) }
+        }
+    }
 
     /// Channels watched recently, newest first, for Continue Watching.
     var recentChannels: [Channel] {
         let wanted = Set(recentChannelUrls)
         var byUrl: [String: Channel] = [:]
-        for c in catalog.channels { for url in c.streamUrls where wanted.contains(url) { byUrl[url] = c } }
+        for c in catalog.everyChannel { for url in c.streamUrls where wanted.contains(url) { byUrl[url] = c } }
         return uniqueChannels(recentChannelUrls.compactMap { byUrl[$0] })
     }
 
@@ -412,7 +469,8 @@ final class AppModel {
         vodTasks[kind] = Task { [weak self] in
             do {
                 let catalog = try await library.load(kind)
-                self?.setSection(kind, VodSection(catalog: catalog))
+                guard let self else { return }
+                setSection(kind, VodSection(provided: catalog, hidden: hiddenVodIds(kind)))
             } catch is CancellationError {
             } catch {
                 self?.setSection(kind, VodSection(error: error.localizedDescription))

@@ -12,15 +12,19 @@ server's real answers.
 
 Sections along the top (**▲** from the top of a list, or **Back**, gets there; **◀ ▶** switch, **▼** enters):
 
-- **Live TV**: categories on the left (Search, All channels, Favorites, each group, with counts), channels on the
-  right with number, logo, what's on now and a progress bar. **OK** plays, **\*** adds or removes a favorite.
+- **Live TV**: categories on the left (Search, All channels, Favorites, then sections and groups A–Z, with counts),
+  channels on the right with number, logo, what's on now and a progress bar. Look-alike groups ("Sports HD",
+  "Sports (Backup)") are merged, and groups are folded into sections (Sports, News, Kids…); **OK** on a section
+  shows its groups. **OK** on a channel plays, **\*** adds or removes a favorite; **\*** on a category hides it.
   Search finds channels by name or by the programme on now.
 - **TV Guide**: a grid of the category chosen in Live TV, 2 hours across, with the now-line and the focused
   programme's details. **◀ ▶** programmes, **▲ ▼** channels, **◀◀ ▶▶** page, **Replay** back to now, **OK** watches.
-- **Movies** and **Series**: Search, Recently added and the provider's categories, as poster grids. A movie opens
+- **Movies** and **Series**: Search, Recently added and the provider's categories A–Z (look-alikes merged, **\***
+  hides one), as poster grids, newest first. A movie opens
   its details with **Play** or **Resume from 12:34**; a series opens its seasons and episodes (with how far each was
   watched). The next episode starts by itself when one ends.
-- **Settings**: Xtream Codes login or M3U playlist URL, and whether the app opens by playing the last channel.
+- **Settings**: Xtream Codes login or M3U playlist URL, whether the app opens by playing the last channel, and
+  showing hidden categories again.
 
 While watching live TV: **▲ ▼** change channel, **\*** shows the channel banner (now / next with progress),
 **Replay** goes back to the previous channel, **Back** returns to the list on the channel you were watching.
@@ -103,7 +107,7 @@ with made-up guide data, movies and series, all playing public test streams.
 | `components/InfoBanner` | Channel banner over live TV |
 | `components/SetupScreen` | Settings: Xtream login / M3U URL, start-up option |
 | `components/tasks/` | Background work: `LoadSourceTask` (channels), `EpgTask` (guide data), `VodTask` (movies, series) |
-| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `Epg`, `Vod`, `Catalog`, `SourceLoader`, `EpgClient`, `Http`, `Settings`, `Util`, `Theme` (colours, channel tints, initials) |
+| `components/lib/` | Shared code: `M3uParser`, `Xtream`, `Epg`, `Vod`, `Catalog`, `Categories` (merging, sections, A–Z, hidden categories), `SourceLoader`, `EpgClient`, `Http`, `Settings`, `Util`, `Theme` (colours, channel tints, initials) |
 | `tests/` | Off-device tests for `components/lib` |
 | `images/` | Icons and splash screens, made from the desktop app's icon |
 

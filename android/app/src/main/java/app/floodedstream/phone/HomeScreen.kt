@@ -125,7 +125,9 @@ fun HomeScreen(state: LiveState, vod: VodState, now: Instant, ctx: PhoneContext)
                 item(key = "groups") {
                     SectionHeader("Categories", onViewAll = { ctx.selectTab(Tab.Live) })
                     CardRow {
-                        items(groups, key = { it.id }) { g -> GradientCategoryCard(g.name, g.count, ctx.cardWidth * 0.72f) { ctx.push(Route.Guide(g.id)) } }
+                        items(groups, key = { it.id }) { g ->
+                            GradientCategoryCard(g.name, g.count, ctx.cardWidth * 0.72f, { ctx.push(Route.Guide(g.id)) }, { ctx.live.hideCategory(g.id) })
+                        }
                     }
                 }
             }

@@ -29,11 +29,13 @@ Screenshots of every screen are in `docs/screenshots`.
   - **Home**: a swipeable hero of the newest movies and series (or channels on now, when there are none) with
     **More info**, then Continue watching (movies, episodes and recent channels), a TV Guide preview, colourful
     category cards and favorite channels.
-  - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a two-column grid.
-  - **TV Guide**: a category menu, program search, and a timeline from the half hour before now, 12 hours ahead,
+  - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a two-column grid, A–Z.
+    Look-alike groups are merged and groups fold into sections (Sports, News, Kids…); long-press a category to hide it.
+  - **TV Guide**: a category menu (with chips for the groups of a section), program search, and a timeline from the half hour before now, 12 hours ahead,
     that scrolls sideways for all channels together; the part of each programme already aired is shaded.
-  - **Movies / Series**: Continue watching, My list, Recently added and a row per category, each with "view all"
-    to a poster grid with its own filter.
+  - **Movies / Series**: Continue watching, My list, Recently added and a row per category (A–Z, newest first;
+    long-press a row's title to hide it), each with "view all" to a poster grid with its own filter.
+  - **Settings › Hidden Categories** shows hidden categories again.
   - **Details**: full-bleed poster, rating, year, length, genre, **Play** / **Resume from 41:12** / **Play Season 1:
     Episode 4**, play from the beginning, add to My list, plot, director, seasons and episodes with progress, cast.
   - **Search** across channels, what's on now, movies and series.
@@ -45,11 +47,12 @@ Screenshots of every screen are in `docs/screenshots`.
   Cards and buttons turn white (or get a white outline) and grow slightly when focused.
   - **Home**: a large hero describing whatever is focused (artwork on the right), then Continue watching,
     Favorite channels and the recently added movies and series.
-  - **Live TV**: categories and channel search on the left, channel cards on the right with what is on now.
-    **Long-press OK** on a channel adds a favorite.
+  - **Live TV**: categories and channel search on the left (A–Z; a section lists its groups when opened), channel
+    cards on the right with what is on now. **Long-press OK** on a channel adds a favorite, on a category hides it.
   - **Guide**: 2½ hours per screen, programmes tinted with the channel's colour; the focused programme is described
     at the top.
-  - **Movies / Series**: a hero, then rows per category; details with Resume / From the start / My list, seasons
+  - **Movies / Series**: a hero, then rows per category (A–Z, newest first; **long-press OK** on a poster hides its
+    row's category); details with Resume / From the start / My list, seasons
     and episodes.
   - Players: live **▲ ▼** or the channel keys change channel, **OK** shows the info banner. Movies and episodes:
     **OK** pauses, **◀ ▶** skip 10 s, rewind / fast-forward 30 s, the next-track key plays the next episode.

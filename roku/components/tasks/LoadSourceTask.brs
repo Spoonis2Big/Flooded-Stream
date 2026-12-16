@@ -10,7 +10,7 @@ sub load()
     key = fsChannelCacheKey(settings)
     cached = fsReadChannelCache(key)
     if cached <> invalid then
-        m.top.content = fsBuildCatalog(cached.channels, m.top.favorites)
+        m.top.content = fsBuildCatalog(cached.channels, m.top.favorites, fsLoadHiddenCategories())
         m.top.summary = cached.channels.Count().ToStr() + " channels"
         m.top.fromCache = true
         cached.channels = invalid
@@ -33,7 +33,7 @@ sub load()
     summary = result.channels.Count().ToStr() + " channels"
     if result.skippedVod > 0 then summary = summary + " (movies and series aren't on Roku yet)"
     ' Favorites may have changed while the list downloaded: read them again.
-    content = fsBuildCatalog(result.channels, fsLoadFavorites().Keys())
+    content = fsBuildCatalog(result.channels, fsLoadFavorites().Keys(), fsLoadHiddenCategories())
     m.top.summary = summary
     if m.top.fromCache then
         m.top.refreshed = content

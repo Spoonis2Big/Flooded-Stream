@@ -99,7 +99,7 @@ data class LiveState(
 ) {
     /** Channels watched recently, newest first, for Continue Watching. */
     fun recentChannels(): List<Channel> {
-        val byUrl = catalog.channels.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
+        val byUrl = catalog.everyChannel.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
         return recentChannelUrls.mapNotNull { byUrl[it] }
     }
 
@@ -107,17 +107,31 @@ data class LiveState(
 
     fun favoriteChannels(): List<Channel> = catalog.channelsIn(ChannelCategory.FAVORITES, favorites)
 
+    /** All channels, Favorites, then sections and groups A–Z. */
     fun categories() = catalog.categories(favorites)
 
-    fun categoryName(id: String? = category): String? = id?.let { i -> categories().firstOrNull { it.id == i }?.name }
+    /** The same with each section's groups after it, for pickers. */
+    fun categoriesWithGroups() = catalog.categories(favorites, subcategories = true)
+
+    fun categoryName(id: String? = category): String? = id?.let { i -> categoriesWithGroups().firstOrNull { it.id == i }?.name }
 
     fun visibleChannels(now: Instant): List<Channel> =
         if (query.isNotBlank()) catalog.search(query, epg, now)
         else catalog.channelsIn(category ?: ChannelCategory.ALL, favorites)
 }
 
-/** One of Movies / Series, loaded when first shown. */
-data class VodSection(val loading: Boolean = false, val catalog: VodCatalog? = null, val error: String? = null) {
+/**
+ * One of Movies / Series, loaded when first shown. [provided] is the catalog as the provider sent it; [catalog] is
+ * what the screens show: look-alike categories merged, A–Z, hidden ones left out, newest first.
+ */
+data class VodSection(
+    val loading: Boolean = false,
+    val provided: VodCatalog? = null,
+    val hidden: Set<String> = emptySet(),
+    val error: String? = null,
+) {
+    val catalog: VodCatalog? = provided?.tidied(hidden)
+
     fun categoryName(id: String?): String? = id?.let { i -> catalog?.categories?.firstOrNull { it.id == i }?.name }
 
     /** Newest first; items without a date keep the provider's order after them. */
@@ -161,8 +175,14 @@ data class VodState(
     val progress: List<WatchProgress> = emptyList(),
     val favorites: Set<String> = emptySet(),
     val playback: VodPlayback? = null,
+    /** Hidden movie and series categories: "Movie:<id>" / "Series:<id>". */
+    val hiddenCategories: Set<String> = emptySet(),
 ) {
     fun section(kind: VodKind) = if (kind == VodKind.Movie) movies else series
+
+    /** The hidden category ids of one kind, as VodCatalog.tidied takes them. */
+    fun hiddenIds(kind: VodKind): Set<String> =
+        hiddenCategories.filter { it.startsWith(kind.name + ":") }.mapTo(HashSet()) { it.substringAfter(':') }
 
     fun progressFor(streamUrl: String?): WatchProgress? = streamUrl?.let { u -> progress.firstOrNull { it.streamUrl == u } }
 
@@ -193,6 +213,9 @@ interface LiveActions {
     fun updateMultiview(f: (Multiview) -> Multiview)
     /** Back to the single player, on the channel that was heard. */
     fun exitMultiview()
+    /** Hides a group or section: it and its channels leave every list but Favorites. Settings shows it again. */
+    fun hideCategory(id: String)
+    fun showCategory(id: String)
 
     object None : LiveActions {
         override fun openCategory(id: String?) = Unit
@@ -207,6 +230,8 @@ interface LiveActions {
         override fun startMultiview() = Unit
         override fun updateMultiview(f: (Multiview) -> Multiview) = Unit
         override fun exitMultiview() = Unit
+        override fun hideCategory(id: String) = Unit
+        override fun showCategory(id: String) = Unit
     }
 }
 
@@ -221,6 +246,8 @@ interface VodActions {
     fun saveProgress(positionMs: Long, durationMs: Long)
     fun stopVod()
     fun toggleVodFavorite(item: VodItem)
+    fun hideVodCategory(kind: VodKind, id: String)
+    fun showVodCategory(kind: VodKind, id: String)
 
     object None : VodActions {
         override fun loadVod(kind: VodKind) = Unit
@@ -232,6 +259,8 @@ interface VodActions {
         override fun saveProgress(positionMs: Long, durationMs: Long) = Unit
         override fun stopVod() = Unit
         override fun toggleVodFavorite(item: VodItem) = Unit
+        override fun hideVodCategory(kind: VodKind, id: String) = Unit
+        override fun showVodCategory(kind: VodKind, id: String) = Unit
     }
 }
 
@@ -264,6 +293,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         viewModelScope.launch { store.recentChannels.collect { r -> _state.update { it.copy(recentChannelUrls = r) } } }
         viewModelScope.launch { store.vodProgress.collect { p -> _vod.update { it.copy(progress = p) } } }
         viewModelScope.launch { store.vodFavorites.collect { f -> _vod.update { it.copy(favorites = f) } } }
+        viewModelScope.launch {
+            store.hiddenCategories.collect { h ->
+                hidden = h
+                _state.update { it.copy(catalog = ChannelCatalog(it.catalog.everyChannel, h)) }
+            }
+        }
+        viewModelScope.launch {
+            store.hiddenVodCategories.collect { h ->
+                _vod.update { v ->
+                    val withKeys = v.copy(hiddenCategories = h)
+                    withKeys.copy(movies = v.movies.copy(hidden = withKeys.hiddenIds(VodKind.Movie)),
+                        series = v.series.copy(hidden = withKeys.hiddenIds(VodKind.Series)))
+                }
+            }
+        }
         viewModelScope.launch {
             val s = store.source.first()
             if (s.isConfigured) load(s) else _state.update { it.copy(showSetup = true) }
@@ -362,7 +406,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         vodLibrary = library
         liveChannels = live
         _vod.update { it.copy(available = library != null) }
-        _state.update { it.copy(loading = false, catalog = ChannelCatalog(live)) }
+        _state.update { it.copy(loading = false, catalog = ChannelCatalog(live, hidden)) }
     }
 
     /** Without a saved list there is nothing to show: say why. With one, it stays and a quiet note says so. */
@@ -420,6 +464,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     }
 
     private var liveChannels: List<Channel> = emptyList()
+    /** Live TV categories hidden by the user, as last read from settings. */
+    private var hidden: Set<String> = emptySet()
+
+    override fun hideCategory(id: String) {
+        if (id == ChannelCategory.ALL || id == ChannelCategory.FAVORITES) return
+        viewModelScope.launch { store.setCategoryHidden(id, true) }
+    }
+
+    override fun showCategory(id: String) {
+        viewModelScope.launch { store.setCategoryHidden(id, false) }
+    }
+
+    override fun hideVodCategory(kind: VodKind, id: String) {
+        viewModelScope.launch { store.setVodCategoryHidden("${kind.name}:$id", true) }
+    }
+
+    override fun showVodCategory(kind: VodKind, id: String) {
+        viewModelScope.launch { store.setVodCategoryHidden("${kind.name}:$id", false) }
+    }
     private var logoDirectory: LogoDirectory? = null
     private val logoLock = Mutex()
 
@@ -438,7 +501,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             }
         }
         if (base === liveChannels && filled.indices.any { filled[it] !== base[it] }) {
-            _state.update { it.copy(catalog = ChannelCatalog(filled)) }
+            _state.update { it.copy(catalog = ChannelCatalog(filled, hidden)) }
         }
     }
 
@@ -498,7 +561,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             setSection(kind) { VodSection(loading = true) }
             try {
                 val catalog = library.load(kind)
-                setSection(kind) { VodSection(catalog = catalog) }
+                setSection(kind) { VodSection(provided = catalog, hidden = _vod.value.hiddenIds(kind)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

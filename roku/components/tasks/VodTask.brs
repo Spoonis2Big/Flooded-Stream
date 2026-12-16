@@ -26,24 +26,38 @@ sub work()
         end if
         root = CreateObject("roSGNode", "ContentNode")
         addCategory(root, "recent", "Recently added")
-        for each c in fsXtreamCategories(response.json)
+        for each c in fsVodCategoryList(fsXtreamCategories(response.json), kind, fsLoadHiddenVodCategories())
             addCategory(root, c.id, c.name)
         end for
         m.top.content = root
 
     else if mode = "items" or mode = "search" then
+        ' A category whose look-alikes were merged has several ids ("12,15"): their lists are downloaded together.
         url = fsXtreamApiUrl(account, actions.items)
-        if mode = "items" and param <> "recent" then url = url + "&category_id=" + fsUrlEncode(param)
-        response = fsHttpGetJson(url, 120000)
-        if not response.ok then
-            finish("Couldn't load the list. " + response.error)
-            return
+        urls = [url]
+        if mode = "items" and param <> "recent" then
+            urls = []
+            for each id in param.Split(",")
+                urls.Push(url + "&category_id=" + fsUrlEncode(id))
+            end for
         end if
-        items = fsMergeVodItems(fsXtreamVodItems(response.json, kind, account))
+        items = []
+        for each response in fsHttpGetAll(urls, 120000)
+            response = fsHttpJson(response)
+            if not response.ok then
+                finish("Couldn't load the list. " + response.error)
+                return
+            end if
+            items.Append(fsXtreamVodItems(response.json, kind, account))
+        end for
+        items = fsMergeVodItems(items)
+        if mode = "search" or param = "recent" then items = fsVodWithoutHidden(items, kind, fsLoadHiddenVodCategories())
         if mode = "search" then
             items = fsVodSearch(items, param, 200)
         else if param = "recent" then
             items = fsVodRecent(items, 60)
+        else
+            fsCatNewestFirst(items)
         end if
         m.top.content = itemNodes(items)
 

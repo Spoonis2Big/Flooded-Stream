@@ -1,4 +1,5 @@
 import SwiftUI
+import FloodedCore
 
 /// Xtream Codes login, or an M3U playlist URL plus an optional XMLTV guide URL. A native grouped form.
 struct SettingsView: View {
@@ -87,6 +88,8 @@ struct SettingsView: View {
                 Text("Gives channels with no logo one from the public iptv-org channel database, matched by guide id, call sign or name in the channel's own country. Downloads about 14 MB once a week.")
             }
 
+            if !firstRun { hiddenSection }
+
             Section {
                 Button {
                     model.save(draft)
@@ -119,6 +122,33 @@ struct SettingsView: View {
         }
     }
 
+    /// Categories hidden from Live TV, Movies and Series, each with a button to show it again.
+    @ViewBuilder private var hiddenSection: some View {
+        let live = model.catalog.hiddenCategories
+        let vod = VodKind.allCases.flatMap { kind in
+            (model.section(kind).provided?.hiddenCategories(model.hiddenVodIds(kind)) ?? []).map { HiddenVod(kind: kind, category: $0) }
+        }
+        Section {
+            if live.isEmpty && vod.isEmpty {
+                Text("None").foregroundStyle(.secondary)
+            }
+            ForEach(live) { c in
+                LabeledContent(c.name) {
+                    Button("Show") { model.showCategory(c.id) }
+                }
+            }
+            ForEach(vod) { h in
+                LabeledContent("\(h.category.name)  ·  \(h.kind == .movie ? "Movies" : "Series")") {
+                    Button("Show") { model.showVodCategory(h.kind, h.category.id) }
+                }
+            }
+        } header: {
+            Text("Hidden Categories")
+        } footer: {
+            Text("Touch and hold a category in Live TV, or a row's title in Movies and Series, to hide it. Channels in a hidden category stay in Favorites.")
+        }
+    }
+
     private func field(_ label: String, _ placeholder: String, _ text: Binding<String>, keyboard: UIKeyboardType = .default) -> some View {
         LabeledContent(label) {
             TextField(placeholder, text: text)
@@ -128,6 +158,12 @@ struct SettingsView: View {
                 .multilineTextAlignment(.trailing)
         }
     }
+}
+
+private struct HiddenVod: Identifiable {
+    var kind: VodKind
+    var category: VodCategory
+    var id: String { AppModel.vodCategoryKey(kind, category.id) }
 }
 
 extension Bundle {

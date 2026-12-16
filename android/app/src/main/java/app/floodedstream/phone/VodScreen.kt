@@ -75,7 +75,9 @@ fun VodHomeScreen(kind: VodKind, vod: VodState, ctx: PhoneContext) {
                 PosterRow("Recently added", section.recentlyAdded(), ctx) { ctx.push(Route.VodGrid(kind, null, "Recently added")) }
             }
             items(catalog.categories.filter { byCategory[it.id].orEmpty().isNotEmpty() }, key = { "c" + it.id }) { c ->
-                PosterRow(c.name, byCategory[c.id].orEmpty().take(20), ctx) { ctx.push(Route.VodGrid(kind, c.id, c.name)) }
+                PosterRow(c.name, byCategory[c.id].orEmpty().take(20), ctx, onHide = { ctx.vod.hideVodCategory(kind, c.id) }) {
+                    ctx.push(Route.VodGrid(kind, c.id, c.name))
+                }
             }
         }
         item(key = "bottom") { Spacer(Modifier.height(BottomSpace)) }
@@ -83,9 +85,9 @@ fun VodHomeScreen(kind: VodKind, vod: VodState, ctx: PhoneContext) {
 }
 
 @Composable
-private fun PosterRow(title: String, items: List<VodItem>, ctx: PhoneContext, onViewAll: (() -> Unit)?) {
+private fun PosterRow(title: String, items: List<VodItem>, ctx: PhoneContext, onHide: (() -> Unit)? = null, onViewAll: (() -> Unit)?) {
     Column {
-        SectionHeader(title, onViewAll = onViewAll)
+        SectionHeader(title, onViewAll = onViewAll, onLongClick = onHide)
         CardRow(spacing = 14.dp) {
             items(items, key = { it.kind.name + it.id }) { item -> PosterCard(item, caption(item), ctx.posterWidth, { ctx.vod.openDetails(item) }) }
         }

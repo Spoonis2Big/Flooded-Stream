@@ -69,6 +69,8 @@ class SettingsStore(private val context: Context) {
         val recentChannels = stringPreferencesKey("recent_channels") // stream URLs, newest first, one per line
         val vodProgress = stringPreferencesKey("vod_progress")       // WatchProgress records, newest first
         val vodFavorites = stringSetPreferencesKey("vod_favorites")  // "Movie:<id>" / "Series:<id>"
+        val hiddenCategories = stringSetPreferencesKey("hidden_categories")         // group names and section ids
+        val hiddenVodCategories = stringSetPreferencesKey("hidden_vod_categories")  // "Movie:<category id>" / "Series:<category id>"
     }
 
     val source: Flow<SourceSettings> = context.dataStore.data.map { it.toSource() }
@@ -81,6 +83,20 @@ class SettingsStore(private val context: Context) {
         p[Keys.vodProgress]?.split('\n')?.mapNotNull(WatchProgress::decode).orEmpty()
     }
     val vodFavorites: Flow<Set<String>> = context.dataStore.data.map { it[Keys.vodFavorites].orEmpty() }
+    /** Live TV categories the user hid (see ChannelCatalog). */
+    val hiddenCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenCategories].orEmpty() }
+    /** Movie and series categories the user hid. */
+    val hiddenVodCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenVodCategories].orEmpty() }
+
+    suspend fun setCategoryHidden(id: String, hidden: Boolean) = context.dataStore.edit {
+        val current = it[Keys.hiddenCategories].orEmpty()
+        it[Keys.hiddenCategories] = if (hidden) current + id else current - id
+    }
+
+    suspend fun setVodCategoryHidden(key: String, hidden: Boolean) = context.dataStore.edit {
+        val current = it[Keys.hiddenVodCategories].orEmpty()
+        it[Keys.hiddenVodCategories] = if (hidden) current + key else current - key
+    }
 
     suspend fun saveSource(s: SourceSettings) {
         context.dataStore.edit {

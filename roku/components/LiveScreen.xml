@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Live TV: categories on the left (Search, All channels, Favorites, each group), channels on the right with
-     what's on now. -->
+<!-- Live TV: categories on the left (Search, All channels, Favorites, then sections and groups A-Z; OK on a section
+     lists its groups), channels on the right with what's on now. -->
 <component name="LiveScreen" extends="Group">
     <interface>
         <!-- In: the tree from fsBuildCatalog. -->
@@ -12,7 +12,7 @@
         <field id="message" type="string" alwaysNotify="true" />
         <!-- Shows a channel: reveal({ list, index }), e.g. the one that was playing. -->
         <function name="reveal" />
-        <!-- The category row titled title, or All channels: categoryNamed({ title }) -->
+        <!-- The category titled title, or All channels: categoryNamed({ title }) -->
         <function name="categoryNamed" />
     </interface>
     <children>
@@ -26,7 +26,7 @@
         <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8E8E93FF" />
 
         <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8E8E93FF"
-            text="OK  watch       *  add to / remove from Favorites       Left / Right  categories or channels       Up at the top  sections" />
+            text="OK  watch / open a section     *  favorite a channel, hide a category     Left / Right  categories or channels     Up at the top  tabs" />
         <Timer id="refresh" duration="30" repeat="true" />
     </children>
     <script type="text/brightscript" uri="LiveScreen.brs" />
@@ -35,6 +35,7 @@
     <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Categories.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/Catalog.brs" />
     <script type="text/brightscript" uri="pkg:/components/lib/EpgClient.brs" />
 </component>

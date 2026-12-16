@@ -261,13 +261,13 @@ final class PlaylistLibraryTests: XCTestCase {
 }
 
 final class ChannelCatalogTests: XCTestCase {
-    func testCategoriesKeepProviderOrderAndCountFavorites() {
+    func testCategoriesAreAToZAndCountFavorites() {
         let catalog = ChannelCatalog([
             Channel(name: "B1", streamUrl: "u1", group: "Sports"), Channel(name: "A1", streamUrl: "u2", group: "News"),
             Channel(name: "B2", streamUrl: "u3", group: "Sports"), Channel(name: "X", streamUrl: "u4"),
         ])
         let cats = catalog.categories(favorites: ["u3"])
-        XCTAssertEqual(cats.map { "\($0.name)=\($0.count)" }, ["All channels=4", "Favorites=1", "Sports=2", "News=1", "Other=1"])
+        XCTAssertEqual(cats.map { "\($0.name)=\($0.count)" }, ["All channels=4", "Favorites=1", "News=1", "Other=1", "Sports=2"])
         XCTAssertEqual(catalog.channels(in: ChannelCategory.favorites, favorites: ["u3"]).map(\.name), ["B2"])
         XCTAssertEqual(catalog.search("a1", epg: .empty, now: Date(timeIntervalSince1970: 0)).map(\.name), ["A1"])
     }

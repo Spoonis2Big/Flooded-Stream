@@ -30,6 +30,7 @@ struct GuideView: View {
         let start = base.addingTimeInterval((shift - Double(drag / perMinute)) * 60)
 
         VStack(spacing: 0) {
+            groupChips
             timeHeader(start: start, base: base, now: now)
             if channels.isEmpty {
                 EmptyMessage(text: query.isBlank ? "No channels in \(model.categoryName(category))." : "Nothing matches “\(query)”.")
@@ -54,8 +55,8 @@ struct GuideView: View {
             ToolbarItem(placement: .principal) {
                 Menu {
                     Picker("Category", selection: $category) {
-                        ForEach(model.categories) { c in
-                            Text("\(c.name)  ·  \(c.count)").tag(c.id)
+                        ForEach(model.categoriesWithGroups) { c in
+                            Text("\(c.parent == nil ? "" : "›  ")\(c.name)  ·  \(c.count)").tag(c.id)
                         }
                     }
                 } label: {
@@ -68,6 +69,23 @@ struct GuideView: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search by program name")
+    }
+
+    /// In a section, or one of its groups: the section and each of its groups, to narrow the list down.
+    @ViewBuilder private var groupChips: some View {
+        let section = model.catalog.subcategories(of: category).isEmpty ? model.catalog.parent(of: category) : model.categories.first { $0.id == category }
+        if let section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Pill(title: "All \(section.name)", selected: category == section.id) { category = section.id }
+                    ForEach(model.catalog.subcategories(of: section.id)) { g in
+                        Pill(title: "\(g.name)  \(g.count)", selected: category == g.id) { category = g.id }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+            }
+        }
     }
 
     private func filteredChannels(now: Date) -> [Channel] {
