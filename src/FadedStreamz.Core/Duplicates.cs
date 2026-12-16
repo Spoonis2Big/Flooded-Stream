@@ -25,21 +25,14 @@ public static partial class Duplicates
     private static partial Regex Placeholder();
 
     /// <summary>
-    /// Merges live channels with the same name in the same group. Groups that differ only by a quality word
-    /// ("UK · Entertainment HEVC") are folded into the plain group when the playlist has one.
+    /// Merges live channels with the same name in the same group. Look-alike groups ("UK · Entertainment",
+    /// "UK · Entertainment HEVC") are merged first (see <see cref="CategoryRules.Families"/>).
     /// Channels whose guide ids differ are different channels and are never merged.
     /// </summary>
     public static List<Channel> MergeChannels(IReadOnlyList<Channel> channels)
     {
-        var groups = channels.Select(c => c.Group).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        var families = new Dictionary<string, string>(StringComparer.Ordinal);
-        string? Family(string? group)
-        {
-            if (group is null) return null;
-            if (families.TryGetValue(group, out var f)) return f;
-            var plain = WithoutQuality(group);
-            return families[group] = plain.Length > 0 && plain != group && groups.Contains(plain) ? plain : group;
-        }
+        var families = CategoryRules.Families(channels.Select(c => c.Group).OfType<string>().Distinct(StringComparer.Ordinal));
+        string? Family(string? group) => group is null ? null : families.GetValueOrDefault(group, group);
 
         var open = new Dictionary<(string?, string), List<Channel>>();
         var clusters = new List<List<Channel>>();
@@ -172,9 +165,6 @@ public static partial class Duplicates
         }
         return sb.ToString();
     }
-
-    private static string WithoutQuality(string group) =>
-        string.Join(' ', group.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !QualityWords.Contains(w)));
 
     private static bool SameGuide(Channel a, Channel b) =>
         a.TvgId is null || b.TvgId is null || string.Equals(a.TvgId, b.TvgId, StringComparison.OrdinalIgnoreCase);

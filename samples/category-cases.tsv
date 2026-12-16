@@ -1,4 +1,4 @@
-# How categories are merged, put in sections and sorted. Read by the iPhone, Android and Roku tests (CategoryRules).
+# How categories are merged, put in sections and sorted. Read by the Windows, iPhone, Android and Roku tests (CategoryRules).
 # rule<TAB>input<TAB>expected. Lists are separated by "|"; an empty expected section means none.
 # families: each group's merged name, in input order. order: the input A–Z.
 plain	Sports HD (Backup)	Sports

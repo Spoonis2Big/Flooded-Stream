@@ -169,6 +169,11 @@ public partial class MainWindow : Window
         _vm.ShowLibrary();
     }
 
+    private void HideCategory_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CategoryItem item) _vm.HideCategory(item);
+    }
+
     private void Xtream_Click(object sender, RoutedEventArgs e) => _vm.ApplyXtream(XtreamPassword.Password);
 
     private void BrowsePlaylist_Click(object sender, RoutedEventArgs e)

@@ -39,6 +39,51 @@ public sealed record VodItem(
 public sealed record VodCatalog(IReadOnlyList<VodCategory> Categories, IReadOnlyList<VodItem> Items)
 {
     public static VodCatalog Empty { get; } = new([], []);
+
+    /// <summary>
+    /// The catalog as the app shows it: look-alike categories merged (see <see cref="CategoryRules.Families"/>),
+    /// categories A–Z, those in <paramref name="hidden"/> (category ids) left out with the items listed only there,
+    /// and items newest first.
+    /// </summary>
+    public VodCatalog Tidied(IReadOnlySet<string>? hidden = null)
+    {
+        hidden ??= new HashSet<string>();
+        var names = CategoryRules.Families(Categories.Select(c => c.Name));
+        var canonical = new Dictionary<string, string>(StringComparer.Ordinal); // category id -> the id it is shown under
+        var firstOfFamily = new Dictionary<string, string>(StringComparer.Ordinal); // family name -> first id
+        var merged = new List<VodCategory>();
+        foreach (var c in Categories)
+        {
+            var name = names.GetValueOrDefault(c.Name, c.Name);
+            if (firstOfFamily.TryGetValue(name, out var first))
+            {
+                canonical[c.Id] = first;
+                continue;
+            }
+            firstOfFamily[name] = c.Id;
+            canonical[c.Id] = c.Id;
+            merged.Add(new VodCategory(c.Id, name));
+        }
+
+        var items = new List<VodItem>(Items.Count);
+        foreach (var item in Items)
+        {
+            var ids = new List<string>();
+            if (item.CategoryId is not null) ids.Add(item.CategoryId);
+            if (item.MoreCategoryIds is not null) ids.AddRange(item.MoreCategoryIds);
+            var before = ids.Count;
+            ids = ids.Select(id => canonical.GetValueOrDefault(id, id)).Where(id => !hidden.Contains(id)).Distinct().ToList();
+            if (before > 0 && ids.Count == 0) continue; // listed only in hidden categories
+            items.Add(item with { CategoryId = ids.FirstOrDefault(), MoreCategoryIds = ids.Count > 1 ? ids.Skip(1).ToList() : null });
+        }
+        return new VodCatalog(
+            CategoryRules.SortedAZ(merged.Where(c => !hidden.Contains(c.Id)), c => c.Name),
+            CategoryRules.NewestFirst(items));
+    }
+
+    /// <summary>Categories that <see cref="Tidied"/> would leave out, merged and A–Z, for the settings panel.</summary>
+    public IReadOnlyList<VodCategory> HiddenCategories(IReadOnlySet<string> hidden) =>
+        CategoryRules.SortedAZ((this with { Items = [] }).Tidied().Categories.Where(c => hidden.Contains(c.Id)), c => c.Name);
 }
 
 public sealed record Episode(

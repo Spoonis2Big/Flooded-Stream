@@ -9,6 +9,12 @@ public sealed class AppSettings
     public string GuideSource { get; set; } = "";
     public List<string> Favorites { get; set; } = [];
     public string? LastChannelUrl { get; set; }
+
+    /// <summary>Hidden live TV categories: group names, and "section:" keys for whole sections.</summary>
+    public List<string> HiddenCategories { get; set; } = [];
+
+    /// <summary>Hidden movie and series categories: "Movie:&lt;id&gt;" or "Series:&lt;id&gt;".</summary>
+    public List<string> HiddenVodCategories { get; set; } = [];
     public int Volume { get; set; } = 80;
 
     /// <summary>The user's own TMDB API key or read access token, for movie and series details. Empty: not used.</summary>

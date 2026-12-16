@@ -47,14 +47,14 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
   is still used to match the TV guide. The rules are in `TitleCleaner` (C#, Kotlin, Swift and BrightScript), and all four
   are tested against `samples/title-cleaner-cases.tsv`; add a line there when a name comes out wrong.
 - **One entry per channel** (all apps): a channel listed in several qualities ("ESPN FHD", "ESPN HD", "ESPN 4K") is shown once. It plays full HD first, and if that stream fails, the next version plays by itself. Movies and series listed more than once are merged the same way, and a movie listed in several categories appears in each of them.
-- **Fewer, tidier categories** (iPhone, Android and Roku): look-alike groups ("Sports", "Sports HD", "Sports (Backup)")
+- **Fewer, tidier categories** (all apps): look-alike groups ("Sports", "Sports HD", "Sports (Backup)")
   merge into one. Live TV groups fold into broad sections (Sports, News, Kids, Movies, Music, Documentaries, Local,
   Religion, Entertainment, keeping the country in front: `US · Sports`) when a section would hold two or more;
   open a section to pick one of its groups. Categories are listed A–Z under All channels and Favorites, channels
   stay in the provider's order and movies and series are newest first. Hide a category you never watch (touch and
-  hold it on the phone, hold OK on Android TV, **\*** on Roku); Settings lists hidden ones to show again. The rules are
-  in `CategoryRules` (Kotlin, Swift) and `Categories.brs`, tested against `samples/category-cases.tsv`. (The Windows
-  app still lists the provider's groups as they come.)
+  hold it on the phone, hold OK on Android TV, **\*** on Roku, right-click on Windows); Settings lists hidden ones to
+  show again. The rules are in `CategoryRules` (C#, Kotlin, Swift) and `Categories.brs`, tested against
+  `samples/category-cases.tsv`.
 - **Movie and series details from TMDB** (all apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android, iPhone and iPad) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
@@ -76,8 +76,9 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
   a now-line, programme details on click, double-click a current programme or click a channel name to watch.
   Scroll time with **Shift+wheel**, **←/→** or the bottom scrollbar; **Now** jumps back to the current time.
   It shows the category chosen in the sidebar and follows the search. Audio keeps playing while the guide is open.
-- **Categories first** (Windows): the sidebar opens on All channels, Favorites and each playlist group (with counts,
-  in the provider's order). Pick one to see its channels; **‹** or **Backspace** goes back. Searching from the category
+- **Categories first** (Windows): the sidebar opens on All channels, Favorites, then sections and groups A–Z (with
+  counts). Pick one to see its channels; a section's groups show as pills above its channels. Right-click a category to
+  hide it; ⚙ › Hidden categories shows it again; **‹** or **Backspace** goes back. Searching from the category
   list searches every channel.
 - **DVR recording** (no extra software needed; uses libVLC):
   - **Record now**: the ● button in the player (or **R**) records the current programme, from 1 min before to

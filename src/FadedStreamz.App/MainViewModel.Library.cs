@@ -157,6 +157,9 @@ public partial class MainViewModel
 
         if (Section != section) return; // the user switched sections while this was loading
 
+        // Look-alike categories merged, A–Z, hidden ones left out, newest first.
+        RebuildHiddenList();
+        catalog = catalog.Tidied(HiddenVodIds(kind));
         _libraryItems = catalog.Items.ToList();
         _recentlyAdded = _libraryItems.Where(i => i.Added is not null)
             .OrderByDescending(i => i.Added).Take(RecentlyAddedCount).ToHashSet();
@@ -170,7 +173,7 @@ public partial class MainViewModel
             .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
         foreach (var c in catalog.Categories)
             if (counts.TryGetValue(c.Id, out var n))
-                VodCategories.Add(new CategoryItem(CategoryKind.Group, c.Name, Initial(c.Name), c.Id) { Count = n });
+                VodCategories.Add(new CategoryItem(CategoryKind.Group, c.Name, Initial(c.Name), c.Id, c.Id) { Count = n });
 
         var view = new ListCollectionView(_libraryItems) { Filter = VodFilter };
         LibraryView = view;
