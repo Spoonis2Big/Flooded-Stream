@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.floodedstream.core.Channel
 import app.floodedstream.core.ChannelCache
+import app.floodedstream.core.GuideCache
 import app.floodedstream.core.ChannelCatalog
 import app.floodedstream.core.Duplicates
 import app.floodedstream.core.ChannelCategory
@@ -273,6 +274,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     }
 
     private val channelCache = ChannelCache(File(app.cacheDir, "channels"))
+    private val guideCache = GuideCache(File(app.cacheDir, "guide"))
 
     /** null until read from disk. */
     val settings: StateFlow<SourceSettings?> = store.source.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -310,7 +312,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         }
         viewModelScope.launch {
             val s = store.source.first()
-            if (s.isConfigured) load(s) else _state.update { it.copy(showSetup = true) }
+            if (s.isConfigured) load(s, atLaunch = true) else _state.update { it.copy(showSetup = true) }
         }
     }
 
@@ -330,7 +332,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
 
     override fun openSetup(show: Boolean) = _state.update { it.copy(showSetup = show) }
 
-    private fun load(s: SourceSettings) {
+    /**
+     * Loads the channels and guide for [s]. At launch a guide saved in the last few hours is used without downloading
+     * it again; a reload asked for by the user always downloads it.
+     */
+    private fun load(s: SourceSettings, atLaunch: Boolean = false) {
         loadJob?.cancel()
         vodJobs.values.forEach { it.cancel() }
         vodJobs.clear()
@@ -364,15 +370,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             }
             val guideJob = s.guideSource?.let { guide ->
                 launch {
+                    // The guide saved last time shows at once; it is downloaded again only when it's a few hours old.
+                    val saved = withContext(Dispatchers.IO) { guideCache.load(guide) }
+                    if (saved != null) {
+                        _state.update { it.copy(epg = saved.guide) }
+                        refreshLogos()
+                        if (atLaunch && saved.isFresh()) return@launch
+                    }
                     try {
                         val now = Instant.now()
                         val epg = loader.loadGuide(guide, now.minus(Duration.ofHours(2)), now.plus(Duration.ofHours(24)))
                         _state.update { it.copy(epg = epg) }
                         refreshLogos()
+                        launch(Dispatchers.IO) { guideCache.save(epg, guide) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        _state.update { it.copy(guideError = "TV guide couldn't be loaded: ${e.message ?: e.javaClass.simpleName}") }
+                        val what = if (saved != null) "TV guide couldn't be updated" else "TV guide couldn't be loaded"
+                        _state.update { it.copy(guideError = "$what: ${e.message ?: e.javaClass.simpleName}") }
                     }
                 }
             }

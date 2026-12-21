@@ -31,6 +31,12 @@ class EpgIndex(programmes: Iterable<Programme>, channels: Iterable<GuideChannel>
 
     val channelCount: Int get() = byChannel.size
 
+    /** Every programme, grouped by channel (for saving the guide). */
+    val allProgrammes: List<Programme> get() = byChannel.values.flatten()
+
+    /** The guide's channels (for saving the guide). */
+    val guideChannels: Collection<GuideChannel> get() = channels.values
+
     fun forChannel(channel: Channel): List<Programme> = guideId(channel)?.let { byChannel[it.lowercase()] }.orEmpty()
 
     fun now(channel: Channel, time: Instant): Programme? = forChannel(channel).firstOrNull { it.isAiringAt(time) }

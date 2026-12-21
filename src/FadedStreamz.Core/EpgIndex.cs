@@ -37,6 +37,12 @@ public sealed class EpgIndex
 
     public int ChannelCount => _byChannel.Count;
 
+    /// <summary>Every programme, grouped by channel (for saving the guide).</summary>
+    public IEnumerable<Programme> AllProgrammes => _byChannel.Values.SelectMany(list => list);
+
+    /// <summary>The guide's channels (for saving the guide).</summary>
+    public IEnumerable<GuideChannel> GuideChannels => _channels.Values;
+
     public IReadOnlyList<Programme> For(Channel channel) =>
         GuideId(channel) is { } id && _byChannel.TryGetValue(id, out var list) ? list : [];
 

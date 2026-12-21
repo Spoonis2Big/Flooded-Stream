@@ -132,9 +132,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (string.IsNullOrWhiteSpace(PlaylistSource)) return;
-        await LoadAsync();
-        var last = _channels.FirstOrDefault(c => c.Channel.StreamUrls.Contains(_settings.LastChannelUrl));
-        if (last is not null) SelectedChannel = last;
+        await LoadSourcesAsync(atLaunch: true);
     }
 
     // ---------- Loading ----------
@@ -142,7 +140,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private bool CanLoad() => !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanLoad))]
-    private async Task LoadAsync()
+    private Task LoadAsync() => LoadSourcesAsync(atLaunch: false);
+
+    private static readonly string GuideCacheFolder = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flooded Stream", "guide");
+
+    private readonly GuideCache _guideCache = new(GuideCacheFolder);
+
+    /// <summary>
+    /// Loads the channels and the guide. The lists saved at the last launch show at once and the fresh ones replace
+    /// them when they differ. At launch a guide saved in the last few hours isn't downloaded again; the Load button
+    /// always downloads it.
+    /// </summary>
+    private async Task LoadSourcesAsync(bool atLaunch)
     {
         if (string.IsNullOrWhiteSpace(PlaylistSource))
         {
@@ -152,40 +162,51 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         IsBusy = true;
+        var playlistSource = PlaylistSource.Trim();
+        var guideSource = GuideSource.Trim();
         try
         {
-            Status = "Loading playlist…";
-            var all = await _loader.LoadPlaylistAsync(PlaylistSource);
-
-            // Movies and series in the playlist go to their own sections, not the live channel list.
-            var (channels, playlistLibrary) = PlaylistLibrary.Split(all);
-            SetupLibrary(playlistLibrary);
-
-            var favorites = _settings.Favorites.ToHashSet();
-            _channels = channels.Select(c => new ChannelItem(c) { IsFavorite = c.StreamUrls.Any(favorites.Contains) }).ToList();
-
-            var view = CollectionViewSource.GetDefaultView(_channels);
-            view.Filter = Filter;
-            ChannelsView = view;
-            RebuildCategories();
-            ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
-
-            _settings.PlaylistSource = PlaylistSource.Trim();
-            _settings.GuideSource = GuideSource.Trim();
-            _settings.Save();
-            IsSetupOpen = false;
-            Status = $"{_channels.Count:N0} channels loaded.";
-            _ = FillDirectoryLogosAsync(_channels);
-
-            if (!string.IsNullOrWhiteSpace(GuideSource))
+            var saved = await Task.Run(() => ChannelCache.Load(playlistSource));
+            if (saved is not null)
             {
-                Status = $"{_channels.Count:N0} channels loaded. Loading TV guide…";
-                _guide = await _loader.LoadGuideAsync(GuideSource);
-                OnPropertyChanged(nameof(HasGuide));
-                ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
-                RefreshGuide();
-                Status = $"{_channels.Count:N0} channels · guide data for {_guide.ChannelCount:N0}.";
+                ShowChannels(saved, PlaylistLibrary.Split([]).Library, atLaunch);
+                Status = $"{_channels.Count:N0} channels. Updating…";
             }
+            else
+            {
+                Status = "Loading playlist…";
+            }
+
+            // The guide loads alongside the channels; it isn't needed to watch, so a failure isn't fatal.
+            var guideTask = LoadGuideAsync(guideSource, atLaunch);
+
+            string channelNote;
+            try
+            {
+                var all = await _loader.LoadPlaylistAsync(playlistSource);
+                // Movies and series in the playlist go to their own sections, not the live channel list.
+                var (channels, playlistLibrary) = await Task.Run(() => PlaylistLibrary.Split(all));
+                if (saved is null || !await Task.Run(() => ChannelCache.Same(saved, channels)))
+                    ShowChannels(channels, playlistLibrary, atLaunch);
+                else
+                    SetupLibrary(playlistLibrary);
+                _ = Task.Run(() => ChannelCache.Save(channels, playlistSource));
+
+                _settings.PlaylistSource = playlistSource;
+                _settings.GuideSource = guideSource;
+                _settings.Save();
+                IsSetupOpen = false;
+                channelNote = $"{_channels.Count:N0} channels";
+            }
+            catch (Exception ex) when (saved is not null)
+            {
+                // The saved list stays: say so instead of replacing the channels.
+                channelNote = $"{_channels.Count:N0} channels (couldn't update the list: {ex.Message})";
+            }
+
+            Status = string.IsNullOrWhiteSpace(guideSource) ? channelNote + " loaded." : channelNote + ". Loading TV guide…";
+            var guideNote = await guideTask;
+            Status = guideNote is null ? channelNote + " loaded." : $"{channelNote} · {guideNote}";
         }
         catch (Exception ex)
         {
@@ -196,6 +217,82 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="channels"/> as the channel list. The channel playing stays playing; at launch, the one
+    /// watched last is started.
+    /// </summary>
+    private void ShowChannels(List<Channel> channels, PlaylistLibrary playlistLibrary, bool atLaunch)
+    {
+        SetupLibrary(playlistLibrary);
+
+        var favorites = _settings.Favorites.ToHashSet();
+        var playingUrl = PlayingChannel?.StreamUrl;
+        var selectedUrl = SelectedChannel?.StreamUrl;
+        _channels = channels.Select(c => new ChannelItem(c) { IsFavorite = c.StreamUrls.Any(favorites.Contains) }).ToList();
+
+        var view = CollectionViewSource.GetDefaultView(_channels);
+        view.Filter = Filter;
+        ChannelsView = view;
+        RebuildCategories();
+        ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
+        RefreshGuide();
+        _ = FillDirectoryLogosAsync(_channels);
+
+        ChannelItem? Find(string? url) => url is null ? null : _channels.FirstOrDefault(c => c.Channel.StreamUrls.Contains(url));
+        if (playingUrl is not null || selectedUrl is not null)
+        {
+            // The same channel in the new list, without starting it again.
+            if (Find(playingUrl) is { } playing) PlayingChannel = playing;
+            _reselecting = true;
+            try { SelectedChannel = Find(selectedUrl); }
+            finally { _reselecting = false; }
+        }
+        else if (atLaunch && Find(_settings.LastChannelUrl) is { } last)
+        {
+            SelectedChannel = last;
+        }
+    }
+
+    /// <summary>
+    /// Loads the guide: the copy saved last time shows at once, and is downloaded again when it's a few hours old or
+    /// the user asked for a reload. Returns a note for the status line, or null without a guide source.
+    /// </summary>
+    private async Task<string?> LoadGuideAsync(string source, bool atLaunch)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return null;
+        var saved = await Task.Run(() => _guideCache.Load(source, DateTimeOffset.Now - GuideCache.KeepPast));
+        if (saved is not null)
+        {
+            ShowGuide(saved.Guide);
+            if (atLaunch && saved.IsFresh(DateTimeOffset.Now)) return $"guide data for {_guide.ChannelCount:N0}.";
+        }
+        try
+        {
+            var guide = await _loader.LoadGuideAsync(source);
+            ShowGuide(guide);
+            var now = DateTimeOffset.Now;
+            _ = Task.Run(() => _guideCache.Save(guide, source, now, now - GuideCache.KeepPast));
+            return $"guide data for {_guide.ChannelCount:N0}.";
+        }
+        catch (Exception ex)
+        {
+            return saved is not null
+                ? $"guide data for {_guide.ChannelCount:N0} (couldn't update the guide: {ex.Message})."
+                : $"TV guide couldn't be loaded: {ex.Message}";
+        }
+    }
+
+    /// <summary>Set while the new list's copy of the selected channel is selected, so it doesn't start again.</summary>
+    private bool _reselecting;
+
+    private void ShowGuide(EpgIndex guide)
+    {
+        _guide = guide;
+        OnPropertyChanged(nameof(HasGuide));
+        ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
+        RefreshGuide();
     }
 
     /// <summary>Fills the playlist and guide fields from an Xtream Codes login.</summary>
@@ -499,7 +596,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedChannelChanged(ChannelItem? value)
     {
-        if (value is null) return;
+        if (value is null || _reselecting) return;
         if (IsMultiview) PutInHeardTile(value);
         else Play(value);
     }
