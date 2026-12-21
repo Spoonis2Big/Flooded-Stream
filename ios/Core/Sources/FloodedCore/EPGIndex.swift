@@ -29,6 +29,12 @@ public struct EPGIndex: Sendable {
     public var channelCount: Int { byChannel.count }
     public var isEmpty: Bool { byChannel.isEmpty }
 
+    /// Every programme, grouped by channel (for saving the guide).
+    public var allProgrammes: [Programme] { byChannel.values.flatMap { $0 } }
+
+    /// The guide's channels (for saving the guide).
+    public var guideChannels: [GuideChannel] { Array(channels.values) }
+
     public func programmes(for channel: Channel) -> [Programme] { guideId(channel).flatMap { byChannel[$0.lowercased()] } ?? [] }
 
     public func now(_ channel: Channel, at time: Date) -> Programme? { programmes(for: channel).first { $0.isAiring(at: time) } }

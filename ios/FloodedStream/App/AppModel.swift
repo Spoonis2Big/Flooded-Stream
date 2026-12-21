@@ -130,6 +130,7 @@ final class AppModel {
     private let http: HTTP
     private let loader: SourceLoader
     private let channelCache = ChannelCache(directory: URL.cachesDirectory.appending(path: "channels"))
+    private let guideCache = GuideCache(directory: URL.cachesDirectory.appending(path: "guide"))
     @ObservationIgnored private var vodLibrary: (any VodLibrary)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var vodTasks: [VodKind: Task<Void, Never>] = [:]
@@ -153,7 +154,7 @@ final class AppModel {
         hiddenCategories = preview ? [] : Store.hiddenCategories
         hiddenVodCategories = preview ? [] : Store.hiddenVodCategories
         guard !preview else { return }
-        if settings.isConfigured { load() }
+        if settings.isConfigured { load(atLaunch: true) }
         Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
@@ -172,7 +173,9 @@ final class AppModel {
 
     func reload() { if settings.isConfigured { load() } }
 
-    private func load() {
+    /// Loads the channels and guide. At launch a guide saved in the last few hours is used without downloading it
+    /// again; a reload asked for by the user always downloads it.
+    private func load(atLaunch: Bool = false) {
         loadTask?.cancel()
         vodTasks.values.forEach { $0.cancel() }
         vodTasks = [:]
@@ -203,7 +206,7 @@ final class AppModel {
             // The guide and the iptv-org logos load side by side with the channels: none of them waits for the others,
             // and neither failing is fatal.
             async let logos: Void = loadLogos(s)
-            async let guide: Void = loadGuide(s)
+            async let guide: Void = loadGuide(s, atLaunch: atLaunch)
             do {
                 let (live, playlistLibrary) = try await Self.fetchChannels(s, loader: loader)
                 try Task.checkCancellation()
@@ -300,8 +303,20 @@ final class AppModel {
         return "\(host):\(u.port ?? 0)/\(id)"
     }
 
-    private func loadGuide(_ s: SourceSettings) async {
+    private func loadGuide(_ s: SourceSettings, atLaunch: Bool) async {
         guard let source = s.guideSource else { return }
+        let cache = guideCache
+        // The guide saved last time shows at once; it is downloaded again only when it's a few hours old.
+        let saved = await Task.detached(priority: .userInitiated) { cache.load(source: source) }.value
+        guard !Task.isCancelled else { return }
+        if let saved {
+            let channels = liveChannels
+            await Task.detached(priority: .userInitiated) { for c in channels { _ = saved.guide.guideId(c) } }.value
+            guard !Task.isCancelled else { return }
+            epg = saved.guide
+            await fillLogos()
+            if atLaunch && saved.isFresh() { return }
+        }
         do {
             let start = Date()
             let guide = try await loader.loadGuide(source, from: start.addingTimeInterval(-2 * 3600), until: start.addingTimeInterval(24 * 3600))
@@ -311,9 +326,12 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             epg = guide
             await fillLogos()
+            Task.detached(priority: .utility) { cache.save(guide, source: source) }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled { guideError = "TV guide couldn't be loaded: \(error.localizedDescription)" }
+            guard !Task.isCancelled else { return }
+            let what = saved != nil ? "TV guide couldn't be updated" : "TV guide couldn't be loaded"
+            guideError = "\(what): \(error.localizedDescription)"
         }
     }
 
