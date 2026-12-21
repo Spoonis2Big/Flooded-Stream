@@ -100,7 +100,7 @@ the iPhone app there (Windows and Android are still built and attached automatic
 **Unsigned .ipa** for sideloading (see below):
 
 ```bash
-git fetch origin && git checkout v0.4.1      # the release's tag
+git fetch origin && git checkout v0.5.0      # the release's tag
 ios/tools/make-ipa.sh
 ```
 
