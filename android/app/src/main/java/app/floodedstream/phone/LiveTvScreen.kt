@@ -31,7 +31,7 @@ import java.time.Instant
 fun LiveTvScreen(state: LiveState, now: Instant, ctx: PhoneContext) {
     val recents = state.recentChannels()
     val favorites = state.favoriteChannels()
-    val preview = (favorites + recents + state.catalog.channels).distinctBy { it.streamUrl }.take(4)
+    val preview = (favorites.asSequence() + recents + state.catalog.channels).distinctBy { it.streamUrl }.take(4).toList()
     val categories = state.categories()
     val columns = ctx.columns
 

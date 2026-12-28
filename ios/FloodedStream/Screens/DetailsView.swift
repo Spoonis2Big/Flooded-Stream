@@ -29,7 +29,7 @@ struct DetailsView: View {
                     let artHeight = wide ? min(geo.size.height * 0.6, 560) : min(geo.size.width * 1.3, geo.size.height * 0.68)
                     ZStack(alignment: .bottom) {
                         PosterImage(url: wide ? (details.backdropUrl ?? item.posterUrl) : (item.posterUrl ?? details.backdropUrl),
-                                    title: item.name, showTitle: false, alignment: .top)
+                                    title: item.name, showTitle: false, alignment: .top, maxPixels: 2000)
                         LinearGradient(stops: [.init(color: .black.opacity(0.4), location: 0), .init(color: .clear, location: 0.2),
                                                .init(color: .clear, location: 0.6), .init(color: .black, location: 1)],
                                        startPoint: .top, endPoint: .bottom)

@@ -62,19 +62,42 @@ public partial class ChannelItem(Channel channel) : ObservableObject
         OnPropertyChanged(nameof(GuideBlocks));
     }
 
-    public void UpdateGuide(EpgIndex guide, DateTimeOffset now)
+    /// <summary>Draws this channel's guide row again (what is highlighted as "on now" has changed).</summary>
+    public void RefreshGuideBlocks()
     {
-        var current = guide.Now(Channel, now);
-        var next = guide.Next(Channel, now);
+        _blocks = null;
+        OnPropertyChanged(nameof(GuideBlocks));
+    }
 
-        if (Channel.LogoUrl is null) GuideLogoUrl = guide.LogoFor(Channel);
-        NowTitle = current?.Title;
-        NowExtra = current?.Extra;
-        NowDescription = current?.Description;
-        NowTime = current is null ? null : $"{current.Start.LocalDateTime:t} – {current.Stop.LocalDateTime:t}";
-        NextTitle = next is null ? null : $"Next: {next.Start.LocalDateTime:t}  {next.Title}";
-        Progress = current is null ? 0
+    private ChannelGuideInfo? _info;
+
+    /// <summary>Shows what's on. True when the programme on now or next is another one than before.</summary>
+    internal bool Apply(ChannelGuideInfo info)
+    {
+        Progress = info.Progress;
+        var same = _info is not null && ReferenceEquals(_info.Now, info.Now) && ReferenceEquals(_info.Next, info.Next);
+        _info = info;
+        if (Channel.LogoUrl is null) GuideLogoUrl = info.LogoUrl;
+        if (same) return false;
+
+        NowTitle = info.Now?.Title;
+        NowExtra = info.Now?.Extra;
+        NowDescription = info.Now?.Description;
+        NowTime = info.Now is { } p ? $"{p.Start.LocalDateTime:t} – {p.Stop.LocalDateTime:t}" : null;
+        NextTitle = info.Next is { } n ? $"Next: {n.Start.LocalDateTime:t}  {n.Title}" : null;
+        return true;
+    }
+}
+
+/// <summary>What the guide says about a channel at one moment.</summary>
+internal sealed record ChannelGuideInfo(Programme? Now, Programme? Next, string? LogoUrl, double Progress)
+{
+    public static ChannelGuideInfo Of(Channel channel, EpgIndex guide, DateTimeOffset now)
+    {
+        var current = guide.Now(channel, now);
+        var progress = current is null ? 0
             : Math.Clamp((now - current.Start) / (current.Stop - current.Start) * 100, 0, 100);
+        return new ChannelGuideInfo(current, guide.Next(channel, now), guide.LogoFor(channel), progress);
     }
 }
 

@@ -26,7 +26,11 @@ final class PlayerController {
     @ObservationIgnored private var startAt: Double = 0
     @ObservationIgnored private var failedItem: ObjectIdentifier?
     @ObservationIgnored private var isLive = false
+    /// Reconnects used up since the stream last played steadily.
     @ObservationIgnored private var retries = 0
+    /// Half-seconds played since the stream was opened.
+    @ObservationIgnored private var steadyTicks = 0
+    @ObservationIgnored private var stallTask: Task<Void, Never>?
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
@@ -44,6 +48,7 @@ final class PlayerController {
             Task { @MainActor in
                 self?.isPlaying = status == .playing
                 self?.isBuffering = status == .waitingToPlayAtSpecifiedRate
+                self?.watchForStall()
             }
         }
     }
@@ -51,6 +56,7 @@ final class PlayerController {
     /// Call when the player goes away: AVPlayer keeps playing until it's told to stop.
     func tearDown() {
         onEnded = nil
+        stallTask?.cancel()
         player.pause()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -93,6 +99,7 @@ final class PlayerController {
         error = nil
         failedItem = nil
         isBuffering = true
+        steadyTicks = 0
         let asset = AVURLAsset(url: u, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": HTTP.userAgent]])
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = isLive ? 4 : 0
@@ -120,9 +127,27 @@ final class PlayerController {
             player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .positiveInfinity)
         }
         player.play()
+        watchForStall()
+    }
+
+    /// A live stream can stop sending without AVPlayer ever calling it an error: it just buffers on. After 12 seconds
+    /// of that, open it again. Only for a stream that has played: opening a slow one may take longer.
+    private func watchForStall() {
+        stallTask?.cancel()
+        stallTask = nil
+        guard isLive, played, isBuffering, let item = player.currentItem.map(ObjectIdentifier.init) else { return }
+        stallTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled, let self, self.isBuffering else { return }
+            self.failed("The stream stopped responding.", of: item)
+        }
     }
 
     private func tick(_ time: CMTime) {
+        if isPlaying {
+            steadyTicks += 1
+            if steadyTicks >= 20 { retries = 0 } // 10 seconds: the reconnect worked
+        }
         let t = time.seconds
         if t.isFinite { position = t }
         let d = player.currentItem?.duration.seconds ?? 0
@@ -132,8 +157,8 @@ final class PlayerController {
     private func statusChanged(_ status: AVPlayerItem.Status, _ message: String?, of item: ObjectIdentifier) {
         guard item == player.currentItem.map(ObjectIdentifier.init) else { return } // from a stream already replaced
         if status == .readyToPlay {
-            retries = 0
             played = true
+            watchForStall()
         }
         if status == .failed { failed(message, of: item) }
     }
@@ -157,6 +182,7 @@ final class PlayerController {
             }
             return
         }
+        player.pause() // a stalled stream could otherwise start again behind the message
         isBuffering = false
         error = message ?? "This stream can't be played."
     }

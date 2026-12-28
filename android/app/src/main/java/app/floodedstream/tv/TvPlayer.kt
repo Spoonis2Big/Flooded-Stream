@@ -62,7 +62,7 @@ import java.time.Instant
 fun TvPlayer(state: LiveState, now: Instant, actions: LiveActions) {
     val playing = state.playing ?: return
     val channel = playing.channel
-    val player = rememberLivePlayer(channel.streamUrls)
+    val player = rememberLivePlayer(channel.streamUrls, live = true)
     val focus = remember { FocusRequester() }
     var showBanner by remember { mutableStateOf(true) }
 

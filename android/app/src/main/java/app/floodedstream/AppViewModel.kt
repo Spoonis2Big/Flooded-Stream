@@ -99,10 +99,7 @@ data class LiveState(
     val multiview: Multiview? = null,
 ) {
     /** Channels watched recently, newest first, for Continue Watching. */
-    fun recentChannels(): List<Channel> {
-        val byUrl = catalog.everyChannel.flatMap { c -> c.streamUrls.map { it to c } }.toMap()
-        return recentChannelUrls.mapNotNull { byUrl[it] }
-    }
+    fun recentChannels(): List<Channel> = recentChannelUrls.mapNotNull { catalog.byUrl(it) }
 
     fun lastChannel(): Channel? = recentChannels().firstOrNull()
 

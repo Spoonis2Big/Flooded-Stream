@@ -59,7 +59,7 @@ fun MultiviewLayout(expanded: Int?, modifier: Modifier = Modifier, gap: Dp = 2.d
 /** A tile's video: a small-buffer player, heard only when [heard]. */
 @Composable
 fun TileVideo(channel: Channel, heard: Boolean, modifier: Modifier = Modifier) {
-    val player = rememberLivePlayer(channel.streamUrls, compact = true)
+    val player = rememberLivePlayer(channel.streamUrls, live = true, compact = true)
     SideEffect { player.setMuted(!heard) }
     Box(modifier.background(Color.Black)) {
         PlayerSurface(player, Modifier.fillMaxSize())

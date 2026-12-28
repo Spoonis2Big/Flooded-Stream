@@ -99,8 +99,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Player = new MediaPlayer(_libVlc);
         Player.Playing += (_, _) => ThreadPool.QueueUserWorkItem(_ => OnPlayerPlaying());
         Player.Paused += (_, _) => OnUi(() => IsPaused = true);
-        Player.Playing += (_, _) => OnUi(() => IsPaused = false);
+        Player.Playing += (_, _) => OnUi(OnPlayerStarted);
         Player.EncounteredError += (_, _) => OnUi(OnPlayerError);
+        Player.EndReached += (_, _) => OnUi(OnPlayerEnded);
 
         _playlistSource = _settings.PlaylistSource;
         _guideSource = _settings.GuideSource;
@@ -109,7 +110,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _iptvOrgLogos = _settings.IptvOrgLogos;
         IsSetupOpen = string.IsNullOrWhiteSpace(_playlistSource);
 
-        _guideTimer.Tick += (_, _) => RefreshGuide();
+        _guideTimer.Tick += (_, _) => _ = RefreshGuideAsync();
         _guideTimer.Start();
 
         InitRecordings();
@@ -237,7 +238,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ChannelsView = view;
         RebuildCategories();
         ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
-        RefreshGuide();
+        _ = RefreshGuideAsync();
         _ = FillDirectoryLogosAsync(_channels);
 
         ChannelItem? Find(string? url) => url is null ? null : _channels.FirstOrDefault(c => c.Channel.StreamUrls.Contains(url));
@@ -292,7 +293,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _guide = guide;
         OnPropertyChanged(nameof(HasGuide));
         ApplyGuideLayout(GuideLayout.Around(DateTimeOffset.Now, GuideSpan, PixelsPerMinute), jumpToNow: true);
-        RefreshGuide();
+        _ = RefreshGuideAsync();
     }
 
     /// <summary>Fills the playlist and guide fields from an Xtream Codes login.</summary>
@@ -450,10 +451,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
         return letter == default ? "#" : char.ToUpperInvariant(letter).ToString();
     }
 
-    private void RefreshGuide()
+    private int _guideRefresh;
+
+    /// <summary>
+    /// What's on now and next for every channel. Looked up in the background: with thousands of channels it would hold
+    /// up the window twice a minute.
+    /// </summary>
+    private async Task RefreshGuideAsync()
     {
-        var now = DateTimeOffset.Now;
-        foreach (var c in _channels) c.UpdateGuide(_guide, now);
+        var refresh = ++_guideRefresh;
+        var (channels, guide, now) = (_channels, _guide, DateTimeOffset.Now);
+        var found = await Task.Run(() => channels.Select(c => ChannelGuideInfo.Of(c.Channel, guide, now)).ToList());
+        if (refresh != _guideRefresh) return; // a newer list, guide or time is on its way
+
+        // Rows whose programme changed are drawn again, for the "on now" highlight; the others are left alone.
+        for (var i = 0; i < channels.Count; i++)
+            if (channels[i].Apply(found[i])) channels[i].RefreshGuideBlocks();
 
         // Slide the grid forward once "now" is well past its left edge, keeping the view where it was.
         var layout = GuideLayout;
@@ -466,7 +479,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            ApplyGuideLayout(layout, jumpToNow: false); // refreshes which programme is highlighted as "on now"
+            UpdateNowLine();
         }
     }
 

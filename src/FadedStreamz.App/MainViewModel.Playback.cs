@@ -19,6 +19,8 @@ public partial class MainViewModel
     private IReadOnlyList<string> _versions = []; // what is playing: the preferred stream, then its backups
     private int _version;
     private string _mediaOptions = "";
+    private readonly ReconnectPolicy _reconnect = new();
+    private int _playback; // goes up whenever something else plays or playback stops: a reconnect waiting then is dropped
 
     /// <summary>True while a movie, episode or recording is playing (seek bar instead of record button).</summary>
     [ObservableProperty] private bool _isOnDemand;
@@ -72,17 +74,48 @@ public partial class MainViewModel
     {
         while (++_version < _versions.Count)
         {
-            if (!Uri.TryCreate(_versions[_version], UriKind.Absolute, out var uri)) continue;
-            using var media = new Media(_libVlc, uri, _mediaOptions);
-            Player.Play(media);
-            return true;
+            _reconnect.Reset();
+            if (OpenVersion()) return true;
         }
         return false;
     }
 
-    /// <summary>UI thread: a stream failed. Try the next version of the same channel, movie or episode.</summary>
+    private bool OpenVersion()
+    {
+        if (!Uri.TryCreate(_versions[_version], UriKind.Absolute, out var uri)) return false;
+        using var media = new Media(_libVlc, uri, _mediaOptions);
+        Player.Play(media);
+        return true;
+    }
+
+    /// <summary>UI thread: a live stream isn't meant to end, so the server closed it. Movies and recordings do end.</summary>
+    private void OnPlayerEnded()
+    {
+        // The state has moved on when another channel was picked in the meantime.
+        if (!IsOnDemand && Player.State == VLCState.Ended) OnPlayerError();
+    }
+
+    /// <summary>UI thread, after a pause: opens the dropped live stream again, unless something else plays by now.</summary>
+    private async Task ReconnectAsync()
+    {
+        var playback = _playback;
+        Status = $"Connection lost. Reconnecting… ({_reconnect.Retries} of {ReconnectPolicy.MaxRetries})";
+        await Task.Delay(ReconnectPolicy.Delay);
+        if (playback == _playback) OpenVersion();
+    }
+
+    /// <summary>
+    /// UI thread: a stream failed. A live one that was playing is reconnected; otherwise, try the next version of the
+    /// same channel, movie or episode.
+    /// </summary>
     private void OnPlayerError()
     {
+        if (PlayingChannel is null) return; // stopped in the meantime
+        if (!IsOnDemand && _reconnect.ShouldReconnect(DateTimeOffset.UtcNow))
+        {
+            _ = ReconnectAsync();
+            return;
+        }
         var left = _versions.Count - _version - 1;
         if (left > 0)
         {
@@ -98,6 +131,7 @@ public partial class MainViewModel
     /// <summary>Remembers the resume point of whatever on-demand item was playing, then switches mode.</summary>
     private void BeforeMediaChange(string? onDemandUrl)
     {
+        _playback++;
         if (_onDemandUrl is not null)
         {
             var length = Player.Length;
@@ -115,6 +149,14 @@ public partial class MainViewModel
         IsPaused = false;
         Position = 0;
         TimeText = "";
+    }
+
+    /// <summary>UI thread: the stream plays (again).</summary>
+    private void OnPlayerStarted()
+    {
+        IsPaused = false;
+        if (!IsOnDemand && _reconnect.Retries > 0 && PlayingChannel is not null) Status = $"Playing {PlayingChannel.Name}";
+        _reconnect.Playing(DateTimeOffset.UtcNow);
     }
 
     /// <summary>libVLC thread: restore volume and jump to the resume point.</summary>
