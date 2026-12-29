@@ -391,7 +391,7 @@ final class AppModel {
         catalog = ChannelCatalog(catalog.everyChannel, hidden: hidden)
     }
 
-    static func vodCategoryKey(_ kind: VodKind, _ id: String) -> String { "\(kind.rawValue):\(id)" }
+    nonisolated static func vodCategoryKey(_ kind: VodKind, _ id: String) -> String { "\(kind.rawValue):\(id)" }
 
     /// The hidden category ids of one kind, as VodCatalog.tidied takes them.
     func hiddenVodIds(_ kind: VodKind) -> Set<String> {
