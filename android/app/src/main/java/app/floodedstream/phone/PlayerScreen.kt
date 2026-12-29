@@ -69,7 +69,7 @@ import java.time.Instant
 fun PlayerScreen(state: LiveState, now: Instant, actions: LiveActions, controlsInitiallyVisible: Boolean = true) {
     val playing = state.playing ?: return
     val channel = playing.channel
-    val player = rememberLivePlayer(channel.streamUrls)
+    val player = rememberLivePlayer(channel.streamUrls, live = true)
     var controls by remember { mutableStateOf(controlsInitiallyVisible) }
     var interactions by remember { mutableIntStateOf(0) }
     val activity = LocalActivity.current

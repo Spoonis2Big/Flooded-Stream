@@ -8,6 +8,8 @@ struct PosterImage: View {
     var title: String
     var showTitle = true
     var alignment: Alignment = .center
+    /// The longest side worth keeping in memory: more for artwork that fills the screen.
+    var maxPixels: CGFloat = 1000
 
     var body: some View {
         let (top, bottom) = tileColors(title)
@@ -22,13 +24,13 @@ struct PosterImage: View {
                     .padding(14)
             }
             if let url, let u = URL(string: url) {
-                AsyncImage(url: u, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
-                    if let image = phase.image {
-                        Color.clear.overlay(alignment: alignment) {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        }
-                        .clipped()
+                RemoteImage(url: u, maxPixels: maxPixels) { image in
+                    Color.clear.overlay(alignment: alignment) {
+                        image.resizable().aspectRatio(contentMode: .fill)
                     }
+                    .clipped()
+                } placeholder: {
+                    Color.clear
                 }
             }
         }
@@ -47,12 +49,10 @@ struct LogoArea: View {
         ZStack {
             if let logo = channel.logoUrl, let u = URL(string: logo) {
                 Brand.logoTile
-                AsyncImage(url: u) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fit).padding(padding)
-                    } else {
-                        initials(top, bottom)
-                    }
+                RemoteImage(url: u, maxPixels: initialsSize > 40 ? 1000 : 480) { image in
+                    image.resizable().aspectRatio(contentMode: .fit).padding(padding)
+                } placeholder: {
+                    initials(top, bottom)
                 }
             } else {
                 initials(top, bottom)

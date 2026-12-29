@@ -1,6 +1,7 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FadedStreamz.Core;
 using LibVLCSharp.Shared;
 
 namespace FadedStreamz.App;
@@ -14,14 +15,18 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
     private readonly LibVLC _libVlc;
     private IReadOnlyList<string> _versions = [];
     private int _version;
+    private readonly ReconnectPolicy _reconnect = new();
+    private int _playback; // goes up whenever the channel changes: a reconnect waiting then is dropped
 
     public MultiviewTile(LibVLC libVlc, int index)
     {
         _libVlc = libVlc;
         Index = index;
         Player = new MediaPlayer(libVlc) { Mute = true };
-        Player.Playing += (_, _) => OnUi(() => Problem = null);
+        Player.Playing += (_, _) => OnUi(OnPlaying);
         Player.EncounteredError += (_, _) => OnUi(OnError);
+        // A live stream isn't meant to end: the server closed it. (The state has moved on if the channel was changed.)
+        Player.EndReached += (_, _) => OnUi(() => { if (Player.State == VLCState.Ended) OnError(); });
     }
 
     public int Index { get; }
@@ -54,6 +59,7 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
     /// <summary>Plays <paramref name="item"/>, trying its other versions if the preferred one fails.</summary>
     public void Play(ChannelItem item)
     {
+        _playback++;
         Channel = item;
         Problem = null;
         _versions = item.Channel.StreamUrls;
@@ -77,6 +83,7 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
 
     public void Clear()
     {
+        _playback++;
         Channel = null;
         Problem = null;
         _versions = [];
@@ -96,17 +103,44 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
     {
         while (++_version < _versions.Count)
         {
-            if (!Uri.TryCreate(_versions[_version], UriKind.Absolute, out var uri)) continue;
-            using var media = new Media(_libVlc, uri, ":network-caching=1500");
-            Player.Play(media);
-            return true;
+            _reconnect.Reset();
+            if (Open()) return true;
         }
         return false;
     }
 
+    private bool Open()
+    {
+        if (!Uri.TryCreate(_versions[_version], UriKind.Absolute, out var uri)) return false;
+        using var media = new Media(_libVlc, uri, ":network-caching=1500");
+        Player.Play(media);
+        return true;
+    }
+
+    private void OnPlaying()
+    {
+        Problem = null;
+        _reconnect.Playing(DateTimeOffset.UtcNow);
+    }
+
+    private async Task ReconnectAsync()
+    {
+        var playback = _playback;
+        Problem = "Connection lost. Reconnecting…";
+        await Task.Delay(ReconnectPolicy.Delay);
+        if (playback == _playback) Open();
+    }
+
+    /// <summary>A channel that was playing is reconnected; otherwise its next version is tried.</summary>
     private void OnError()
     {
-        if (Channel is null || PlayNext()) return;
+        if (Channel is null) return;
+        if (_reconnect.ShouldReconnect(DateTimeOffset.UtcNow))
+        {
+            _ = ReconnectAsync();
+            return;
+        }
+        if (PlayNext()) return;
         Problem = "Can't play this channel. It may be offline, or your provider may allow fewer streams at once.";
     }
 
@@ -114,6 +148,7 @@ public sealed partial class MultiviewTile : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _playback++;
         Player.Stop();
         Player.Dispose();
     }

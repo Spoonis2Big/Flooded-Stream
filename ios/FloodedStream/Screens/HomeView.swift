@@ -159,7 +159,7 @@ private struct HeroCarousel: View {
         switch hero {
         case .vod(let item):
             ZStack(alignment: .bottom) {
-                PosterImage(url: item.posterUrl, title: item.name, showTitle: false, alignment: .top)
+                PosterImage(url: item.posterUrl, title: item.name, showTitle: false, alignment: .top, maxPixels: 2000)
                 HeroShade()
                 HeroText(chip: item.kind == .movie ? "New movie" : "New series",
                          title: item.name,

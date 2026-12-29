@@ -70,7 +70,9 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
 /**
  * Media3 / ExoPlayer for [urls]: HLS (.m3u8) and the continuous MPEG-TS streams Xtream panels send by default.
  * [urls] are versions of the same channel, movie or episode, the preferred one first: when one fails before it
- * ever plays, the next is tried. A stream that drops after playing is reconnected up to 3 times.
+ * ever plays, the next is tried. A stream that drops after playing is reconnected up to 3 times in a row; the count
+ * starts over once it has played for 10 seconds.
+ * [live] streams aren't meant to end: one that does was closed by the server, and is reconnected too.
  * In previews and screenshot tests no player is created.
  *
  * [compact] is for multiview tiles: a few seconds of buffer instead of up to 50, so four players fit in memory.
@@ -79,7 +81,7 @@ class LivePlayerState internal constructor(internal val player: ExoPlayer?) {
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberLivePlayer(urls: List<String>, startMs: Long = 0, compact: Boolean = false): LivePlayerState {
+fun rememberLivePlayer(urls: List<String>, live: Boolean, startMs: Long = 0, compact: Boolean = false): LivePlayerState {
     if (LocalInspectionMode.current) return remember { LivePlayerState(null).apply { isBuffering = false } }
 
     val context = LocalContext.current
@@ -114,22 +116,31 @@ fun rememberLivePlayer(urls: List<String>, startMs: Long = 0, compact: Boolean =
 
     DisposableEffect(player, urls) {
         val listener = object : Player.Listener {
-            override fun onPlayerError(e: PlaybackException) {
+            override fun onPlayerError(e: PlaybackException) = stopped(e.errorCodeName)
+
+            private fun stopped(reason: String) {
                 if (!played && version < urls.lastIndex) {
                     version++ // this version never played: try the next one
                     return
                 }
-                errorCount++
-                if (retries >= 3) state.failure = e.errorCodeName
+                if (retries >= MAX_RETRIES) {
+                    state.isBuffering = false
+                    state.failure = reason
+                } else {
+                    state.isBuffering = true // reconnecting
+                    errorCount++
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                state.isBuffering = playbackState == Player.STATE_BUFFERING
+                // Idle comes right after an error, which has already said whether a reconnect is under way.
+                if (playbackState != Player.STATE_IDLE) state.isBuffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
                     state.failure = null
                     played = true
                 }
-                state.ended = playbackState == Player.STATE_ENDED
+                if (live && playbackState == Player.STATE_ENDED) stopped("the stream ended")
+                else state.ended = playbackState == Player.STATE_ENDED
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -142,6 +153,7 @@ fun rememberLivePlayer(urls: List<String>, startMs: Long = 0, compact: Boolean =
     DisposableEffect(player) { onDispose { player.release() } }
 
     LaunchedEffect(url) {
+        errorCount = 0 // drops a reconnect still waiting for the stream before this one
         retries = 0
         played = false
         state.failure = null
@@ -149,22 +161,33 @@ fun rememberLivePlayer(urls: List<String>, startMs: Long = 0, compact: Boolean =
         player.setMediaItem(MediaItem.fromUri(url), startMs)
         player.prepare()
         player.play()
+        var steadyMs = 0L
         while (true) {
+            steadyMs = if (player.isPlaying) steadyMs + POLL_MS else 0
+            if (steadyMs >= STEADY_MS) retries = 0
             state.positionMs = player.currentPosition
             state.durationMs = player.duration.takeIf { it > 0 } ?: 0
-            delay(500)
+            delay(POLL_MS)
         }
     }
 
     LaunchedEffect(errorCount) {
-        if (errorCount > 0 && retries < 3) {
+        if (errorCount > 0) {
             delay(2_000)
             retries++
+            // Live: from the start of a new connection. A movie carries on from where it was.
+            if (live) player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
         }
     }
     return state
 }
+
+private const val MAX_RETRIES = 3
+private const val POLL_MS = 500L
+
+/** Playing this long means a reconnect worked. */
+private const val STEADY_MS = 10_000L
 
 /** The video itself, without any controls: the overlays are drawn in Compose. */
 @OptIn(UnstableApi::class)

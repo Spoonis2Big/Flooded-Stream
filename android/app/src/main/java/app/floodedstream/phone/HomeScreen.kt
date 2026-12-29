@@ -75,7 +75,7 @@ fun HomeScreen(state: LiveState, vod: VodState, now: Instant, ctx: PhoneContext)
     }
     val recents = state.recentChannels()
     val favorites = state.favoriteChannels()
-    val guideChannels = (favorites + recents + state.catalog.channels).distinctBy { it.streamUrl }.take(5)
+    val guideChannels = (favorites.asSequence() + recents + state.catalog.channels).distinctBy { it.streamUrl }.take(5).toList()
     val heroes = remember(vod.movies.catalog, vod.series.catalog, state.catalog, recents) {
         val newest = (vod.movies.recentlyAdded(5) + vod.series.recentlyAdded(5)).sortedByDescending { it.added }
         if (newest.isNotEmpty()) newest.take(6).map { Hero.Vod(it) }

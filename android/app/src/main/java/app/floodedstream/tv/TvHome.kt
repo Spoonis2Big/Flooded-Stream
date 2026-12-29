@@ -72,8 +72,8 @@ fun TvHome(state: LiveState, vod: VodState, now: Instant, live: LiveActions, vod
     val recents = state.recentChannels()
     val favorites = state.favoriteChannels()
     val progress = vod.continueWatching()
-    val movies = vod.movies.recentlyAdded(20)
-    val series = vod.series.recentlyAdded(20)
+    val movies = remember(vod.movies) { vod.movies.recentlyAdded(20) }
+    val series = remember(vod.series) { vod.series.recentlyAdded(20) }
     val default = remember(movies, series, recents, state.catalog) {
         (movies + series).maxByOrNull { it.added ?: Instant.EPOCH }?.let { Featured.Vod(it) }
             ?: (recents + favorites + state.catalog.channels).firstOrNull()?.let { Featured.Live(it) }

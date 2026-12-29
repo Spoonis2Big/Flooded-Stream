@@ -19,7 +19,7 @@
         <DataTemplate x:Key="ChannelTile" DataType="{x:Type local:ChannelItem}">
             <Grid>
                 <Border x:Name="Tile" CornerRadius="8" Background="{StaticResource Raised}">
-                    <Image Source="{Binding LogoUrl, TargetNullValue={x:Null}, IsAsync=True}" Margin="4"
+                    <Image Source="{Binding LogoUrl, Converter={StaticResource ImageUrl}, ConverterParameter=128}" Margin="4"
                            RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
                 <Border x:Name="Initials" CornerRadius="8" Background="{Binding TileBrush}" Visibility="Collapsed">

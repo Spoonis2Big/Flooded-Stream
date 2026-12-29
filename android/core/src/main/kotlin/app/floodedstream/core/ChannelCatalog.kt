@@ -33,6 +33,13 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
     private val topLevel: List<ChannelCategory>
     private val children: Map<String, List<ChannelCategory>>
 
+    private val byUrl: Map<String, Channel> by lazy {
+        HashMap<String, Channel>(everyChannel.size * 2).apply { for (c in everyChannel) for (url in c.streamUrls) put(url, c) }
+    }
+
+    /** The favorites last asked for: screens ask on every redraw, and finding them means going through every channel. */
+    @Volatile private var lastFavorites: Pair<Set<String>, List<Channel>>? = null
+
     /** Hidden categories this playlist has, A–Z, for the settings screen. */
     val hiddenCategories: List<ChannelCategory>
 
@@ -74,13 +81,21 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
         }
     }
 
+    /** The channel with this stream address, as its preferred version or a backup. */
+    fun byUrl(url: String): Channel? = byUrl[url]
+
+    private fun favoriteChannels(favorites: Set<String>): List<Channel> {
+        lastFavorites?.let { (set, list) -> if (set == favorites) return list }
+        return everyChannel.filter { it.isIn(favorites) }.also { lastFavorites = favorites to it }
+    }
+
     /**
      * All channels, Favorites, then the sections and groups A–Z. With [subcategories], each section is followed by its
      * groups (their parent is set).
      */
     fun categories(favorites: Set<String>, subcategories: Boolean = false): List<ChannelCategory> = buildList {
         add(ChannelCategory(ChannelCategory.ALL, "All channels", channels.size))
-        add(ChannelCategory(ChannelCategory.FAVORITES, "Favorites", everyChannel.count { it.isIn(favorites) }))
+        add(ChannelCategory(ChannelCategory.FAVORITES, "Favorites", favoriteChannels(favorites).size))
         for (c in topLevel) {
             add(c)
             if (subcategories && c.isSection) addAll(children[c.id].orEmpty())
@@ -95,7 +110,7 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
 
     fun channelsIn(categoryId: String, favorites: Set<String>): List<Channel> = when (categoryId) {
         ChannelCategory.ALL -> channels
-        ChannelCategory.FAVORITES -> everyChannel.filter { it.isIn(favorites) }
+        ChannelCategory.FAVORITES -> favoriteChannels(favorites)
         else -> children[categoryId]?.flatMap { byGroup[it.id].orEmpty() }
             ?: if (categoryId in hidden) emptyList() else byGroup[categoryId].orEmpty()
     }

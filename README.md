@@ -58,6 +58,8 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
 - **Movie and series details from TMDB** (all apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android, iPhone and iPad) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
 - XMLTV TV guide, plain or `.gz`: what's on now, a progress bar and what's next for each channel
+- **Reconnects by itself** (all apps): a live channel that drops is opened again, up to three times in a row before it
+  gives up. The count starts over once it plays again.
 - **Fast start** (all apps): the channel list from the last launch shows at once while the fresh one downloads
   behind it, and is swapped in quietly if it changed. The TV guide is kept too (Windows, Android, iPhone and iPad):
   it shows at once, and at start-up it is downloaded again only once it is 4 hours old; the Load / reload button always

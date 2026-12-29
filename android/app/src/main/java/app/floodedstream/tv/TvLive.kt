@@ -52,7 +52,10 @@ import java.time.Instant
 @Composable
 fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: Boolean) {
     val selected = state.category ?: ChannelCategory.ALL
-    val channels = state.visibleChannels(now)
+    // Searching looks through every channel and its guide: only again when something it depends on changes.
+    val channels = remember(state.catalog, state.favorites, state.category, state.query, state.epg, if (state.query.isBlank()) null else now) {
+        state.visibleChannels(now)
+    }
     val first = remember { FocusRequester() }
     LaunchedEffect(focusContent, channels.isNotEmpty()) { if (focusContent && channels.isNotEmpty()) runCatching { first.requestFocus() } }
 
