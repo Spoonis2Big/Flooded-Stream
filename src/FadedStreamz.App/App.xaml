@@ -64,6 +64,17 @@
             </Setter>
         </Style>
 
+        <!-- A heading or remark between the search results: can't be picked -->
+        <Style x:Key="SearchNoteItem" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="20,10,20,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Live TV / Movies / Series: a segmented capsule; the chosen one is a raised pill with accent text -->
         <Style x:Key="SegmentTab" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource Muted}"/>

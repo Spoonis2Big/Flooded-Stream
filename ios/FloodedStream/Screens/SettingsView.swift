@@ -145,7 +145,7 @@ struct SettingsView: View {
         } header: {
             Text("Hidden Categories")
         } footer: {
-            Text("Touch and hold a category in Live TV, or a row's title in Movies and Series, to hide it. Channels in a hidden category stay in Favorites.")
+            Text("Touch and hold a category in Live TV, or a row's title in Movies and Series, to hide it. Live TV categories can also be moved to another section there. Channels in a hidden category stay in Favorites.")
         }
     }
 

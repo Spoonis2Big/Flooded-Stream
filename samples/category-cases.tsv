@@ -20,3 +20,10 @@ section	Deportes	Sports
 section	Relax	
 section	Arabic	
 order	The Zoo|abc|Channel 10|Channel 9|News	abc|Channel 9|Channel 10|News|The Zoo
+# moved: groups, some with ">section" they were moved to by hand (">" alone: on its own), and the resulting layout A–Z.
+moved	UK · Sky Sports|UK · NFL|UK · Darts	UK · Darts|UK · Sports: UK · NFL, UK · Sky Sports
+moved	UK · Sky Sports>Movies|UK · NFL|UK · Boxing	Movies: UK · Sky Sports|UK · Sports: UK · Boxing, UK · NFL
+moved	UK · Sky Sports>UK · Kids|UK · Cartoons|UK · NFL	UK · Kids: UK · Cartoons, UK · Sky Sports|UK · NFL
+moved	UK · Sky Sports>|UK · NFL|UK · Boxing	UK · Sky Sports|UK · Sports: UK · Boxing, UK · NFL
+# targets: the sections the first group can be moved to: its country's, the plain ones, then the others there are.
+targets	UK · Sky Sports|UK · NFL|US · NBA|US · NFL	UK · Kids|UK · News|UK · Movies|UK · Music|UK · Documentaries|UK · Local|UK · Religion|UK · Entertainment|Kids|Sports|News|Movies|Music|Documentaries|Local|Religion|Entertainment|US · Sports

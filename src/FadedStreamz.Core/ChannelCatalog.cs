@@ -26,20 +26,33 @@ public sealed class ChannelCatalog
     /// <summary>Hidden categories this playlist has, A–Z, for the settings panel.</summary>
     public IReadOnlyList<CategoryEntry> Hidden { get; }
 
+    /// <summary>
+    /// The groups the user put somewhere else: group name → section name, or "" for on its own. It wins over the keyword
+    /// rules, and a section something was moved to shows even with that one group.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Moved { get; }
+
     private readonly HashSet<string> _hiddenGroups;
+    private readonly IReadOnlySet<string> _hidden;
+    private readonly Dictionary<string, string> _sectionOf;
 
     /// <param name="groups">The playlist's groups, in playlist order (duplicates are ignored).</param>
-    public ChannelCatalog(IEnumerable<string> groups, IReadOnlySet<string>? hidden = null)
+    /// <param name="moved">See <see cref="Moved"/>.</param>
+    public ChannelCatalog(IEnumerable<string> groups, IReadOnlySet<string>? hidden = null, IReadOnlyDictionary<string, string>? moved = null)
     {
         hidden ??= new HashSet<string>();
+        moved ??= new Dictionary<string, string>();
+        _hidden = hidden;
+        Moved = moved;
         var order = groups.Distinct(StringComparer.Ordinal).ToList();
 
         var sectionGroups = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var g in order)
-            if (CategoryRules.Section(g) is { } s)
+            if ((moved.TryGetValue(g, out var to) ? to : CategoryRules.Section(g)) is { Length: > 0 } s)
                 (sectionGroups.TryGetValue(s, out var list) ? list : sectionGroups[s] = []).Add(g);
-        var sections = sectionGroups.Where(p => p.Value.Count > 1).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
-        var sectionOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        var sections = sectionGroups.Where(p => p.Value.Count > 1 || p.Value.Any(moved.ContainsKey))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        var sectionOf = _sectionOf = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (s, list) in sections)
             foreach (var g in list) sectionOf[g] = s;
 
@@ -96,6 +109,45 @@ public sealed class ChannelCatalog
             if (e.Key == open && Children.TryGetValue(e.Key, out var kids)) list.AddRange(kids);
         }
         return list;
+    }
+
+    // ---------- moving categories ----------
+
+    /// <summary>The groups moved with a category: itself, or the groups shown in a section.</summary>
+    private IEnumerable<string> GroupsOf(string key) => Children.TryGetValue(key, out var kids) ? kids.Select(k => k.Key) : [key];
+
+    /// <summary>
+    /// The sections a category can be moved to: the broad ones of its own country, the broad ones without a country,
+    /// then the others this playlist has, A–Z. The one it is in and hidden ones are left out.
+    /// </summary>
+    public List<string> MoveTargets(string key)
+    {
+        var isSection = Children.ContainsKey(key);
+        var name = isSection ? key[CategoryEntry.SectionPrefix.Length..] : key;
+        var current = isSection ? name : _sectionOf.GetValueOrDefault(key);
+        IEnumerable<string> own = CategoryRules.Country(name) is { } country ? CategoryRules.SectionNames.Select(s => $"{country} · {s}") : [];
+        return own.Concat(CategoryRules.SectionNames).Concat(TopLevel.Where(e => e.IsSection).Select(e => e.Name))
+            .Distinct(StringComparer.Ordinal)
+            .Where(s => s != current && !_hidden.Contains(CategoryEntry.SectionPrefix + s))
+            .ToList();
+    }
+
+    /// <summary>True for a group inside a section, which can be taken out to stand on its own.</summary>
+    public bool CanStandAlone(string key) => !Children.ContainsKey(key) && _sectionOf.ContainsKey(key);
+
+    /// <summary>True when the user moved this category (or a group in it), so it can go back to where it was sorted by itself.</summary>
+    public bool IsMoved(string key) => GroupsOf(key).Any(Moved.ContainsKey);
+
+    /// <summary><see cref="Moved"/> once a category is moved to <paramref name="section"/> ("": on its own; null: back to where the rules put it).</summary>
+    public Dictionary<string, string> AfterMoving(string key, string? section)
+    {
+        var result = new Dictionary<string, string>(Moved, StringComparer.Ordinal);
+        foreach (var g in GroupsOf(key))
+        {
+            if (section is null) result.Remove(g);
+            else result[g] = section;
+        }
+        return result;
     }
 
     /// <summary>True when a group's channels are left out (it, or its section, is hidden).</summary>

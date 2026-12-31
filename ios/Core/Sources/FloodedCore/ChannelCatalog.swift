@@ -29,6 +29,9 @@ public struct ChannelCategory: Hashable, Sendable, Identifiable {
 /// Groups live channels the way every Flooded Stream app shows them: groups are folded into sections (see
 /// `CategoryRules`), and sections and groups are listed A–Z, with channels in the provider's order. Categories in
 /// `hidden` (group names or section ids) are left out, and so are their channels, except from Favorites.
+///
+/// `moved` holds the groups the user put somewhere else: group name → section name, or "" for on its own. It wins over
+/// the keyword rules, and a section something was moved to shows even with that one group.
 public struct ChannelCatalog: Sendable {
     public static let other = "Other"
 
@@ -37,17 +40,21 @@ public struct ChannelCatalog: Sendable {
     /// Every channel, hidden or not (Favorites and Continue watching keep theirs).
     public let everyChannel: [Channel]
     public let hidden: Set<String>
+    public let moved: [String: String]
     /// Top-level entries A–Z: sections and the groups in none.
     private let topLevel: [ChannelCategory]
     /// Section id → its visible groups, A–Z.
     private let children: [String: [ChannelCategory]]
     private let byGroup: [String: [Channel]]
+    /// Group → the id of the section it is in, hidden ones too.
+    private let sectionOf: [String: String]
     /// Hidden categories this playlist has, A–Z, for the settings screen.
     public let hiddenCategories: [ChannelCategory]
 
-    public init(_ channels: [Channel], hidden: Set<String> = []) {
+    public init(_ channels: [Channel], hidden: Set<String> = [], moved: [String: String] = [:]) {
         everyChannel = channels
         self.hidden = hidden
+        self.moved = moved
         var order: [String] = []
         var groups: [String: [Channel]] = [:]
         for c in channels {
@@ -57,10 +64,10 @@ public struct ChannelCatalog: Sendable {
         }
         byGroup = groups
 
-        // Sections with at least two groups; a lone group stands on its own.
+        // Sections with at least two groups; a lone group stands on its own, unless the user moved it there.
         var sectionGroups: [String: [String]] = [:]
-        for g in order { if let s = CategoryRules.section(g) { sectionGroups[s, default: []].append(g) } }
-        sectionGroups = sectionGroups.filter { $0.value.count > 1 }
+        for g in order { if let s = moved[g] ?? CategoryRules.section(g), !s.isEmpty { sectionGroups[s, default: []].append(g) } }
+        sectionGroups = sectionGroups.filter { $0.value.count > 1 || $0.value.contains { moved[$0] != nil } }
         var sectionOf: [String: String] = [:]
         for (s, list) in sectionGroups { for g in list { sectionOf[g] = ChannelCategory.sectionPrefix + s } }
 
@@ -87,6 +94,7 @@ public struct ChannelCatalog: Sendable {
                 kids[id] = visible
             }
         }
+        self.sectionOf = sectionOf
         topLevel = CategoryRules.sortedAZ(top, by: \.name)
         children = kids
         hiddenCategories = CategoryRules.sortedAZ(hiddenList, by: \.name)
@@ -113,6 +121,38 @@ public struct ChannelCatalog: Sendable {
     /// The section a group is listed under, if any.
     public func parent(of id: String) -> ChannelCategory? {
         topLevel.first { $0.isSection && children[$0.id]?.contains { $0.id == id } == true }
+    }
+
+    // MARK: moving categories
+
+    /// The groups moved with a category: itself, or the groups shown in a section.
+    private func groups(of id: String) -> [String] { children[id]?.map(\.id) ?? [id] }
+
+    /// The sections a category can be moved to: the broad ones of its own country, the broad ones without a country,
+    /// then the others this playlist has, A–Z. The one it is in and hidden ones are left out.
+    public func moveTargets(for id: String) -> [String] {
+        let prefix = ChannelCategory.sectionPrefix
+        let name = id.hasPrefix(prefix) ? String(id.dropFirst(prefix.count)) : id
+        let current = children[id] != nil ? id : sectionOf[id]
+        var names: [String] = []
+        if let country = CategoryRules.country(name) { names += CategoryRules.sectionNames.map { "\(country) · \($0)" } }
+        names += CategoryRules.sectionNames
+        names += topLevel.filter(\.isSection).map(\.name)
+        var seen = Set<String>()
+        return names.filter { seen.insert($0).inserted && prefix + $0 != current && !hidden.contains(prefix + $0) }
+    }
+
+    /// True for a group inside a section, which can be taken out to stand on its own.
+    public func canStandAlone(_ id: String) -> Bool { children[id] == nil && sectionOf[id] != nil }
+
+    /// True when the user moved this category (or a group in it), so it can go back to where it was sorted by itself.
+    public func isMoved(_ id: String) -> Bool { groups(of: id).contains { moved[$0] != nil } }
+
+    /// `from` (`moved`, unless given) once a category is moved to `section` ("": on its own; nil: back to where the rules put it).
+    public func afterMoving(_ id: String, to section: String?, from: [String: String]? = nil) -> [String: String] {
+        var result = from ?? moved
+        for g in groups(of: id) { result[g] = section }
+        return result
     }
 
     public func channels(in categoryId: String, favorites: Set<String>) -> [Channel] {

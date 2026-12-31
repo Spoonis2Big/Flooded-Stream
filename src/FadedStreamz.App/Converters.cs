@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 
 namespace FadedStreamz.App;
@@ -67,4 +68,13 @@ public sealed class OffsetConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
+}
+
+/// <summary>Search results are cards, except the headings and remarks between them.</summary>
+public sealed class SearchRowStyle : StyleSelector
+{
+    public Style? Row { get; set; }
+    public Style? Note { get; set; }
+
+    public override Style? SelectStyle(object item, DependencyObject container) => item is SearchNote ? Note : Row;
 }

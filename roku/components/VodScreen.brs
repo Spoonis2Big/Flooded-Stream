@@ -124,7 +124,7 @@ end sub
 ' ---------- showing ----------
 
 function searchTitle() as String
-    if m.searchQuery = "" then return "Search..."
+    if m.searchQuery = "" then return "Search " + noun() + "..."
     return "Search: " + Chr(34) + m.searchQuery + Chr(34)
 end function
 

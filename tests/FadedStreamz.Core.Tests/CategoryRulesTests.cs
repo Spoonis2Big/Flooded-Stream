@@ -22,9 +22,41 @@ public class CategoryRulesTests
             "section" => CategoryRules.Section(input) ?? "",
             "families" => string.Join('|', list.Select(g => CategoryRules.Families(list)[g])),
             "order" => string.Join('|', CategoryRules.SortedAZ(list, g => g)),
+            "moved" => Layout(MovedCatalog(list)),
+            "targets" => string.Join('|', MovedCatalog(list).MoveTargets(list[0])),
             _ => throw new InvalidOperationException("unknown rule " + rule),
         };
         Assert.Equal(expected, actual);
+    }
+
+    /// <summary>"Group>Section" was moved there by hand.</summary>
+    private static ChannelCatalog MovedCatalog(string[] list) => new(
+        list.Select(g => g.Split('>')[0]),
+        moved: list.Where(g => g.Contains('>')).Select(g => g.Split('>')).ToDictionary(p => p[0], p => p[1]));
+
+    private static string Layout(ChannelCatalog c) =>
+        string.Join('|', c.TopLevel.Select(e => e.IsSection ? $"{e.Name}: {string.Join(", ", e.Groups)}" : e.Name));
+
+    [Fact]
+    public void CategoriesMoveToAnotherSectionAndBack()
+    {
+        string[] groups = ["UK · Sky Sports", "UK · NFL", "UK · Boxing", "UK · News"];
+        var catalog = new ChannelCatalog(groups);
+        Assert.True(catalog.CanStandAlone("UK · NFL"));
+        Assert.False(catalog.CanStandAlone("UK · News"));
+
+        var one = new ChannelCatalog(groups, moved: catalog.AfterMoving("UK · Sky Sports", "Movies"));
+        Assert.Equal("Movies: UK · Sky Sports|UK · News|UK · Sports: UK · Boxing, UK · NFL", Layout(one));
+        Assert.True(one.IsMoved("UK · Sky Sports"));
+        Assert.False(one.IsMoved("UK · NFL"));
+        Assert.Empty(one.AfterMoving("UK · Sky Sports", null));
+
+        var all = new ChannelCatalog(groups, moved: catalog.AfterMoving("section:UK · Sports", "Sports"));
+        Assert.Equal("Sports: UK · Boxing, UK · NFL, UK · Sky Sports|UK · News", Layout(all));
+        Assert.Empty(all.AfterMoving("section:Sports", null));
+
+        // Hidden sections aren't offered: the group would disappear.
+        Assert.DoesNotContain("Movies", new ChannelCatalog(groups, new HashSet<string> { "section:Movies" }).MoveTargets("UK · NFL"));
     }
 
     [Fact]

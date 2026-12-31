@@ -75,6 +75,14 @@ public enum CategoryRules {
         ("Entertainment", ["entertainment", "general", "variety", "drama", "comedy", "lifestyle", "reality", "shows", "24/7"]),
     ]
 
+    /// The broad sections, without a country, in the order they are offered.
+    public static let sectionNames: [String] = sections.map(\.name)
+
+    /// The country in front of a group or section ("UK" for "UK · Sports"), or nil.
+    public static func country(_ name: String) -> String? {
+        name.range(of: " · ").flatMap { String(name[..<$0.lowerBound]).nonEmpty }
+    }
+
     /// The section a live TV group belongs in ("Sports", or "US · Sports" when the group has a country in front), or
     /// nil when no keyword matches.
     public static func section(_ group: String) -> String? {

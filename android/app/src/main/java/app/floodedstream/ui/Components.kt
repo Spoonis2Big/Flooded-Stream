@@ -1,7 +1,9 @@
 package app.floodedstream.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -206,13 +208,14 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifi
 }
 
 /** Rounded pill used for category filters. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null) {
+fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null, onLongClick: (() -> Unit)? = null) {
     Row(
         modifier
             .clip(CircleShape)
             .background(if (selected) Color.White else Brand.Cell)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

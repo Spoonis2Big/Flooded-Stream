@@ -35,8 +35,48 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- A category's right-click menu -->
-        <ContextMenu x:Key="CategoryMenu" x:Shared="False">
+        <!-- A channel in the sidebar: tile, name, what's on now, favorite star -->
+        <DataTemplate x:Key="ChannelRow" DataType="{x:Type local:ChannelItem}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="50"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ContentPresenter Width="38" Height="38" Content="{Binding}" ContentTemplate="{StaticResource ChannelTile}"
+                                  VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding NowTitle}" Foreground="{StaticResource Muted}" FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding NowTitle, Converter={StaticResource NullToVis}}"/>
+                    <ProgressBar Value="{Binding Progress}" Margin="0,4,0,0"
+                                 Visibility="{Binding NowTitle, Converter={StaticResource NullToVis}}"/>
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource IconButton}" VerticalAlignment="Center"
+                        ToolTip="Favorite"
+                        Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}">
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Text" Value="☆"/>
+                                <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                        <Setter Property="Text" Value="★"/>
+                                        <Setter Property="Foreground" Value="{StaticResource Star}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <!-- A category's right-click menu ("Move to" is added when it opens) -->
+        <ContextMenu x:Key="CategoryMenu" x:Shared="False" Opened="CategoryMenu_Opened">
             <MenuItem Header="{Binding HideText}" Click="HideCategory_Click"/>
         </ContextMenu>
 
@@ -44,7 +84,7 @@
         <DataTemplate DataType="{x:Type local:CategoryItem}">
             <Grid Height="36" Background="Transparent">
                 <Grid.Style>
-                    <!-- Right-click hides a category (not All, Favorites or Recently added). -->
+                    <!-- Right-click hides or moves a category (not All, Favorites or Recently added). -->
                     <Style TargetType="Grid">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding CanHide}" Value="True">
@@ -230,7 +270,7 @@
                               Foreground="{StaticResource Muted}">
                         <StackPanel Margin="0,4,0,0">
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12"
-                                       Text="Right-click a category or section in the sidebar to hide it. Its channels leave All channels and search but stay in Favorites."/>
+                                       Text="Right-click a category or section in the sidebar to hide it, or to move it to another section. A hidden category's channels leave All channels and search but stay in Favorites."/>
                             <TextBlock Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" Text="Nothing is hidden."
                                        Visibility="{Binding HasHiddenCategories, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
                             <ItemsControl ItemsSource="{Binding HiddenCategories}" Margin="0,6,0,0">
@@ -281,7 +321,7 @@
                          Padding="32,7,8,7"/>
                 <TextBlock Text="⌕" Foreground="{StaticResource Muted}" FontSize="17" Margin="11,-2,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False"/>
-                <TextBlock Text="{Binding SearchHint}" Foreground="{StaticResource Muted}" Margin="34,0,0,0"
+                <TextBlock Text="Search channels, movies and series  (Ctrl+F)" Foreground="{StaticResource Muted}" Margin="34,0,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False"
                            Visibility="{Binding SearchText, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
             </Grid>
@@ -294,9 +334,67 @@
                      HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                      PreviewMouseLeftButtonUp="VodCategoryList_Click"
-                     Visibility="{Binding IsVodSection, Converter={StaticResource BoolToVis}}"/>
+                     Visibility="{Binding ShowsVodCategories, Converter={StaticResource BoolToVis}}"/>
 
-            <Grid Grid.Row="4" Visibility="{Binding IsLiveSection, Converter={StaticResource BoolToVis}}">
+            <!-- What the search box finds, whichever section is open -->
+            <ListBox x:Name="SearchResultList" Grid.Row="4" ItemsSource="{Binding SearchResults}"
+                     Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}"
+                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     MouseLeftButtonUp="SearchResults_Click" KeyDown="SearchResults_KeyDown"
+                     Visibility="{Binding IsSearching, Converter={StaticResource BoolToVis}}">
+                <ListBox.ItemContainerStyleSelector>
+                    <local:SearchRowStyle Row="{StaticResource SidebarItem}" Note="{StaticResource SearchNoteItem}"/>
+                </ListBox.ItemContainerStyleSelector>
+                <ListBox.Resources>
+                    <DataTemplate DataType="{x:Type local:ChannelItem}">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChannelRow}"/>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type core:VodItem}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="38" Height="56" CornerRadius="6" Background="{StaticResource Raised}" HorizontalAlignment="Left">
+                                <Border CornerRadius="6">
+                                    <Border.Background>
+                                        <ImageBrush Stretch="UniformToFill"
+                                                    ImageSource="{Binding PosterUrl, Converter={StaticResource ImageUrl}, ConverterParameter=96}"/>
+                                    </Border.Background>
+                                </Border>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="36"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"
+                                           Visibility="{Binding Subtitle, Converter={StaticResource NullToVis}}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:SearchMore}">
+                        <TextBlock Text="{Binding Text}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type local:SearchNote}">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                            <Setter Property="FontSize" Value="15"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DataTemplate>
+                </ListBox.Resources>
+            </ListBox>
+
+            <Grid Grid.Row="4" Visibility="{Binding ShowsLiveList, Converter={StaticResource BoolToVis}}">
             <!-- Step 1: categories -->
             <ListBox x:Name="CategoryList" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
                      ItemContainerStyle="{StaticResource SidebarItem}"
@@ -329,7 +427,7 @@
                         <DataTemplate DataType="{x:Type local:CategoryItem}">
                             <Button Margin="0,0,6,6" Cursor="Hand" Content="{Binding Name}"
                                     Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    CommandParameter="{Binding}">
+                                    CommandParameter="{Binding}" ContextMenu="{StaticResource CategoryMenu}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="B" Background="{StaticResource Panel}" CornerRadius="14" Padding="12,5">
@@ -351,7 +449,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock DockPanel.Dock="Top" Foreground="{StaticResource Muted}" Margin="20,12" TextWrapping="Wrap"
-                           Text="Nothing here yet. Tap ☆ next to a channel to add it to Favorites, or try a different search."
+                           Text="Nothing here yet. Tap ☆ next to a channel to add it to Favorites."
                            Visibility="{Binding HasItems, ElementName=ChannelList, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
             <ListBox x:Name="ChannelList" ItemsSource="{Binding ChannelsView}"
                      ItemContainerStyle="{StaticResource SidebarItem}"
@@ -359,48 +457,8 @@
                      Background="Transparent" BorderThickness="0" Foreground="{StaticResource Text}"
                      HorizontalContentAlignment="Stretch"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-                <ListBox.ItemTemplate>
-                    <DataTemplate DataType="{x:Type local:ChannelItem}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="50"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <ContentPresenter Width="38" Height="38" Content="{Binding}" ContentTemplate="{StaticResource ChannelTile}"
-                                              VerticalAlignment="Center" HorizontalAlignment="Left"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding NowTitle}" Foreground="{StaticResource Muted}" FontSize="12"
-                                           TextTrimming="CharacterEllipsis"
-                                           Visibility="{Binding NowTitle, Converter={StaticResource NullToVis}}"/>
-                                <ProgressBar Value="{Binding Progress}" Margin="0,4,0,0"
-                                             Visibility="{Binding NowTitle, Converter={StaticResource NullToVis}}"/>
-                            </StackPanel>
-                            <Button Grid.Column="2" Style="{StaticResource IconButton}" VerticalAlignment="Center"
-                                    ToolTip="Favorite"
-                                    Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                    CommandParameter="{Binding}">
-                                <TextBlock>
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Text" Value="☆"/>
-                                            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                    <Setter Property="Text" Value="★"/>
-                                                    <Setter Property="Foreground" Value="{StaticResource Star}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </Button>
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     ItemTemplate="{StaticResource ChannelRow}"/>
             </DockPanel>
             </Grid>
 

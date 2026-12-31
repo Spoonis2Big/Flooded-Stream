@@ -1,6 +1,6 @@
 ' Sections, in tab order.
 function sectionNames() as Object
-    return ["Live TV", "TV Guide", "Movies", "Series", "Settings"]
+    return ["Live TV", "TV Guide", "Movies", "Series", "Search", "Settings"]
 end function
 
 sub init()
@@ -8,6 +8,7 @@ sub init()
     m.guide = m.top.FindNode("guide")
     m.movies = m.top.FindNode("movies")
     m.series = m.top.FindNode("series")
+    m.search = m.top.FindNode("search")
     m.setup = m.top.FindNode("setup")
     m.tabs = m.top.FindNode("tabs")
     m.details = m.top.FindNode("details")
@@ -15,7 +16,7 @@ sub init()
     m.banner = m.top.FindNode("banner")
     m.busy = m.top.FindNode("busy")
     m.toast = m.top.FindNode("toast")
-    m.screens = [m.live, m.guide, m.movies, m.series, m.setup]
+    m.screens = [m.live, m.guide, m.movies, m.series, m.search, m.setup]
 
     m.top.FindNode("spinner").poster.uri = "pkg:/images/spinner.png"
     m.top.FindNode("bannerTimer").ObserveField("fire", "hideBanner")
@@ -32,6 +33,8 @@ sub init()
     m.guide.ObserveField("playRequest", "onGuidePlayRequest")
     m.movies.ObserveField("openItem", "onOpenItem")
     m.series.ObserveField("openItem", "onOpenItem")
+    m.search.ObserveField("openItem", "onOpenItem")
+    m.search.ObserveField("playRequest", "onSearchPlayRequest")
     m.details.ObserveField("playRequest", "onVodPlayRequest")
     m.setup.ObserveField("done", "onSetupDone")
     m.player.ObserveField("state", "onPlayerState")
@@ -51,7 +54,7 @@ sub init()
         showSection(0)
         loadSource()
     else
-        showSection(4)
+        showSection(m.screens.Count() - 1)
         focusSection()
     end if
 end sub
@@ -116,7 +119,7 @@ sub onLoaded()
     if loader.error <> "" then
         stopLoader()
         m.setup.message = loader.error
-        showSection(4)
+        showSection(m.screens.Count() - 1)
         focusSection()
         return
     end if
@@ -125,6 +128,8 @@ sub onLoaded()
 
     m.setup.message = ""
     m.live.content = loader.content
+    m.search.settings = m.settings
+    m.search.channels = m.live.callFunc("categoryNamed", { title: "" })
     m.movies.settings = m.settings
     m.series.settings = m.settings
     m.details.settings = m.settings
@@ -147,6 +152,7 @@ sub onRefreshed()
     channels = m.live.FindNode("channels")
     channelsFocused = channels.HasFocus()
     m.live.content = content
+    m.search.channels = m.live.callFunc("categoryNamed", { title: "" })
     if category <> "" then
         list = m.live.callFunc("categoryNamed", { title: category })
         if list <> invalid and list.title = category then m.live.callFunc("reveal", { list: list, index: -1 })
@@ -221,6 +227,11 @@ end sub
 sub onGuidePlayRequest()
     request = m.guide.playRequest
     playLive(request.list, request.index, "guide")
+end sub
+
+sub onSearchPlayRequest()
+    request = m.search.playRequest
+    playLive(request.list, request.index, "search")
 end sub
 
 sub onVodPlayRequest()
@@ -324,9 +335,13 @@ sub closePlayer()
     else if play.origin = "guide" then
         showSection(1)
         focusSection()
+    else if play.origin = "search" then
+        showSection(4)
+        m.search.callFunc("reveal", { list: play.list, index: play.index })
     else
         showSection(0)
-        m.live.callFunc("reveal", { list: play.list, index: play.index })
+        ' The list may be gone: the channels were loaded again while this one played.
+        if not m.live.callFunc("reveal", { list: play.list, index: play.index }) then focusSection()
     end if
 end sub
 

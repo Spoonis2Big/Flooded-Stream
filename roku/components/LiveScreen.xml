@@ -26,7 +26,17 @@
         <Label id="empty" translation="[670,220]" width="1160" wrap="true" visible="false" font="font:MediumSystemFont" color="0x8E8E93FF" />
 
         <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8E8E93FF"
-            text="OK  watch / open a section     *  favorite a channel, hide a category     Left / Right  categories or channels     Up at the top  tabs" />
+            text="OK  watch / open a section     *  favorite a channel, hide or move a category     Left / Right  categories or channels     Up at the top  tabs" />
+
+        <!-- The menu * opens on a category. -->
+        <Group id="menu" visible="false">
+            <Rectangle width="1920" height="1080" color="0x000000B3" />
+            <Poster translation="[510,120]" width="900" height="900" uri="pkg:/images/ui/round18.9.png" blendColor="0x2C2C2EFF" />
+            <Label id="menuTitle" translation="[560,146]" width="800" height="50" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
+            <Label id="menuHint" translation="[560,204]" width="800" height="70" wrap="true" font="font:SmallestSystemFont" color="0x8E8E93FF" />
+            <MarkupList id="menuList" translation="[540,290]" itemComponentName="PillItem" itemSize="[840,64]" itemSpacing="[0,6]" numRows="10"
+                vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+        </Group>
         <Timer id="refresh" duration="30" repeat="true" />
     </children>
     <script type="text/brightscript" uri="LiveScreen.brs" />

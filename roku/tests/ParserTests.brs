@@ -30,6 +30,7 @@ sub Main()
     testCategoryCases()
     testVodCategories()
     testCatalogSections()
+    testCatalogMoves()
     testTmdb()
 
     if m.failures = 0 then
@@ -474,11 +475,39 @@ sub testCategoryCases()
             check("families [" + input + "]", names.Join("|"), c[2])
         else if rule = "order" then
             check("order [" + input + "]", fsCatSortNames(input.Split("|")).Join("|"), c[2])
+        else if rule = "moved" then
+            check("moved [" + input + "]", catalogRows(movedLayout(input)), c[2])
+        else if rule = "targets" then
+            layout = movedLayout(input)
+            others = []
+            for each entry in layout.top
+                if entry.isSection then others.Push(entry.name)
+            end for
+            group = input.Split("|")[0]
+            check("targets [" + input + "]", fsCatMoveTargets(group, layout.sectionOf[group], others, {}).Join("|"), c[2])
         else
             check("known rule " + rule, false, true)
         end if
     end for
 end sub
+
+' The layout of "group|group>section|group>": groups, some moved to a section or (">" alone) on their own.
+function movedLayout(input as String) as Object
+    groups = []
+    moved = {}
+    moved.SetModeCaseSensitive()
+    for each part in input.Split("|")
+        arrow = Instr(1, part, ">")
+        if arrow > 0 then
+            group = Left(part, arrow - 1)
+            moved[group] = Mid(part, arrow + 1)
+            groups.Push(group)
+        else
+            groups.Push(part)
+        end if
+    end for
+    return fsCatalogLayout(groups, {}, moved)
+end function
 
 sub testVodCategories()
     hidden = {}
@@ -506,17 +535,65 @@ end sub
 
 sub testCatalogSections()
     groups = ["US · NBA", "Relax", "US · NFL", "News", "Cartoon Network", "The Zoo", "abc Local"]
-    check("catalog layout", catalogRows(fsCatalogLayout(groups, {})), "abc Local|Cartoon Network|News|Relax|US · Sports: US · NBA, US · NFL|The Zoo")
+    check("catalog layout", catalogRows(fsCatalogLayout(groups, {}, {})), "abc Local|Cartoon Network|News|Relax|US · Sports: US · NBA, US · NFL|The Zoo")
 
     hidden = {}
     hidden["US · NFL"] = true
     hidden["Relax"] = true
-    check("catalog hides groups", catalogRows(fsCatalogLayout(groups, hidden)), "abc Local|Cartoon Network|News|US · Sports: US · NBA|The Zoo")
+    check("catalog hides groups", catalogRows(fsCatalogLayout(groups, hidden, {})), "abc Local|Cartoon Network|News|US · Sports: US · NBA|The Zoo")
     hidden["section:US · Sports"] = true
-    layout = fsCatalogLayout(groups, hidden)
+    layout = fsCatalogLayout(groups, hidden, {})
     check("catalog hides sections", catalogRows(layout), "abc Local|Cartoon Network|News|The Zoo")
     check("hidden section still known", layout.sectionOf["US · NBA"], "US · Sports")
 end sub
+
+' Moving a group rearranges the tree that is on screen. (Without channels: the interpreter can't copy nodes.)
+sub testCatalogMoves()
+    names = ["UK · Sky Sports", "UK · NFL", "UK · Boxing", "Relax"]
+    root = CreateObject("roSGNode", "ContentNode")
+    root.AddFields({ groupNames: names })
+    fsCatalogCategory(root, "all", "All channels", "")
+    fsCatalogCategory(root, "favorites", "Favorites", "")
+    groups = {}
+    groups.SetModeCaseSensitive()
+    for each name in names
+        node = CreateObject("roSGNode", "ContentNode")
+        node.SetFields({ id: "group", title: name })
+        node.AddFields({ key: name, parent: "" })
+        groups[name] = node
+    end for
+    fsCatalogArrange(root, groups, fsCatalogLayout(names, {}, {}))
+    sorted = "All channels|Favorites|Relax|UK · Sports|UK · Sports/UK · Boxing|UK · Sports/UK · NFL|UK · Sports/UK · Sky Sports"
+    check("catalog tree", treeRows(root), sorted)
+
+    moved = {}
+    moved.SetModeCaseSensitive()
+    moved["UK · Boxing"] = "Entertainment"
+    check("tree after a move", treeRows(rearranged(root, moved)), "All channels|Favorites|Entertainment|Entertainment/UK · Boxing|Relax|UK · Sports|UK · Sports/UK · NFL|UK · Sports/UK · Sky Sports")
+    moved["UK · Boxing"] = ""
+    check("tree with a group on its own", treeRows(rearranged(root, moved)), "All channels|Favorites|Relax|UK · Boxing|UK · Sports|UK · Sports/UK · NFL|UK · Sports/UK · Sky Sports")
+    check("tree after moving back", treeRows(rearranged(root, {})), sorted)
+end sub
+
+function rearranged(root as Object, moved as Object) as Object
+    groups = {}
+    groups.SetModeCaseSensitive()
+    for each node in root.GetChildren(-1, 0)
+        if node.id = "group" then groups[node.key] = node
+    end for
+    fsCatalogArrange(root, groups, fsCatalogLayout(root.groupNames, {}, moved))
+    return root
+end function
+
+function treeRows(root as Object) as String
+    rows = []
+    for each node in root.GetChildren(-1, 0)
+        name = node.title
+        if node.parent <> "" then name = node.parent + "/" + name
+        rows.Push(name)
+    end for
+    return rows.Join("|")
+end function
 
 function catalogRows(layout as Object) as String
     rows = []

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's only scene: section tabs (Live TV, TV Guide, Movies, Series, Settings), the movie/series details
+<!-- The app's only scene: section tabs (Live TV, TV Guide, Movies, Series, Search, Settings), the movie/series details
      page and the full-screen player, plus the overlays. -->
 <component name="MainScene" extends="Scene">
     <children>
@@ -9,6 +9,7 @@
         <GuideScreen id="guide" visible="false" />
         <VodScreen id="movies" kind="movie" visible="false" />
         <VodScreen id="series" kind="series" visible="false" />
+        <SearchScreen id="search" visible="false" />
         <SetupScreen id="setup" visible="false" />
         <TabBar id="tabs" />
 

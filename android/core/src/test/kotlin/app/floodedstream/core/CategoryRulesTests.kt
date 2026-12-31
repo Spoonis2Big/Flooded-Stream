@@ -25,11 +25,52 @@ class CategoryRulesTests {
                     assertEquals(expected, list.joinToString("|") { names.getValue(it) }, line)
                 }
                 "order" -> assertEquals(expected, CategoryRules.sortedAZ(list) { it }.joinToString("|"), line)
+                "moved" -> assertEquals(expected, layout(movedCatalog(list)), line)
+                "targets" -> assertEquals(expected, movedCatalog(list).moveTargets(list[0]).joinToString("|"), line)
                 else -> error("unknown rule $rule")
             }
             checked++
         }
         assertTrue(checked > 10)
+    }
+
+    /** A catalog with one channel per group; "Group>Section" was moved there by hand. */
+    private fun movedCatalog(list: List<String>): ChannelCatalog {
+        val groups = list.map { it.substringBefore('>') }
+        val moved = list.filter { '>' in it }.associate { it.substringBefore('>') to it.substringAfter('>') }
+        return ChannelCatalog(groups.map { Channel(it, "u:$it", it) }, moved = moved)
+    }
+
+    private fun layout(c: ChannelCatalog) = c.categories(emptySet()).drop(2).joinToString("|") { e ->
+        if (e.isSection) e.name + ": " + c.subcategories(e.id).joinToString(", ") { it.name } else e.name
+    }
+
+    @Test
+    fun `categories move to another section and back`() {
+        val channels = listOf("UK · Sky Sports", "UK · NFL", "UK · Boxing", "UK · News").map { Channel(it, "u:$it", it) }
+        fun with(moved: Map<String, String>, hidden: Set<String> = emptySet()) = ChannelCatalog(channels, hidden, moved)
+        val catalog = with(emptyMap())
+        val section = "__section:UK · Sports"
+        assertEquals("UK · News|UK · Sports: UK · Boxing, UK · NFL, UK · Sky Sports", layout(catalog))
+        assertTrue(catalog.canStandAlone("UK · NFL") && !catalog.canStandAlone("UK · News") && !catalog.canStandAlone(section))
+
+        // One group: its channels are listed under the new section and no longer under the old one.
+        val one = with(catalog.afterMoving("UK · Sky Sports", "Movies"))
+        assertEquals("Movies: UK · Sky Sports|UK · News|UK · Sports: UK · Boxing, UK · NFL", layout(one))
+        assertEquals(listOf("UK · Sky Sports"), one.channelsIn("__section:Movies", emptySet()).map { it.name })
+        assertTrue("UK · Sky Sports" !in one.channelsIn(section, emptySet()).map { it.name })
+        assertEquals(4, one.channels.size)
+        assertTrue(one.isMoved("UK · Sky Sports") && !one.isMoved("UK · NFL"))
+        assertEquals(emptyMap(), one.afterMoving("UK · Sky Sports", null))
+
+        // A whole section: every group in it. Its old id is gone.
+        val all = with(catalog.afterMoving(section, "Sports"))
+        assertEquals("Sports: UK · Boxing, UK · NFL, UK · Sky Sports|UK · News", layout(all))
+        assertTrue(!all.has(section) && all.has("__section:Sports") && all.has("UK · NFL"))
+        assertEquals(emptyMap(), all.afterMoving("__section:Sports", null))
+
+        // Hidden sections aren't offered: the group would disappear.
+        assertTrue("Movies" !in with(emptyMap(), setOf("__section:Movies")).moveTargets("UK · NFL"))
     }
 
     @Test

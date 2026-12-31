@@ -63,8 +63,8 @@ struct LiveTVView: View {
                     }
 
                     SectionHeader("Categories")
-                    if model.hiddenCategories.isEmpty {
-                        Text("Touch and hold a category to hide it.")
+                    if model.hiddenCategories.isEmpty && model.movedCategories.isEmpty {
+                        Text("Touch and hold a category to move it to another one, or hide it.")
                             .font(.footnote).foregroundStyle(Brand.secondary)
                             .padding(.horizontal, 20).padding(.bottom, 8)
                     }
@@ -72,7 +72,7 @@ struct LiveTVView: View {
                         ForEach(categories) { c in
                             NavigationLink(value: Route.guide(c.id)) { CategoryTile(name: c.name, count: c.count) }
                                 .buttonStyle(.plain)
-                                .hideCategoryMenu(c)
+                                .categoryMenu(c)
                         }
                     }
                     .padding(.horizontal, 18)
@@ -88,13 +88,13 @@ struct LiveTVView: View {
 }
 
 extension View {
-    /// Touch and hold: hide this group or section (not All channels or Favorites). Settings shows it again.
-    func hideCategoryMenu(_ category: ChannelCategory) -> some View {
-        modifier(HideCategoryMenu(category: category))
+    /// Touch and hold: move this group or section to another section, or hide it (not All channels or Favorites).
+    func categoryMenu(_ category: ChannelCategory) -> some View {
+        modifier(CategoryMenu(category: category))
     }
 }
 
-private struct HideCategoryMenu: ViewModifier {
+private struct CategoryMenu: ViewModifier {
     @Environment(AppModel.self) private var model
     var category: ChannelCategory
 
@@ -103,6 +103,19 @@ private struct HideCategoryMenu: ViewModifier {
             content
         } else {
             content.contextMenu {
+                Menu {
+                    if model.catalog.isMoved(category.id) {
+                        Button("Back to where it was") { model.moveCategory(category.id, to: nil) }
+                    }
+                    if model.catalog.canStandAlone(category.id) {
+                        Button("On its own") { model.moveCategory(category.id, to: "") }
+                    }
+                    ForEach(model.catalog.moveTargets(for: category.id), id: \.self) { section in
+                        Button(section) { model.moveCategory(category.id, to: section) }
+                    }
+                } label: {
+                    Label(category.isSection ? "Move all its groups to" : "Move to", systemImage: "folder")
+                }
                 Button(role: .destructive) { model.hideCategory(category.id) } label: {
                     Label("Hide \(category.isSection ? "section" : "category")", systemImage: "eye.slash")
                 }

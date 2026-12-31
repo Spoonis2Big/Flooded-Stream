@@ -24,7 +24,8 @@ public partial class MainViewModel
     private TmdbClient? _tmdb;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLiveSection), nameof(IsMoviesSection), nameof(IsSeriesSection), nameof(IsVodSection))]
+    [NotifyPropertyChangedFor(nameof(IsLiveSection), nameof(IsMoviesSection), nameof(IsSeriesSection), nameof(IsVodSection),
+        nameof(ShowsLiveList), nameof(ShowsVodCategories), nameof(LibraryTitle))]
     private LibrarySection _section;
 
     public bool IsLiveSection { get => Section == LibrarySection.Live; set { if (value) Section = LibrarySection.Live; } }
@@ -56,15 +57,9 @@ public partial class MainViewModel
     [ObservableProperty] private Season? _selectedSeason;
     [ObservableProperty] private string _playButtonText = "Play";
 
-    public string LibraryTitle => ActiveVodCategory?.Name ?? (Section == LibrarySection.Series ? "Series" : "Movies");
+    public string LibraryTitle => IsSearching ? $"{SectionName} matching “{SearchText.Trim()}”"
+        : ActiveVodCategory?.Name ?? (Section == LibrarySection.Series ? "Series" : "Movies");
     public string SectionName => Section == LibrarySection.Series ? "Series" : "Movies";
-
-    public string SearchHint => Section switch
-    {
-        LibrarySection.Movies => "Search movies  (Ctrl+F)",
-        LibrarySection.Series => "Search series  (Ctrl+F)",
-        _ => "Search channels and shows  (Ctrl+F)",
-    };
 
     /// <summary>
     /// Called after a playlist loads. An Xtream login gets the full library (posters, plots, seasons)
@@ -77,14 +72,19 @@ public partial class MainViewModel
             ? new XtreamLibrary(_http, account)
             : playlistLibrary;
         _catalogs.Clear();
+        _catalogLoads.Clear();
+        ResetSearchable();
         if (IsVodSection) _ = ShowCatalogAsync();
     }
 
     partial void OnSectionChanged(LibrarySection value)
     {
         OnPropertyChanged(nameof(SectionName));
-        OnPropertyChanged(nameof(SearchHint));
-        SearchText = "";
+        if (!_openingResult)
+        {
+            _pendingVod = null;
+            SearchText = "";
+        }
         if (value == LibrarySection.Live)
         {
             IsLibraryVisible = false;
@@ -114,6 +114,41 @@ public partial class MainViewModel
         IsRecordingsVisible = false;
     }
 
+    private readonly Dictionary<VodKind, Task<VodCatalog>> _catalogLoads = [];
+
+    /// <summary>
+    /// All movies or all series, downloaded once (the library page and search ask for the same). The provider's API may
+    /// be blocked, empty or not Xtream after all: then the playlist's own entries are used.
+    /// </summary>
+    private async Task<VodCatalog> CatalogAsync(VodKind kind)
+    {
+        if (_catalogs.TryGetValue(kind, out var loaded)) return loaded;
+        if (!_catalogLoads.TryGetValue(kind, out var load)) _catalogLoads[kind] = load = LoadAsync(_library!, _playlistLibrary);
+        try
+        {
+            var catalog = await load;
+            if (_catalogLoads.GetValueOrDefault(kind) == load) _catalogs[kind] = catalog; // not when another playlist was loaded since
+            return catalog;
+        }
+        catch when (_catalogLoads.GetValueOrDefault(kind) == load)
+        {
+            _catalogLoads.Remove(kind); // tried again next time
+            throw;
+        }
+
+        async Task<VodCatalog> LoadAsync(IVodLibrary library, PlaylistLibrary? playlist)
+        {
+            var fallback = library is XtreamLibrary && playlist is { IsEmpty: false } ? playlist : null;
+            try
+            {
+                var catalog = await library.LoadAsync(kind);
+                if (catalog.Items.Count > 0 || fallback is null) return catalog;
+            }
+            catch (Exception) when (fallback is not null) { }
+            return await fallback.LoadAsync(kind);
+        }
+    }
+
     private async Task ShowCatalogAsync()
     {
         var section = Section;
@@ -132,27 +167,15 @@ public partial class MainViewModel
         }
 
         VodCatalog catalog;
-        if (!_catalogs.TryGetValue(kind, out catalog!))
+        if (!_catalogs.ContainsKey(kind)) LibraryMessage = $"Loading {noun}…";
+        try
         {
-            LibraryMessage = $"Loading {noun}…";
-            try
-            {
-                catalog = await _library.LoadAsync(kind);
-                if (catalog.Items.Count == 0 && _library is XtreamLibrary && _playlistLibrary is { IsEmpty: false })
-                    catalog = await _playlistLibrary.LoadAsync(kind);
-            }
-            catch (Exception ex)
-            {
-                // The provider's API may be blocked or not Xtream after all: fall back to the playlist's entries.
-                if (_playlistLibrary is { IsEmpty: false } && _library is XtreamLibrary)
-                    catalog = await _playlistLibrary.LoadAsync(kind);
-                else
-                {
-                    if (Section == section) LibraryMessage = $"Couldn't load {noun}: {ex.Message}";
-                    return;
-                }
-            }
-            _catalogs[kind] = catalog;
+            catalog = await CatalogAsync(kind);
+        }
+        catch (Exception ex)
+        {
+            if (Section == section) LibraryMessage = $"Couldn't load {noun}: {ex.Message}";
+            return;
         }
 
         if (Section != section) return; // the user switched sections while this was loading
@@ -178,6 +201,7 @@ public partial class MainViewModel
         var view = new ListCollectionView(_libraryItems) { Filter = VodFilter };
         LibraryView = view;
         ActiveVodCategory = all;
+        OpenPendingVod();
 
         LibraryMessage = _libraryItems.Count > 0 ? null
             : _library is PlaylistLibrary
@@ -188,14 +212,13 @@ public partial class MainViewModel
     private bool VodFilter(object o)
     {
         var item = (VodItem)o;
-        var inCategory = ActiveVodCategory?.Kind switch
+        if (IsSearching) return MatchesSearch(item); // in every category
+        return ActiveVodCategory?.Kind switch
         {
             null or CategoryKind.All => true,
             CategoryKind.Favorites => _recentlyAdded.Contains(item), // "Recently added"
             _ => ActiveVodCategory.Group is { } id && item.InCategory(id),
         };
-        return inCategory && (string.IsNullOrWhiteSpace(SearchText)
-                              || item.Name.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase));
     }
 
     partial void OnActiveVodCategoryChanged(CategoryItem? value)

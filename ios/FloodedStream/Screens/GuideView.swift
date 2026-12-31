@@ -7,7 +7,8 @@ struct GuideView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var category: String
+    /// The category last picked. It may be gone since: hidden, or a section whose groups were moved away.
+    @State private var chosen: String
     @State private var query = ""
     /// Minutes the timeline has been moved forward from its start.
     @State private var shift: Double = 0
@@ -18,8 +19,10 @@ struct GuideView: View {
     private let windowHours: Double = 12
 
     init(initialCategory: String) {
-        _category = State(initialValue: initialCategory)
+        _chosen = State(initialValue: initialCategory)
     }
+
+    private var category: String { model.categoriesWithGroups.contains { $0.id == chosen } ? chosen : ChannelCategory.all }
 
     private var perMinute: CGFloat { sizeClass == .regular ? 4 : 3.2 }
 
@@ -54,7 +57,7 @@ struct GuideView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Menu {
-                    Picker("Category", selection: $category) {
+                    Picker("Category", selection: Binding(get: { category }, set: { chosen = $0 })) {
                         ForEach(model.categoriesWithGroups) { c in
                             Text("\(c.parent == nil ? "" : "›  ")\(c.name)  ·  \(c.count)").tag(c.id)
                         }
@@ -77,9 +80,11 @@ struct GuideView: View {
         if let section {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Pill(title: "All \(section.name)", selected: category == section.id) { category = section.id }
+                    Pill(title: "All \(section.name)", selected: category == section.id) { chosen = section.id }
+                        .categoryMenu(section)
                     ForEach(model.catalog.subcategories(of: section.id)) { g in
-                        Pill(title: "\(g.name)  \(g.count)", selected: category == g.id) { category = g.id }
+                        Pill(title: "\(g.name)  \(g.count)", selected: category == g.id) { chosen = g.id }
+                            .categoryMenu(g)
                     }
                 }
                 .padding(.horizontal, 14)

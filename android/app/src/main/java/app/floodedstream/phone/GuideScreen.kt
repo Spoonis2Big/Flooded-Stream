@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.floodedstream.LiveState
 import app.floodedstream.core.Channel
+import app.floodedstream.core.ChannelCategory
 import app.floodedstream.core.Programme
 import app.floodedstream.ui.Brand
 import app.floodedstream.ui.GlassCircle
@@ -70,7 +71,9 @@ private const val WindowHours = 12L
 /** The full TV guide for one category: channels down the side, a shared horizontally-scrolling timeline. */
 @Composable
 fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: PhoneContext) {
-    var category by rememberSaveable { mutableStateOf(initialCategory) }
+    var chosen by rememberSaveable { mutableStateOf(initialCategory) }
+    // The chosen one may be gone: hidden, or a section whose groups were moved away.
+    val category = if (state.catalog.has(chosen)) chosen else ChannelCategory.ALL
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     val categories = state.categoriesWithGroups()
@@ -98,7 +101,7 @@ fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: Ph
                         categories.forEach { c ->
                             DropdownMenuItem(
                                 text = { Text("${if (c.parent != null) "›  " else ""}${c.name}  ·  ${c.count}", color = if (c.id == category) Brand.Accent else Color.White) },
-                                onClick = { category = c.id; menu = false },
+                                onClick = { chosen = c.id; menu = false },
                             )
                         }
                     }
@@ -108,8 +111,8 @@ fun GuideScreen(state: LiveState, now: Instant, initialCategory: String, ctx: Ph
         SearchCapsule(query, { query = it }, Modifier.padding(horizontal = 18.dp, vertical = 6.dp), placeholder = "Search by program name")
         if (section != null) {
             LazyRow(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = section.id) { Pill("All ${section.name}", category == section.id, { category = section.id }) }
-                items(state.catalog.subcategories(section.id), key = { it.id }) { g -> Pill(g.name, category == g.id, { category = g.id }, count = g.count) }
+                item(key = section.id) { Pill("All ${section.name}", category == section.id, { chosen = section.id }, onLongClick = { ctx.categoryMenu(section.id) }) }
+                items(state.catalog.subcategories(section.id), key = { it.id }) { g -> Pill(g.name, category == g.id, { chosen = g.id }, count = g.count, onLongClick = { ctx.categoryMenu(g.id) }) }
             }
         }
         TimeHeader(windowStart, now, scroll)

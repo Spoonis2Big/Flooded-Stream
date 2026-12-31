@@ -15,7 +15,8 @@ Sections along the top (**▲** from the top of a list, or **Back**, gets there;
 - **Live TV**: categories on the left (Search, All channels, Favorites, then sections and groups A–Z, with counts),
   channels on the right with number, logo, what's on now and a progress bar. Look-alike groups ("Sports HD",
   "Sports (Backup)") are merged, and groups are folded into sections (Sports, News, Kids…); **OK** on a section
-  shows its groups. **OK** on a channel plays, **\*** adds or removes a favorite; **\*** on a category hides it.
+  shows its groups. **OK** on a channel plays, **\*** adds or removes a favorite; **\*** on a category opens a menu
+  to hide it or move it to another section.
   Search finds channels by name or by the programme on now.
 - **TV Guide**: a grid of the category chosen in Live TV, 2 hours across, with the now-line and the focused
   programme's details. **◀ ▶** programmes, **▲ ▼** channels, **◀◀ ▶▶** page, **Replay** back to now, **OK** watches.
@@ -23,8 +24,9 @@ Sections along the top (**▲** from the top of a list, or **Back**, gets there;
   hides one), as poster grids, newest first. A movie opens
   its details with **Play** or **Resume from 12:34**; a series opens its seasons and episodes (with how far each was
   watched). The next episode starts by itself when one ends.
+- **Search**: channels, what's on now, movies and series at once, with what was found per kind on the left.
 - **Settings**: Xtream Codes login or M3U playlist URL, whether the app opens by playing the last channel, and
-  showing hidden categories again.
+  showing hidden categories again and putting moved ones back.
 
 While watching live TV: **▲ ▼** change channel, **\*** shows the channel banner (now / next with progress),
 **Replay** goes back to the previous channel, **Back** returns to the list on the channel you were watching.
@@ -103,6 +105,7 @@ with made-up guide data, movies and series, all playing public test streams.
 | `components/LiveScreen`, `ChannelListItem` | Live TV: categories, search, channel rows with now playing |
 | `components/GuideScreen` | TV guide grid |
 | `components/VodScreen`, `PosterItem` | Movies / Series poster grids |
+| `components/SearchScreen` | Search across channels, movies and series |
 | `components/VodDetailsScreen`, `EpisodeItem` | Movie or series details, seasons and episodes |
 | `components/InfoBanner` | Channel banner over live TV |
 | `components/SetupScreen` | Settings: Xtream login / M3U URL, start-up option |
