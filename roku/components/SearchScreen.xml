@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search in everything at once: the box and what it found per kind (Channels, Movies, Series) on the left, the
+     channels or posters found on the right. -->
+<component name="SearchScreen" extends="Group">
+    <interface>
+        <!-- In: "All channels" (see fsBuildCatalog). -->
+        <field id="channels" type="node" onChange="onChannelsChange" />
+        <!-- In: settings to search movies and series with; setting them clears the search. -->
+        <field id="settings" type="assocarray" onChange="onSettingsChange" />
+        <!-- Out: the movie or series chosen. -->
+        <field id="openItem" type="node" alwaysNotify="true" />
+        <!-- Out: { list, index } when a channel is chosen. -->
+        <field id="playRequest" type="assocarray" alwaysNotify="true" />
+        <!-- Back from the player: reveal({ list, index }) -->
+        <function name="reveal" />
+    </interface>
+    <children>
+        <Poster translation="[60,140]" width="560" height="880" uri="pkg:/images/ui/round18.9.png" blendColor="0x1C1C1EFF" />
+        <MarkupList id="rows" translation="[80,160]" itemComponentName="PillItem" itemSize="[520,70]" itemSpacing="[0,6]" numRows="4"
+            vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" />
+
+        <Label id="heading" translation="[670,136]" width="1170" height="56" font="font:LargeBoldSystemFont" color="0x8E8E93FF" />
+        <MarkupList id="channelList" translation="[660,200]" itemComponentName="ChannelListItem" itemSize="[1180,104]" itemSpacing="[0,6]"
+            numRows="7" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" visible="false" />
+        <MarkupGrid id="grid" translation="[660,200]" itemComponentName="PosterItem" itemSize="[216,400]" itemSpacing="[25,20]"
+            numColumns="5" numRows="2" vertFocusAnimationStyle="floatingFocus" drawFocusFeedback="false" visible="false" />
+        <Label id="empty" translation="[670,220]" width="1160" wrap="true" font="font:MediumSystemFont" color="0x8E8E93FF" />
+
+        <Label translation="[80,1030]" width="1760" font="font:SmallestSystemFont" color="0x8E8E93FF"
+            text="OK  search / open       Left / Right  kinds or results       Up at the top  tabs" />
+    </children>
+    <script type="text/brightscript" uri="SearchScreen.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Util.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/TitleCleaner.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Xtream.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Epg.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Categories.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/Catalog.brs" />
+    <script type="text/brightscript" uri="pkg:/components/lib/EpgClient.brs" />
+</component>

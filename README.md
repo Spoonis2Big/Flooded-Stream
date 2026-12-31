@@ -53,7 +53,11 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
   open a section to pick one of its groups. Categories are listed A–Z under All channels and Favorites, channels
   stay in the provider's order and movies and series are newest first. Hide a category you never watch (touch and
   hold it on the phone, hold OK on Android TV, **\*** on Roku, right-click on Windows); Settings lists hidden ones to
-  show again. The rules are in `CategoryRules` (C#, Kotlin, Swift) and `Categories.brs`, tested against
+  show again.
+- **Sort live categories your way** (all apps): the same menu that hides a live TV category also moves it. Take
+  "UK · Sky Sports" out of `UK · Sports` and put it in any other broad section (`UK · Entertainment`, `Movies`…), or
+  leave it on its own; moving a section moves all its groups. **Back to where it was** undoes it. Whole groups move,
+  not single channels, and each device remembers its own moves. The rules are in `CategoryRules` (C#, Kotlin, Swift) and `Categories.brs`, tested against
   `samples/category-cases.tsv`.
 - **Movie and series details from TMDB** (all apps, optional): with your own free key from themoviedb.org (sign up, then Settings › API), a movie or series you open gets the poster, plot, genre, cast, director, running time, year and rating your provider left out. The provider's own details always win; TMDB only fills the blanks, and a title is matched only when the name (and year, if known) agree. The key goes in the settings panel (Windows), Settings › Movie & Series Details (Android, iPhone and iPad) or Settings › Movie details from TMDB (Roku). This product uses the TMDB API but is not endorsed or certified by TMDB.
 - Xtream Codes login, converted to the provider's M3U and XMLTV URLs
@@ -85,8 +89,7 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
   It shows the category chosen in the sidebar and follows the search. Audio keeps playing while the guide is open.
 - **Categories first** (Windows): the sidebar opens on All channels, Favorites, then sections and groups A–Z (with
   counts). Pick one to see its channels; a section's groups show as pills above its channels. Right-click a category to
-  hide it; ⚙ › Hidden categories shows it again; **‹** or **Backspace** goes back. Searching from the category
-  list searches every channel.
+  hide or move it; ⚙ › Hidden categories shows a hidden one again; **‹** or **Backspace** goes back.
 - **DVR recording** (no extra software needed; uses libVLC):
   - **Record now**: the ● button in the player (or **R**) records the current programme, from 1 min before to
     2 min after its guide times. Without guide data it records until you stop it (max 4 hours).
@@ -103,12 +106,15 @@ That writes `dist\FloodedStream-win-x64.zip` (about 110 MB). To run it on anothe
     comes from the provider's API: categories, posters, ratings, plots, cast, and seasons with episodes.
   - With a plain M3U playlist, entries at `…/movie/…` and `…/series/…` URLs are used instead; episodes are grouped
     into shows from names like `Show S01E02`. These entries no longer clutter the Live TV list.
-  - Categories include **Recently added**; search filters the poster grid.
+  - Categories include **Recently added**; search filters the poster grid too.
   - The player gets a seek bar, pause/play and skip buttons (**Space**, **←** 10 s, **→** 30 s), and resumes movies,
     episodes and recordings where you left off ("Resume from 12:34"). **Esc** returns to the library.
   - No provider to test with? Run `python samples/mock-xtream.py` and sign in with server
     `http://127.0.0.1:8765`, username `demo`, password `demo`.
-- Search (by channel or programme) and favorites
+- **One search for everything** (all apps): channels, what's on now, movies and series together. On Windows the
+  search box works from every section and lists what it finds under Channels, Movies and Series; on Android TV and
+  Roku there's a **Search** tab; on phones and tablets it's the search button.
+- Favorites
 - Playback via libVLC (HLS, MPEG-TS and most other formats)
 - Keyboard: **PgUp/PgDn** change channel, **G** guide, **R** record / recordings, **F11** full screen, **Esc** exit full screen/guide, **M** mute, **Ctrl+F** search
 - Command line: `--playlist <url|file>`, `--epg <url|file>`, `--show-guide`

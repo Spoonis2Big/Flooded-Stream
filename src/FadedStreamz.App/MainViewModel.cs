@@ -320,15 +320,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Builds the category list: All, Favorites, then sections and groups A–Z (see <see cref="ChannelCatalog"/>).
     /// Look-alike groups were already merged by <see cref="Duplicates.MergeChannels"/>. Hidden categories are left
-    /// out, and so are their channels, except from Favorites.
+    /// out, and so are their channels, except from Favorites. The category that was open stays open.
     /// </summary>
     private void RebuildCategories()
     {
+        var openKey = IsBrowsingCategories ? null : ActiveCategory?.Key;
+        var openFavorites = !IsBrowsingCategories && ActiveCategory == _favoritesCategory;
         Categories.Clear();
 
         // A playlist without groups gets no "Uncategorized" category: it would be the same as All channels.
         var groups = _channels.Any(c => c.Group is not null) ? _channels.Select(GroupOf) : Enumerable.Empty<string>();
-        _catalog = new ChannelCatalog(groups, _settings.HiddenCategories.ToHashSet(StringComparer.Ordinal));
+        _catalog = new ChannelCatalog(groups, _settings.HiddenCategories.ToHashSet(StringComparer.Ordinal), _settings.MovedCategories);
         var counts = _channels.GroupBy(GroupOf).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 
         _allCategory.Count = _channels.Count(c => !_catalog.IsHidden(GroupOf(c)));
@@ -353,10 +355,47 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Categories.Add(section);
         }
 
-        ActiveCategory = _allCategory;
+        var open = openFavorites ? _favoritesCategory
+            : openKey is null ? null
+            : Categories.Concat(Categories.SelectMany(c => c.Children)).FirstOrDefault(c => c.Key == openKey);
         SelectedCategory = null;
-        IsBrowsingCategories = true;
+        ActiveCategory = open ?? _allCategory;
+        IsBrowsingCategories = open is null;
+        ChannelsView?.Refresh(); // what is hidden may have changed, even with the same category open
         RebuildHiddenList();
+        UpdateSearchResults();
+    }
+
+    /// <summary>
+    /// Where a live TV category can be moved to: what to call it, and the section for <see cref="MoveCategory"/>.
+    /// Empty for movie and series categories, which the provider's categories are kept for.
+    /// </summary>
+    public IReadOnlyList<(string Label, string? Section)> MoveChoices(CategoryItem item)
+    {
+        if (item.Key is null || VodCategories.Contains(item)) return [];
+        var choices = new List<(string, string?)>();
+        if (_catalog.IsMoved(item.Key)) choices.Add(("Back to where it was", null));
+        if (_catalog.CanStandAlone(item.Key)) choices.Add(($"On its own, outside {item.Parent?.Name}", ""));
+        choices.AddRange(_catalog.MoveTargets(item.Key).Select(s => (s, (string?)s)));
+        return choices;
+    }
+
+    /// <summary>
+    /// Moves a live TV category, or all groups of a section, to another section ("": on its own; null: back to where
+    /// it was sorted by itself).
+    /// </summary>
+    public void MoveCategory(CategoryItem item, string? section)
+    {
+        if (item.Key is null) return;
+        _settings.MovedCategories = _catalog.AfterMoving(item.Key, section);
+        _settings.Save();
+        RebuildCategories();
+        Status = section switch
+        {
+            null => $"“{item.Name}” is back where it was.",
+            "" => $"“{item.Name}” is now on its own in the category list.",
+            _ => $"Moved “{item.Name}” to “{section}”.",
+        };
     }
 
     /// <summary>Opens a category from the pills above a section's channels.</summary>
@@ -377,6 +416,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var kind = Section == LibrarySection.Series ? VodKind.Series : VodKind.Movie;
             _settings.HiddenVodCategories.Add($"{kind}:{item.Key}");
             _settings.Save();
+            ResetSearchable();
             _ = ShowCatalogAsync();
         }
         else
@@ -396,6 +436,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             _settings.HiddenVodCategories.Remove(item.Key);
             _settings.Save();
+            ResetSearchable();
             if (IsVodSection) _ = ShowCatalogAsync();
             RebuildHiddenList();
         }
@@ -566,31 +607,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsBrowsingCategories = true;
     }
 
-    partial void OnSearchTextChanged(string value)
-    {
-        if (Section != LibrarySection.Live)
-        {
-            LibraryView?.Refresh();
-            return;
-        }
-
-        // Searching from the category list searches every channel.
-        if (!string.IsNullOrWhiteSpace(value) && IsBrowsingCategories && _channels.Count > 0)
-        {
-            ActiveCategory = _allCategory;
-            IsBrowsingCategories = false;
-        }
-        ChannelsView?.Refresh();
-    }
-
     private bool Filter(object o)
     {
         var item = (ChannelItem)o;
+        if (IsSearching) return MatchesSearch(item); // in every category
         if (ActiveCategory is not null && !ActiveCategory.Includes(item)) return false;
-        if (ActiveCategory?.Kind == CategoryKind.All && _catalog.IsHidden(GroupOf(item))) return false;
-        return string.IsNullOrWhiteSpace(SearchText)
-               || item.Name.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase)
-               || (item.NowTitle?.Contains(SearchText.Trim(), StringComparison.CurrentCultureIgnoreCase) ?? false);
+        return ActiveCategory?.Kind != CategoryKind.All || !_catalog.IsHidden(GroupOf(item));
     }
 
     [RelayCommand]

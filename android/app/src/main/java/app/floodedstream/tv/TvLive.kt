@@ -23,7 +23,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -57,11 +60,13 @@ fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: B
         state.visibleChannels(now)
     }
     val first = remember { FocusRequester() }
+    var menu by remember { mutableStateOf<String?>(null) }
+    menu?.let { TvCategoryMenu(state.catalog, it, actions) { menu = null } }
     LaunchedEffect(focusContent, channels.isNotEmpty()) { if (focusContent && channels.isNotEmpty()) runCatching { first.requestFocus() } }
 
     Row(Modifier.fillMaxSize().padding(top = 84.dp)) {
         Column(Modifier.padding(start = TvSide, bottom = 27.dp).width(270.dp).fillMaxHeight().tvPanel(RoundedCornerShape(20.dp)).padding(12.dp)) {
-            SearchField(state.query, actions::setQuery, placeholder = "Search")
+            SearchField(state.query, actions::setQuery, placeholder = "Search channels")
             Spacer(Modifier.height(8.dp))
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // The chosen section (or the section of the chosen group) opens to show its groups under it.
@@ -73,11 +78,8 @@ fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: B
                         selected = c.id == selected && state.query.isBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         focusedScale = 1.02f,
-                        // Hold OK: hide the category (Settings shows it again).
-                        onLongClick = if (c.isBuiltIn) null else ({
-                            if (c.id == selected || c.id == open) actions.openCategory(ChannelCategory.ALL)
-                            actions.hideCategory(c.id)
-                        }),
+                        // Hold OK: move the category to another section, or hide it.
+                        onLongClick = if (c.isBuiltIn) null else ({ menu = c.id }),
                     ) {
                         Row(Modifier.padding(start = if (c.parent != null) 30.dp else 16.dp, end = 16.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(c.name, style = Type.Callout, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -86,7 +88,7 @@ fun TvLive(state: LiveState, now: Instant, actions: LiveActions, focusContent: B
                     }
                 }
             }
-            Text("Hold OK on a category to hide it", style = Type.Footnote, color = Brand.Secondary, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+            Text("Hold OK on a category to move or hide it", style = Type.Footnote, color = Brand.Secondary, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = TvSide)) {
             when {

@@ -66,6 +66,12 @@ object CategoryRules {
         "Entertainment" to setOf("entertainment", "general", "variety", "drama", "comedy", "lifestyle", "reality", "shows", "24/7"),
     )
 
+    /** The broad sections, without a country, in the order they are offered. */
+    val sectionNames: List<String> = sections.map { it.first }
+
+    /** The country in front of a group or section ("UK" for "UK · Sports"), or null. */
+    fun country(name: String): String? = name.indexOf(" · ").let { if (it > 0) name.substring(0, it) else null }
+
     /**
      * The section a live TV group belongs in ("Sports", or "US · Sports" when the group has a country in front), or
      * null when no keyword matches.

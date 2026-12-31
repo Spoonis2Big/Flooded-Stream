@@ -13,6 +13,9 @@ public sealed class AppSettings
     /// <summary>Hidden live TV categories: group names, and "section:" keys for whole sections.</summary>
     public List<string> HiddenCategories { get; set; } = [];
 
+    /// <summary>Live TV groups the user moved: group name → the section it's in now ("": on its own).</summary>
+    public Dictionary<string, string> MovedCategories { get; set; } = [];
+
     /// <summary>Hidden movie and series categories: "Movie:&lt;id&gt;" or "Series:&lt;id&gt;".</summary>
     public List<string> HiddenVodCategories { get; set; } = [];
     public int Volume { get; set; } = 80;

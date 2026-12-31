@@ -1,6 +1,11 @@
 package app.floodedstream
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createComposeRule
 import app.floodedstream.core.Channel
 import app.floodedstream.core.ChannelCatalog
 import app.floodedstream.core.ChannelCategory
@@ -19,10 +24,15 @@ import app.floodedstream.phone.PhoneShell
 import app.floodedstream.phone.Route
 import app.floodedstream.phone.Tab
 import app.floodedstream.phone.VodPlayerScreen
+import app.floodedstream.tv.TvCategoryMenu
+import app.floodedstream.tv.TvSearch
 import app.floodedstream.tv.TvSection
 import app.floodedstream.tv.TvShell
+import app.floodedstream.ui.Brand
+import app.floodedstream.ui.CategoryMenu
 import app.floodedstream.ui.FloodedTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -214,6 +224,31 @@ class ScreenshotTests {
 
     @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
     fun tvVodPlayer() = shot("tv_vod_player") { Tv(v = vod.copy(playback = VodPlayback(progress[0], progress[0].positionMs))) }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvSearch() = shot("tv_search") {
+        Box(Modifier.background(Brand.Bg)) { TvSearch("ha", {}, state, vod, now, LiveActions.None, VodActions.None) }
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvSearchTab() = shot("tv_search_tab") { Tv(section = TvSection.Search, focus = false) }
+
+    /** Several groups in "UK · Sports", so there is something to move out of it. */
+    private val sections = ChannelCatalog(listOf("Sky Sports", "NFL", "Boxing").map { Channel(it, "s:$it", "UK · $it") })
+
+    @get:Rule val compose = createComposeRule()
+
+    /** Like [shot], for something that opens in a dialog. */
+    private fun dialogShot(name: String, content: @Composable () -> Unit) {
+        compose.setContent { FloodedTheme(content) }
+        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test @Config(qualifiers = "w393dp-h852dp-xxhdpi")
+    fun phoneCategoryMenu() = dialogShot("phone_category_menu") { CategoryMenu(sections, "UK · Sky Sports", LiveActions.None) {} }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun tvCategoryMenu() = dialogShot("tv_category_menu") { TvCategoryMenu(sections, "UK · Sky Sports", LiveActions.None) {} }
 
     private val multiview = Multiview(listOf(channels[0], channels[4], channels[2], null), audio = 1)
 

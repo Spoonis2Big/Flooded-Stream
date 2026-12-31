@@ -7,6 +7,7 @@
 '     <section>         (id "section")    -> copies of the channels of its groups, followed in root by
 '       <group>         (id "group", parent = the section's title), each of those groups
 ' Groups are folded into sections by keyword (see fsCatSection in Categories.brs) when a section gets two or more.
+' Groups the user moved (moved: group name -> section, "" = on its own) go there instead, even if they are the only one.
 ' Every category node has a "key" field: the group's name, or "section:<title>", as kept in the hidden list.
 ' Hidden categories (a set of keys) are left out, with their channels, except from Favorites.
 '
@@ -21,8 +22,9 @@
 '   info      ContentNode with isFavorite, epgState ("" | "queued" | "loading" | "done" | "failed"),
 '             programmes (see Epg.brs) and streamId
 
-function fsBuildCatalog(channels as Object, favoriteUrls as Object, hidden = invalid as Dynamic) as Object
+function fsBuildCatalog(channels as Object, favoriteUrls as Object, hidden = invalid as Dynamic, moved = invalid as Dynamic) as Object
     if hidden = invalid then hidden = {}
+    if moved = invalid then moved = {}
     favorites = {}
     favorites.SetModeCaseSensitive()
     for each url in favoriteUrls
@@ -40,7 +42,7 @@ function fsBuildCatalog(channels as Object, favoriteUrls as Object, hidden = inv
             groupNames.Push(group)
         end if
     end for
-    layout = fsCatalogLayout(groupNames, hidden)
+    layout = fsCatalogLayout(groupNames, hidden, moved)
     sectionOf = layout.sectionOf
 
     root = CreateObject("roSGNode", "ContentNode")
@@ -84,34 +86,69 @@ function fsBuildCatalog(channels as Object, favoriteUrls as Object, hidden = inv
         if info.isFavorite then fav.AppendChild(node.Clone(false))
     end for
 
-    for each entry in layout.top
-        if entry.isSection then
-            node = CreateObject("roSGNode", "ContentNode")
-            node.SetFields({ id: "section", title: entry.name })
-            node.AddFields({ key: "section:" + entry.name, parent: "" })
-            for each group in entry.groups
-                for each channel in groups[group].GetChildren(-1, 0)
-                    node.AppendChild(channel.Clone(false))
-                end for
-            end for
-            root.AppendChild(node)
-            for each group in entry.groups
-                root.AppendChild(groups[group])
-            end for
-        else
-            root.AppendChild(groups[entry.name])
-        end if
-    end for
+    root.AddFields({ groupNames: groupNames })
+    fsCatalogArrange(root, groups, layout)
     return root
 end function
 
-' Where the groups go: { sectionOf: group -> section (sections of two or more groups), top: the entries A-Z, each
+' Lists the groups and sections in root, after All channels and Favorites, as layout has them. groups: name -> node.
+' Section nodes already in root are used again when their groups are the same: copying channels takes time.
+sub fsCatalogArrange(root as Object, groups as Object, layout as Object)
+    old = {}
+    old.SetModeCaseSensitive()
+    for each node in root.GetChildren(-1, 0)
+        if node.id = "section" then old[node.title] = node
+    end for
+    builtIn = 0
+    while builtIn < root.GetChildCount() and root.GetChild(builtIn).key = ""
+        builtIn = builtIn + 1
+    end while
+    root.RemoveChildrenIndex(root.GetChildCount() - builtIn, builtIn)
+
+    for each entry in layout.top
+        if entry.isSection then
+            names = FormatJson(entry.groups)
+            node = old[entry.name]
+            if node = invalid or node.groupsInside <> names then
+                node = CreateObject("roSGNode", "ContentNode")
+                node.SetFields({ id: "section", title: entry.name })
+                node.AddFields({ key: "section:" + entry.name, parent: "", groupsInside: names })
+                for each group in entry.groups
+                    if groups[group] <> invalid then
+                        for each channel in groups[group].GetChildren(-1, 0)
+                            node.AppendChild(channel.Clone(false))
+                        end for
+                    end if
+                end for
+            end if
+            root.AppendChild(node)
+            for each group in entry.groups
+                if groups[group] <> invalid then
+                    groups[group].parent = entry.name
+                    root.AppendChild(groups[group])
+                end if
+            end for
+        else if groups[entry.name] <> invalid then
+            groups[entry.name].parent = ""
+            root.AppendChild(groups[entry.name])
+        end if
+    end for
+end sub
+
+' Where the groups go: { sectionOf: group -> section (sections of two or more groups, or with one moved there), top: the entries A-Z, each
 ' { name, isSection, groups: the section's shown groups A-Z } }. Hidden groups and sections are left out.
-function fsCatalogLayout(groupNames as Object, hidden as Object) as Object
+function fsCatalogLayout(groupNames as Object, hidden as Object, moved as Object) as Object
+    chosen = {} ' sections the user moved a group to
+    chosen.SetModeCaseSensitive()
     sectionGroups = {}
     sectionGroups.SetModeCaseSensitive()
     for each group in groupNames
-        section = fsCatSection(group)
+        if moved.DoesExist(group) then
+            section = moved[group]
+            chosen[section] = true
+        else
+            section = fsCatSection(group)
+        end if
         if section <> "" then
             if sectionGroups[section] = invalid then sectionGroups[section] = []
             sectionGroups[section].Push(group)
@@ -122,7 +159,7 @@ function fsCatalogLayout(groupNames as Object, hidden as Object) as Object
     top = []
     for each section in sectionGroups
         list = sectionGroups[section]
-        if list.Count() > 1 then
+        if list.Count() > 1 or chosen.DoesExist(section) then
             shown = []
             for each group in fsCatSortNames(list)
                 sectionOf[group] = section

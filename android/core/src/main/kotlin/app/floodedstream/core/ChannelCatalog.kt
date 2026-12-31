@@ -27,11 +27,20 @@ data class ChannelCategory(
  * Groups live channels the way every Flooded Stream app shows them: groups are folded into sections (see
  * [CategoryRules]), and sections and groups are listed A–Z, with channels in the provider's order. Categories in
  * [hidden] (group names or section ids) are left out, and so are their channels, except from Favorites.
+ *
+ * [moved] holds the groups the user put somewhere else: group name → section name, or "" for on its own. It wins over
+ * the keyword rules, and a section something was moved to shows even with that one group.
  */
-class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = emptySet()) {
+class ChannelCatalog(
+    val everyChannel: List<Channel>,
+    val hidden: Set<String> = emptySet(),
+    val moved: Map<String, String> = emptyMap(),
+) {
     private val byGroup: Map<String, List<Channel>> = everyChannel.groupBy { it.group ?: OTHER } // keeps first-seen order
     private val topLevel: List<ChannelCategory>
     private val children: Map<String, List<ChannelCategory>>
+    /** Group → the id of the section it is in, hidden ones too. */
+    private val sectionOf: Map<String, String>
 
     private val byUrl: Map<String, Channel> by lazy {
         HashMap<String, Channel>(everyChannel.size * 2).apply { for (c in everyChannel) for (url in c.streamUrls) put(url, c) }
@@ -47,10 +56,10 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
     val channels: List<Channel>
 
     init {
-        // Sections with at least two groups; a lone group stands on its own.
+        // Sections with at least two groups; a lone group stands on its own, unless the user moved it there.
         val sectionGroups = LinkedHashMap<String, MutableList<String>>()
-        for (g in byGroup.keys) CategoryRules.section(g)?.let { sectionGroups.getOrPut(it) { ArrayList() } += g }
-        sectionGroups.entries.removeAll { it.value.size < 2 }
+        for (g in byGroup.keys) (moved[g] ?: CategoryRules.section(g))?.takeIf { it.isNotEmpty() }?.let { sectionGroups.getOrPut(it) { ArrayList() } += g }
+        sectionGroups.entries.removeAll { (_, list) -> list.size < 2 && list.none { it in moved } }
         val sectionOf = HashMap<String, String>()
         for ((s, list) in sectionGroups) for (g in list) sectionOf[g] = ChannelCategory.SECTION_PREFIX + s
 
@@ -72,6 +81,7 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
                 kids[id] = visible
             }
         }
+        this.sectionOf = sectionOf
         topLevel = CategoryRules.sortedAZ(top) { it.name }
         children = kids
         hiddenCategories = CategoryRules.sortedAZ(hiddenList) { it.name }
@@ -107,6 +117,38 @@ class ChannelCatalog(val everyChannel: List<Channel>, val hidden: Set<String> = 
 
     /** The section a group is listed under, if any. */
     fun parentOf(id: String): ChannelCategory? = topLevel.firstOrNull { it.isSection && children[it.id]?.any { c -> c.id == id } == true }
+
+    /** True when this playlist has the category and it isn't hidden. */
+    fun has(id: String): Boolean = id == ChannelCategory.ALL || id == ChannelCategory.FAVORITES || topLevel.any { it.id == id } || parentOf(id) != null
+
+    // ---------- moving categories ----------
+
+    /** The groups moved with a category: itself, or the groups shown in a section. */
+    private fun groupsOf(id: String): List<String> = children[id]?.map { it.id } ?: listOf(id)
+
+    /**
+     * The sections a category can be moved to: the broad ones of its own country, the broad ones without a country,
+     * then the others this playlist has, A–Z. The one it is in and hidden ones are left out.
+     */
+    fun moveTargets(id: String): List<String> {
+        val name = id.removePrefix(ChannelCategory.SECTION_PREFIX)
+        val current = if (id in children) id else sectionOf[id]
+        val names = LinkedHashSet<String>()
+        CategoryRules.country(name)?.let { c -> CategoryRules.sectionNames.mapTo(names) { "$c · $it" } }
+        names += CategoryRules.sectionNames
+        topLevel.filter { it.isSection }.mapTo(names) { it.name }
+        return names.filter { ChannelCategory.SECTION_PREFIX + it != current && ChannelCategory.SECTION_PREFIX + it !in hidden }
+    }
+
+    /** True for a group inside a section, which can be taken out to stand on its own. */
+    fun canStandAlone(id: String): Boolean = id !in children && id in sectionOf
+
+    /** True when the user moved this category (or a group in it), so it can go back to where it was sorted by itself. */
+    fun isMoved(id: String): Boolean = groupsOf(id).any { it in moved }
+
+    /** [from] once a category is moved to [section] ("": on its own; null: back to where the rules put it). */
+    fun afterMoving(id: String, section: String?, from: Map<String, String> = moved): Map<String, String> =
+        groupsOf(id).let { groups -> if (section == null) from - groups.toSet() else from + groups.associateWith { section } }
 
     fun channelsIn(categoryId: String, favorites: Set<String>): List<Channel> = when (categoryId) {
         ChannelCategory.ALL -> channels

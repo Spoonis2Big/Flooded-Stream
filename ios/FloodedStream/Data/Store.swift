@@ -93,6 +93,12 @@ enum Store {
         set { defaults.set(Array(newValue).sorted(), forKey: "hiddenCategories") }
     }
 
+    /// Live TV groups the user moved to another section: group name → section name (see ChannelCatalog.moved).
+    static var movedCategories: [String: String] {
+        get { defaults.dictionary(forKey: "movedCategories") as? [String: String] ?? [:] }
+        set { defaults.set(newValue, forKey: "movedCategories") }
+    }
+
     /// Movie and series categories the user hid: "Movie:<category id>" / "Series:<category id>".
     static var hiddenVodCategories: Set<String> {
         get { Set(defaults.stringArray(forKey: "hiddenVodCategories") ?? []) }

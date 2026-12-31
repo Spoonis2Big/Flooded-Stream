@@ -147,6 +147,39 @@ function fsCatSection(group as String) as String
     return ""
 end function
 
+' The country in front of a group's or section's name ("UK" of "UK · Sports"), or "".
+function fsCatCountry(name as String) as String
+    dot = Instr(1, name, " · ")
+    if dot = 0 then return ""
+    return Left(name, dot - 1)
+end function
+
+' The sections a live TV category can be moved to: the broad ones of its own country, the broad ones without a
+' country, then the others the playlist has (others, A-Z). The one it is in (current) and hidden ones are left out.
+function fsCatMoveTargets(name as String, current as String, others as Object, hidden as Object) as Object
+    all = []
+    country = fsCatCountry(name)
+    sections = fsCategoryData().sections
+    if country <> "" then
+        for each section in sections
+            all.Push(country + " · " + section.name)
+        end for
+    end if
+    for each section in sections
+        all.Push(section.name)
+    end for
+    all.Append(others)
+
+    seen = {}
+    seen.SetModeCaseSensitive()
+    result = []
+    for each target in all
+        if target <> current and not seen.DoesExist(target) and not hidden.DoesExist("section:" + target) then result.Push(target)
+        seen[target] = true
+    end for
+    return result
+end function
+
 ' Sort key for A-Z: case ignored, a leading "The " ignored, numbers compared as numbers.
 function fsCatSortKey(name as String) as String
     d = fsCategoryData()
@@ -241,6 +274,38 @@ sub fsHideCategory(key as String, vod as Boolean)
     keys = fsCatLoadSet(name)
     keys[key] = true
     fsRegistryWrite(name, keys.Keys())
+end sub
+
+' Live TV groups the user moved: a case-sensitive AA, group name -> the section it is in now ("": on its own).
+function fsLoadMovedCategories() as Object
+    moved = {}
+    moved.SetModeCaseSensitive()
+    saved = fsRegistryRead("movedCategories")
+    if type(saved) = "roAssociativeArray" then
+        for each group in saved
+            moved[group] = fsStr(saved[group])
+        end for
+    end if
+    return moved
+end function
+
+' Moves groups to a section ("": on their own; invalid: back to where they are sorted by themselves).
+sub fsMoveCategories(groups as Object, section as Dynamic)
+    moved = fsLoadMovedCategories()
+    for each group in groups
+        if section = invalid then
+            moved.Delete(group)
+        else
+            moved[group] = section
+        end if
+    end for
+    fsRegistryWrite("movedCategories", moved)
+end sub
+
+sub fsResetMovedCategories()
+    section = fsRegistry()
+    section.Delete("movedCategories")
+    section.Flush()
 end sub
 
 ' How many categories are hidden, live and VOD together.

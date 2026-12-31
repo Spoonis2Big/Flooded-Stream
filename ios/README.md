@@ -16,7 +16,8 @@ the same sample files.
   - **Home**: a swipeable hero of the newest movies and series (or channels on now), Continue watching
     (movies, episodes and recent channels), a TV Guide preview, colourful category cards and favorite channels.
   - **Live TV**: Continue watching, Favorites, a TV Guide preview and every category as a grid, A–Z. Look-alike
-    groups are merged and groups fold into sections (Sports, News, Kids…); touch and hold a category to hide it.
+    groups are merged and groups fold into sections (Sports, News, Kids…); touch and hold a category to hide it or
+    move it to another section.
   - **TV Guide**: a category menu in the title (with chips for the groups of a section), program search, and a timeline from the half hour before now to
     12 hours ahead. Drag sideways (or use ‹ Now ›) to move through time; all rows move together. Touch and hold a
     programme for its description and to add the channel to favorites.

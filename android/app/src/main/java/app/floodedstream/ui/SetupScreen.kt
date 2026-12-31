@@ -143,7 +143,7 @@ fun SetupScreen(
                     }
                 }
             }
-            GroupFooter("Touch and hold (on TV: hold OK on) a category in Live TV, or a row's title in Movies and Series, to hide it. Channels in a hidden category stay in Favorites.")
+            GroupFooter("Touch and hold (on TV: hold OK on) a category in Live TV, or a row's title in Movies and Series, to hide it. Live TV categories can also be moved to another section there. Channels in a hidden category stay in Favorites.")
         }
 
         Spacer(Modifier.height(24.dp))

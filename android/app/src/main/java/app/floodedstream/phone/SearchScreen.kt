@@ -59,9 +59,8 @@ fun SearchScreen(state: LiveState, vod: VodState, now: Instant, ctx: PhoneContex
     }
     val q = query.trim()
     val channels = remember(q, state.catalog, state.epg) { if (q.length < 2) emptyList() else state.catalog.search(q, state.epg, now).take(40) }
-    fun vodMatches(items: List<VodItem>?) = if (q.length < 2) emptyList() else items.orEmpty().filter { it.name.contains(q, ignoreCase = true) }.take(40)
-    val movies = remember(q, vod.movies.catalog) { vodMatches(vod.movies.catalog?.items) }
-    val series = remember(q, vod.series.catalog) { vodMatches(vod.series.catalog?.items) }
+    val movies = remember(q, vod.movies.catalog) { if (q.length < 2) emptyList() else vod.movies.search(q) }
+    val series = remember(q, vod.series.catalog) { if (q.length < 2) emptyList() else vod.series.search(q) }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "header") {

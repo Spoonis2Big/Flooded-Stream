@@ -130,6 +130,10 @@ data class VodSection(
 ) {
     val catalog: VodCatalog? = provided?.tidied(hidden)
 
+    /** Titles containing [query], the list's order kept. */
+    fun search(query: String, limit: Int = 40): List<VodItem> =
+        catalog?.items.orEmpty().asSequence().filter { it.name.contains(query, ignoreCase = true) }.take(limit).toList()
+
     fun categoryName(id: String?): String? = id?.let { i -> catalog?.categories?.firstOrNull { it.id == i }?.name }
 
     /** Newest first; items without a date keep the provider's order after them. */
@@ -214,6 +218,8 @@ interface LiveActions {
     /** Hides a group or section: it and its channels leave every list but Favorites. Settings shows it again. */
     fun hideCategory(id: String)
     fun showCategory(id: String)
+    /** Moves a group, or every group of a section, to [section] ("": on its own; null: back to where it was sorted). */
+    fun moveCategory(id: String, section: String?)
 
     object None : LiveActions {
         override fun openCategory(id: String?) = Unit
@@ -230,6 +236,7 @@ interface LiveActions {
         override fun exitMultiview() = Unit
         override fun hideCategory(id: String) = Unit
         override fun showCategory(id: String) = Unit
+        override fun moveCategory(id: String, section: String?) = Unit
     }
 }
 
@@ -295,7 +302,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         viewModelScope.launch {
             store.hiddenCategories.collect { h ->
                 hidden = h
-                _state.update { it.copy(catalog = ChannelCatalog(it.catalog.everyChannel, h)) }
+                _state.update { it.withCatalog(ChannelCatalog(it.catalog.everyChannel, h, moved)) }
+            }
+        }
+        viewModelScope.launch {
+            store.movedCategories.collect { m ->
+                moved = m
+                _state.update { it.withCatalog(ChannelCatalog(it.catalog.everyChannel, hidden, m)) }
             }
         }
         viewModelScope.launch {
@@ -418,7 +431,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
         vodLibrary = library
         liveChannels = live
         _vod.update { it.copy(available = library != null) }
-        _state.update { it.copy(loading = false, catalog = ChannelCatalog(live, hidden)) }
+        _state.update { it.copy(loading = false, catalog = ChannelCatalog(live, hidden, moved)) }
     }
 
     /** Without a saved list there is nothing to show: say why. With one, it stays and a quiet note says so. */
@@ -478,6 +491,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
     private var liveChannels: List<Channel> = emptyList()
     /** Live TV categories hidden by the user, as last read from settings. */
     private var hidden: Set<String> = emptySet()
+    /** Live TV groups the user moved to another section, as last read from settings. */
+    private var moved: Map<String, String> = emptyMap()
+
+    /** The same channels sorted differently: the category shown may be gone (hidden, or its groups moved away). */
+    private fun LiveState.withCatalog(c: ChannelCatalog) = copy(catalog = c, category = category?.takeIf { c.channels.isEmpty() || c.has(it) })
 
     override fun hideCategory(id: String) {
         if (id == ChannelCategory.ALL || id == ChannelCategory.FAVORITES) return
@@ -486,6 +504,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
 
     override fun showCategory(id: String) {
         viewModelScope.launch { store.setCategoryHidden(id, false) }
+    }
+
+    override fun moveCategory(id: String, section: String?) {
+        val catalog = _state.value.catalog
+        viewModelScope.launch { store.updateMovedCategories { catalog.afterMoving(id, section, it) } }
     }
 
     override fun hideVodCategory(kind: VodKind, id: String) {
@@ -513,7 +536,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), LiveActions, VodAc
             }
         }
         if (base === liveChannels && filled.indices.any { filled[it] !== base[it] }) {
-            _state.update { it.copy(catalog = ChannelCatalog(filled, hidden)) }
+            _state.update { it.copy(catalog = ChannelCatalog(filled, hidden, moved)) }
         }
     }
 

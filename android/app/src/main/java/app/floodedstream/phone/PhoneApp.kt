@@ -33,6 +33,7 @@ import app.floodedstream.VodState
 import app.floodedstream.core.VodKind
 import app.floodedstream.data.SourceSettings
 import app.floodedstream.ui.Brand
+import app.floodedstream.ui.CategoryMenu
 import app.floodedstream.ui.FloatingTabBar
 import app.floodedstream.ui.SetupScreen
 import app.floodedstream.ui.hiddenCategories
@@ -64,6 +65,8 @@ class PhoneContext(
     val selectTab: (Tab) -> Unit,
     /** Tablet-sized width: bigger cards, more columns. */
     val wide: Boolean,
+    /** Opens the menu for a live TV category: hide it, or move it to another section. */
+    val categoryMenu: (String) -> Unit,
 ) {
     val posterWidth: Dp get() = if (wide) 170.dp else 146.dp
     val cardWidth: Dp get() = if (wide) 340.dp else 262.dp
@@ -94,6 +97,7 @@ fun PhoneShell(
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     val routes = remember { mutableStateListOf<Route>().apply { initialRoute?.let(::add) } }
+    var menu by remember { mutableStateOf<String?>(null) }
     val tabs = if (vod.available) Tab.entries else listOf(Tab.Home, Tab.Live)
 
     // "Settings" buttons elsewhere (e.g. on a load error) ask the view model; here that opens the Settings screen.
@@ -111,6 +115,7 @@ fun PhoneShell(
             pop = { if (routes.isNotEmpty()) routes.removeAt(routes.lastIndex) },
             selectTab = { routes.clear(); tab = it },
             wide = maxWidth >= 600.dp,
+            categoryMenu = { menu = it },
         )
         when {
             settings == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Brand.Secondary)
@@ -145,6 +150,7 @@ fun PhoneShell(
                     }
                 }
 
+                menu?.let { CategoryMenu(state.catalog, it, live) { menu = null } }
                 vod.details?.let { DetailsScreen(it, vod, ctx) }
                 if (state.playing != null) PlayerScreen(state, now, live)
                 if (state.multiview != null) MultiviewScreen(state, now, live, ctx.wide)

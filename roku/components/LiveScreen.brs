@@ -13,6 +13,10 @@ sub init()
     m.top.ObserveField("focusedChild", "onFocusChanged")
     m.top.ObserveField("visible", "onVisibleChange")
 
+    m.menu = m.top.FindNode("menu")
+    m.menuList = m.top.FindNode("menuList")
+    m.menuList.ObserveField("itemSelected", "onMenuSelected")
+
     m.refresh = m.top.FindNode("refresh")
     m.refresh.ObserveField("fire", "requestVisibleEpg")
 
@@ -28,6 +32,7 @@ sub onContentChange()
     m.searchNode = CreateObject("roSGNode", "ContentNode")
     m.searchQuery = ""
     m.openSection = ""
+    if m.menu.visible then closeMenu() ' it was for a category of the old list
     if root = invalid then return
 
     for i = 0 to root.GetChildCount() - 1
@@ -72,7 +77,7 @@ function categoryTitle(category as Object) as String
 end function
 
 function searchTitle() as String
-    if m.searchQuery = "" then return "Search..."
+    if m.searchQuery = "" then return "Search channels..."
     return "Search: " + Chr(34) + m.searchQuery + Chr(34) + "  (" + m.searchNode.GetChildCount().ToStr() + ")"
 end function
 
@@ -266,31 +271,126 @@ sub toggleFavorite()
     end if
 end sub
 
-' ---------- hiding categories ----------
+' ---------- hiding and moving categories ----------
 
-sub askToHide(row as Integer)
+' The menu * opens on a category: hide it, or move it to another section.
+sub openMenu(row as Integer)
     category = categoryAt(row)
     if row < 1 or category = invalid or category.key = invalid or category.key = "" then return
+    isSection = category.id = "section"
+    moved = fsLoadMovedCategories()
+    isMoved = false
+    for each group in groupsOf(category)
+        if moved.DoesExist(group) then isMoved = true
+    end for
+
+    m.menuCategory = category
+    m.menuActions = []
+    content = CreateObject("roSGNode", "ContentNode")
+    m.menuList.content = invalid
     kind = "category"
-    if category.id = "section" then kind = "section"
-    dialog = CreateObject("roSGNode", "StandardMessageDialog")
-    dialog.title = "Hide " + Chr(34) + category.title + Chr(34) + "?"
-    dialog.message = ["Its channels leave All channels and search (they stay in Favorites). Show it again in Settings."]
-    dialog.buttons = ["Hide this " + kind, "Cancel"]
-    dialog.ObserveField("buttonSelected", "onHideButton")
-    m.hideDialog = dialog
-    m.hideCategory = category
-    m.top.GetScene().dialog = dialog
+    if isSection then kind = "section"
+    addChoice(content, "Hide this " + kind, { action: "hide" })
+    if isMoved then addChoice(content, "Move back to where it was", { action: "back" })
+    if not isSection and category.parent <> "" then addChoice(content, "Move out of " + category.parent, { action: "move", section: "" })
+
+    others = []
+    for each node in m.top.content.GetChildren(-1, 0)
+        if node.id = "section" then others.Push(node.title)
+    end for
+    current = category.parent
+    if isSection then current = category.title
+    for each target in fsCatMoveTargets(category.title, current, others, fsLoadHiddenCategories())
+        addChoice(content, "Move to " + target, { action: "move", section: target })
+    end for
+
+    m.top.FindNode("menuTitle").text = category.title
+    hint = "Hiding takes its channels out of All channels and search. They stay in Favorites."
+    if isSection then hint = "Moving a section moves all its groups. " + hint
+    m.top.FindNode("menuHint").text = hint
+    m.menuList.content = content
+    m.menuList.jumpToItem = 0
+    m.menu.visible = true
+    m.menuList.SetFocus(true)
 end sub
 
-sub onHideButton()
-    dialog = m.hideDialog
-    category = m.hideCategory
-    dialog.close = true
-    m.hideDialog = invalid
-    m.hideCategory = invalid
+sub addChoice(content as Object, title as String, action as Object)
+    content.CreateChild("ContentNode").title = title
+    m.menuActions.Push(action)
+end sub
+
+sub closeMenu()
+    m.menu.visible = false
     m.categories.SetFocus(true)
-    if dialog.buttonSelected <> 0 then return
+end sub
+
+sub onMenuSelected()
+    choice = m.menuActions[m.menuList.itemSelected]
+    category = m.menuCategory
+    m.menuCategory = invalid
+    closeMenu()
+    if choice = invalid or category = invalid then return
+    if choice.action = "hide" then
+        hide(category)
+    else if choice.action = "back" then
+        moveTo(category, invalid)
+    else
+        moveTo(category, choice.section)
+    end if
+end sub
+
+' The names of the groups in a section, or the group itself.
+function groupsOf(category as Object) as Object
+    if category.id <> "section" then return [category.key]
+    names = []
+    for each node in m.top.content.GetChildren(-1, 0)
+        if node.id = "group" and node.parent = category.title then names.Push(node.key)
+    end for
+    return names
+end function
+
+' Moves a category to section ("": on its own; invalid: back to where it was sorted by itself), in the saved list
+' and in the tree, without loading the playlist again.
+sub moveTo(category as Object, section as Dynamic)
+    row = m.categories.itemFocused
+    name = category.title
+    fsMoveCategories(groupsOf(category), section)
+
+    root = m.top.content
+    groups = {}
+    groups.SetModeCaseSensitive()
+    gone = {} ' groups that end up in a hidden section
+    gone.SetModeCaseSensitive()
+    for each node in root.GetChildren(-1, 0)
+        if node.id = "group" then
+            groups[node.key] = node
+            gone[node.key] = true
+        end if
+    end for
+    fsCatalogArrange(root, groups, fsCatalogLayout(root.groupNames, fsLoadHiddenCategories(), fsLoadMovedCategories()))
+    sectionIsOpen = false
+    for each node in root.GetChildren(-1, 0)
+        if node.id = "group" then gone.Delete(node.key)
+        if node.id = "section" and node.title = m.openSection then sectionIsOpen = true
+    end for
+    if gone.Count() > 0 then removeChannels(m.allNode, gone)
+    if not sectionIsOpen then m.openSection = ""
+
+    ' Stay at the same place in the list, so that the next one can be moved too.
+    buildRows()
+    if row >= m.rowNodes.Count() then row = m.rowNodes.Count() - 1
+    m.categories.jumpToItem = row
+    showCategory(row)
+    if section = invalid then
+        m.top.message = name + " is back where it was."
+    else if section = "" then
+        m.top.message = name + " is now on its own."
+    else
+        m.top.message = "Moved " + name + " to " + section + "."
+    end if
+end sub
+
+sub hide(category as Object)
     row = m.categories.itemFocused
     fsHideCategory(category.key, false)
     hideInTree(category)
@@ -328,6 +428,7 @@ sub hideInTree(category as Object)
                 for each other in root.GetChildren(-1, 0)
                     if other.parent = node.title and not other.IsSameNode(category) then left = left + 1
                 end for
+                node.groupsInside = "" ' its copies no longer match (see fsCatalogArrange)
                 if left = 0 then remove.Push(node)
             end if
         end for
@@ -370,6 +471,10 @@ function categoryNamed(params as Object) as Dynamic
 end function
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
+    if m.menu.visible then
+        if press and (key = "back" or key = "left") then closeMenu()
+        return true ' the menu keeps the other keys: Up at its top doesn't go to the tabs
+    end if
     if not press then return false
     if m.channels.HasFocus() then
         if key = "left" or key = "back" then
@@ -384,7 +489,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             m.channels.SetFocus(true)
             return true
         else if key = "options" then
-            askToHide(m.categories.itemFocused)
+            openMenu(m.categories.itemFocused)
             return true
         end if
     end if

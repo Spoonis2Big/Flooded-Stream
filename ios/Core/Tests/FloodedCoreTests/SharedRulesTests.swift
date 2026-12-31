@@ -402,11 +402,51 @@ final class CategoryRulesTests: XCTestCase {
                 let names = CategoryRules.families(list)
                 XCTAssertEqual(list.map { names[$0]! }.joined(separator: "|"), expected, line.description)
             case "order": XCTAssertEqual(CategoryRules.sortedAZ(list, by: { $0 }).joined(separator: "|"), expected, line.description)
+            case "moved": XCTAssertEqual(layout(movedCatalog(list)), expected, line.description)
+            case "targets": XCTAssertEqual(movedCatalog(list).moveTargets(for: list[0]).joined(separator: "|"), expected, line.description)
             default: XCTFail("unknown rule \(rule)")
             }
             checked += 1
         }
         XCTAssertGreaterThan(checked, 10)
+    }
+
+    /// A catalog with one channel per group; "Group>Section" was moved there by hand.
+    private func movedCatalog(_ list: [String]) -> ChannelCatalog {
+        var channels: [Channel] = []
+        var moved: [String: String] = [:]
+        for entry in list {
+            let parts = entry.split(separator: ">", omittingEmptySubsequences: false).map(String.init)
+            channels.append(Channel(name: parts[0], streamUrl: "u:\(parts[0])", group: parts[0]))
+            if parts.count > 1 { moved[parts[0]] = parts[1] }
+        }
+        return ChannelCatalog(channels, moved: moved)
+    }
+
+    private func layout(_ c: ChannelCatalog) -> String {
+        c.categories(favorites: []).dropFirst(2).map { e in
+            e.isSection ? e.name + ": " + c.subcategories(of: e.id).map(\.name).joined(separator: ", ") : e.name
+        }.joined(separator: "|")
+    }
+
+    func testCategoriesMoveToAnotherSectionAndBack() {
+        let catalog = movedCatalog(["UK · Sky Sports", "UK · NFL", "UK · Boxing", "UK · News"])
+        let section = "__section:UK · Sports"
+        XCTAssertTrue(catalog.canStandAlone("UK · NFL"))
+        XCTAssertFalse(catalog.canStandAlone("UK · News"))
+
+        let one = ChannelCatalog(catalog.everyChannel, moved: catalog.afterMoving("UK · Sky Sports", to: "Movies"))
+        XCTAssertEqual(layout(one), "Movies: UK · Sky Sports|UK · News|UK · Sports: UK · Boxing, UK · NFL")
+        XCTAssertEqual(one.channels(in: "__section:Movies", favorites: []).map(\.name), ["UK · Sky Sports"])
+        XCTAssertTrue(one.isMoved("UK · Sky Sports"))
+        XCTAssertFalse(one.isMoved("UK · NFL"))
+        XCTAssertEqual(one.afterMoving("UK · Sky Sports", to: nil), [:])
+
+        let all = ChannelCatalog(catalog.everyChannel, moved: catalog.afterMoving(section, to: "Sports"))
+        XCTAssertEqual(layout(all), "Sports: UK · Boxing, UK · NFL, UK · Sky Sports|UK · News")
+        XCTAssertEqual(all.afterMoving("__section:Sports", to: nil), [:])
+
+        XCTAssertFalse(ChannelCatalog(catalog.everyChannel, hidden: ["__section:Movies"]).moveTargets(for: "UK · NFL").contains("Movies"))
     }
 
     func testCatalogFoldsGroupsIntoSectionsAndHides() {

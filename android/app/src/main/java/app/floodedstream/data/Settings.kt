@@ -70,6 +70,7 @@ class SettingsStore(private val context: Context) {
         val vodProgress = stringPreferencesKey("vod_progress")       // WatchProgress records, newest first
         val vodFavorites = stringSetPreferencesKey("vod_favorites")  // "Movie:<id>" / "Series:<id>"
         val hiddenCategories = stringSetPreferencesKey("hidden_categories")         // group names and section ids
+        val movedCategories = stringSetPreferencesKey("moved_categories")           // "<group>\t<section>", see ChannelCatalog.moved
         val hiddenVodCategories = stringSetPreferencesKey("hidden_vod_categories")  // "Movie:<category id>" / "Series:<category id>"
     }
 
@@ -85,6 +86,8 @@ class SettingsStore(private val context: Context) {
     val vodFavorites: Flow<Set<String>> = context.dataStore.data.map { it[Keys.vodFavorites].orEmpty() }
     /** Live TV categories the user hid (see ChannelCatalog). */
     val hiddenCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenCategories].orEmpty() }
+    /** Live TV groups the user moved to another section (see ChannelCatalog.moved). */
+    val movedCategories: Flow<Map<String, String>> = context.dataStore.data.map { it.moved() }
     /** Movie and series categories the user hid. */
     val hiddenVodCategories: Flow<Set<String>> = context.dataStore.data.map { it[Keys.hiddenVodCategories].orEmpty() }
 
@@ -92,6 +95,13 @@ class SettingsStore(private val context: Context) {
         val current = it[Keys.hiddenCategories].orEmpty()
         it[Keys.hiddenCategories] = if (hidden) current + id else current - id
     }
+
+    suspend fun updateMovedCategories(change: (Map<String, String>) -> Map<String, String>) = context.dataStore.edit {
+        it[Keys.movedCategories] = change(it.moved()).map { (group, section) -> "$group\t$section" }.toSet()
+    }
+
+    private fun Preferences.moved(): Map<String, String> =
+        this[Keys.movedCategories].orEmpty().filter { '\t' in it }.associate { it.substringBeforeLast('\t') to it.substringAfterLast('\t') }
 
     suspend fun setVodCategoryHidden(key: String, hidden: Boolean) = context.dataStore.edit {
         val current = it[Keys.hiddenVodCategories].orEmpty()

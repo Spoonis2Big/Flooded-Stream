@@ -112,6 +112,8 @@ public partial class MainWindow : Window
                 ToggleFullscreen(); e.Handled = true; break;
             case Key.Escape when _vm.IsMultiviewVisible:
                 _vm.MultiviewBack(); e.Handled = true; break;
+            case Key.Escape when SearchBox.IsKeyboardFocused && _vm.IsSearching:
+                _vm.SearchText = ""; e.Handled = true; break;
             case Key.V when !typing && Keyboard.Modifiers == ModifierKeys.None && _vm.IsLiveSection:
                 if (_vm.IsMultiview) _vm.ExitMultiviewCommand.Execute(null);
                 else _vm.StartMultiviewCommand.Execute(null);
@@ -149,6 +151,8 @@ public partial class MainWindow : Window
                 _vm.Zap(+1); e.Handled = true; break;
             case Key.Back when !typing && _vm.IsLibraryVisible && _vm.SelectedVod is not null:
                 _vm.SelectedVod = null; e.Handled = true; break;
+            case Key.Back when !typing && _vm.IsSearching:
+                _vm.SearchText = ""; e.Handled = true; break;
             case Key.Back when !typing && _vm.IsLiveSection && !_vm.IsBrowsingCategories:
                 _vm.BackToCategoriesCommand.Execute(null); e.Handled = true; break;
             case Key.M when !typing:
@@ -195,6 +199,39 @@ public partial class MainWindow : Window
     private void HideCategory_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is CategoryItem item) _vm.HideCategory(item);
+    }
+
+    /// <summary>Fills the "Move to" menu with the places this category can go; movie and series categories have none.</summary>
+    private void CategoryMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu { DataContext: CategoryItem item } menu) return;
+        while (menu.Items.Count > 1) menu.Items.RemoveAt(1); // keep "Hide"
+        var choices = _vm.MoveChoices(item);
+        if (choices.Count == 0) return;
+
+        var move = new MenuItem { Header = item.Kind == CategoryKind.Section ? "Move all its groups to" : "Move to" };
+        foreach (var (label, section) in choices)
+        {
+            // A TextBlock: in a plain header an underscore in a name would become a shortcut key.
+            var choice = new MenuItem { Header = new TextBlock { Text = label } };
+            choice.Click += (_, _) => _vm.MoveCategory(item, section);
+            move.Items.Add(choice);
+        }
+        menu.Items.Add(move);
+    }
+
+    /// <summary>Clicking a search result, or pressing Enter on it, opens it.</summary>
+    private void SearchResults_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source
+            && ItemsControl.ContainerFromElement((ItemsControl)sender, source) is ListBoxItem row) _vm.OpenSearchResult(row.Content);
+    }
+
+    private void SearchResults_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.OriginalSource is not ListBoxItem row) return;
+        _vm.OpenSearchResult(row.Content);
+        e.Handled = true;
     }
 
     private void Xtream_Click(object sender, RoutedEventArgs e) => _vm.ApplyXtream(XtreamPassword.Password);

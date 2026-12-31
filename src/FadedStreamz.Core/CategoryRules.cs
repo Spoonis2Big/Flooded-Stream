@@ -96,6 +96,13 @@ public static class CategoryRules
         ("Entertainment", ["entertainment", "general", "variety", "drama", "comedy", "lifestyle", "reality", "shows", "24/7"]),
     ];
 
+    /// <summary>The broad sections, without a country, in the order they are offered.</summary>
+    public static IReadOnlyList<string> SectionNames { get; } = Sections.Select(s => s.Name).ToList();
+
+    /// <summary>The country in front of a group or section ("UK" for "UK · Sports"), or null.</summary>
+    public static string? Country(string name) =>
+        name.IndexOf(" · ", StringComparison.Ordinal) is > 0 and var dot ? name[..dot] : null;
+
     /// <summary>
     /// The section a live TV group belongs in ("Sports", or "US · Sports" when the group has a country in front),
     /// or null when no keyword matches.

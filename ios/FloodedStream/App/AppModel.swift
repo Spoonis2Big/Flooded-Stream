@@ -120,6 +120,8 @@ final class AppModel {
     var vodPlayback: VodPlayback?
     /// Live TV categories hidden by the user (group names and section ids).
     var hiddenCategories: Set<String>
+    /// Live TV groups the user moved to another section (see ChannelCatalog.moved).
+    var movedCategories: [String: String]
     /// Movie and series categories hidden by the user ("Movie:<id>", "Series:<id>").
     var hiddenVodCategories: Set<String>
 
@@ -152,6 +154,7 @@ final class AppModel {
         progress = preview ? [] : Store.progress
         vodFavorites = preview ? [] : Store.vodFavorites
         hiddenCategories = preview ? [] : Store.hiddenCategories
+        movedCategories = preview ? [:] : Store.movedCategories
         hiddenVodCategories = preview ? [] : Store.hiddenVodCategories
         guard !preview else { return }
         if settings.isConfigured { load(atLaunch: true) }
@@ -243,7 +246,7 @@ final class AppModel {
         vodAvailable = library != nil
         liveChannels = live
         channelsVersion += 1
-        catalog = ChannelCatalog(live, hidden: hiddenCategories)
+        catalog = ChannelCatalog(live, hidden: hiddenCategories, moved: movedCategories)
     }
 
     /// The live channels, merged, and the movies and series a plain playlist holds. An Xtream account's channels come
@@ -363,7 +366,7 @@ final class AppModel {
         }.value
         // The other load (or a fresh channel list) finished meanwhile: its own run sees both.
         guard !Task.isCancelled, version == channelsVersion, guide.channelCount == epg.channelCount, directory?.count == logoDirectory?.count else { return }
-        if filled != base { catalog = ChannelCatalog(filled, hidden: hiddenCategories) }
+        if filled != base { catalog = ChannelCatalog(filled, hidden: hiddenCategories, moved: movedCategories) }
     }
 
     // MARK: live TV
@@ -388,7 +391,16 @@ final class AppModel {
         guard hidden != hiddenCategories else { return }
         hiddenCategories = hidden
         Store.hiddenCategories = hidden
-        catalog = ChannelCatalog(catalog.everyChannel, hidden: hidden)
+        catalog = ChannelCatalog(catalog.everyChannel, hidden: hidden, moved: movedCategories)
+    }
+
+    /// Moves a group, or every group of a section, to `section` ("": on its own; nil: back to where it was sorted).
+    func moveCategory(_ id: String, to section: String?) {
+        let moved = catalog.afterMoving(id, to: section, from: movedCategories)
+        guard moved != movedCategories else { return }
+        movedCategories = moved
+        Store.movedCategories = moved
+        catalog = ChannelCatalog(catalog.everyChannel, hidden: hiddenCategories, moved: moved)
     }
 
     nonisolated static func vodCategoryKey(_ kind: VodKind, _ id: String) -> String { "\(kind.rawValue):\(id)" }

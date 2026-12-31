@@ -52,7 +52,7 @@ import app.floodedstream.ui.rememberNow
 import java.time.Instant
 
 /** The TV interface's sections, in a glass capsule along the top (as on Roku). */
-enum class TvSection(val label: String) { Home("Home"), Live("Live TV"), Guide("TV Guide"), Movies("Movies"), Series("Series"), Settings("Settings") }
+enum class TvSection(val label: String) { Home("Home"), Live("Live TV"), Guide("TV Guide"), Movies("Movies"), Series("Series"), Search("Search"), Settings("Settings") }
 
 /**
  * Android TV, Google TV and Fire TV. The same look as the phone app, laid out for a remote: sections in a capsule
@@ -79,6 +79,7 @@ fun TvShell(
     focusContent: Boolean = false,
 ) {
     var section by rememberSaveable { mutableStateOf(initialSection) }
+    var search by rememberSaveable { mutableStateOf("") }
     var tabsHaveFocus by remember { mutableStateOf(false) }
     val tabFocus = remember { FocusRequester() }
     val sections = TvSection.entries.filter { vod.available || (it != TvSection.Movies && it != TvSection.Series) }
@@ -115,6 +116,7 @@ fun TvShell(
                         TvSection.Guide -> TvGuide(state, now, live, focusContent)
                         TvSection.Movies -> TvBrowse(VodKind.Movie, vod, vodActions, focusContent)
                         TvSection.Series -> TvBrowse(VodKind.Series, vod, vodActions, focusContent)
+                        TvSection.Search -> TvSearch(search, { search = it }, state, vod, now, live, vodActions)
                         TvSection.Settings -> Box(Modifier.fillMaxSize().padding(top = 96.dp, bottom = 27.dp), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.widthIn(max = 680.dp).tvPanel().padding(vertical = 12.dp)) {
                                 SetupScreen(settings, live::saveSettings, onCancel = null, showTitle = false,
@@ -151,7 +153,7 @@ private fun TopBar(sections: List<TvSection>, selected: TvSection, onSelect: (Tv
                     modifier = if (s == selected) Modifier.focusRequester(focus) else Modifier,
                     focusedScale = 1f,
                 ) {
-                    Text(s.label, style = Type.Subhead.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    Text(s.label, style = Type.Subhead.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
         }
